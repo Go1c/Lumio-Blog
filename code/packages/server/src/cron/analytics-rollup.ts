@@ -45,6 +45,11 @@ export function startAnalyticsRollup(deps: AnalyticsRollupDeps): Stop {
     const yesterday = isoDate(new Date(now.getTime() - 86400_000));
     try {
       repo.rollupDay(yesterday);
+      try {
+        deps.db.pragma('wal_checkpoint(TRUNCATE)');
+      } catch {
+        // best-effort WAL compaction
+      }
       lastRunDate = todayKey;
       log('info', 'analytics.rollup.ok', { date: yesterday });
     } catch (e) {

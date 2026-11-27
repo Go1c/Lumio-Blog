@@ -24,7 +24,8 @@ COPY code/packages ./packages
 COPY code/config.yaml ./config.yaml
 
 RUN pnpm install --no-frozen-lockfile --prod=false \
-  && pnpm build
+  && pnpm build \
+  && pnpm prune --prod
 
 # ── Python side: FastNodeSync CLI(从仓库 vendor 进来) ──────────
 COPY deploy/fns-sync /app/fns-sync

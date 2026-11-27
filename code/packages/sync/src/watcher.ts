@@ -9,9 +9,14 @@ import { syncAll, syncOne, syncRemove, type SyncOptions } from './pipeline.js';
  * - 同一文件 200ms 内连续事件合并（chokidar awaitWriteFinish 已经做了，再加一层节流防抖）
  * - 串行队列：单文件处理也走 worker 队列，避免并发写库
  */
-export function startWatcher(opts: SyncOptions): { stop: () => Promise<void> } {
+export interface WatcherOptions extends SyncOptions {
+  /** 启动前若刚跑过 syncAll,watcher ready 时可跳过重复的全量扫描。 */
+  skipInitialSync?: boolean;
+}
+
+export function startWatcher(opts: WatcherOptions): { stop: () => Promise<void> } {
   type Job =
-    | { kind: 'all' }
+    | { kind: 'all'; forceAll?: boolean }
     | { kind: 'one'; abs: string }
     | { kind: 'remove'; abs: string };
 
@@ -23,9 +28,10 @@ export function startWatcher(opts: SyncOptions): { stop: () => Promise<void> } {
   const enqueue = (job: Job) => {
     if (job.kind === 'all') {
       // 全量进队列时清空所有单文件 job —— 全量做完它们都被覆盖
+      const needForce = job.forceAll || queue.some((j) => j.kind === 'all' && j.forceAll);
       queue.length = 0;
       pendingByPath.clear();
-      queue.push(job);
+      queue.push(needForce ? { kind: 'all', forceAll: true } : { kind: 'all' });
     } else {
       const key = resolve(job.abs);
       const prev = pendingByPath.get(key);
@@ -51,7 +57,7 @@ export function startWatcher(opts: SyncOptions): { stop: () => Promise<void> } {
         }
         try {
           if (job.kind === 'all') {
-            await syncAll(opts);
+            await syncAll(job.forceAll ? { ...opts, forceAll: true } : opts);
           } else if (job.kind === 'one') {
             await syncOne(job.abs, opts);
           } else {
@@ -72,7 +78,7 @@ export function startWatcher(opts: SyncOptions): { stop: () => Promise<void> } {
 
   // 监听三种笔记类型 + 所有附件(任意文件 add/change 都能触发对应笔记的重渲染)
   const watcher = chokidar.watch(opts.vault, {
-    ignoreInitial: true, // ready 后我们手动触发 syncAll，避免对每个文件 add 一次
+    ignoreInitial: true, // ready 后按需触发 syncAll，避免对每个文件 add 一次
     ignored: [
       /(^|[/\\])\../, // dotfiles
       /node_modules/,
@@ -87,18 +93,20 @@ export function startWatcher(opts: SyncOptions): { stop: () => Promise<void> } {
     return lc.endsWith('.md') || lc.endsWith('.canvas') || lc.endsWith('.html') || lc.endsWith('.htm');
   }
 
-  watcher.on('ready', () => enqueue({ kind: 'all' }));
+  watcher.on('ready', () => {
+    if (!opts.skipInitialSync) enqueue({ kind: 'all' });
+  });
   watcher.on('add', (p) => {
     if (isNote(p)) enqueue({ kind: 'one', abs: p });
-    else enqueue({ kind: 'all' }); // 附件 add → 全量(资源可能被多个笔记引用)
+    else enqueue({ kind: 'all', forceAll: true }); // 附件 add → 强制重渲染引用它的笔记
   });
   watcher.on('change', (p) => {
     if (isNote(p)) enqueue({ kind: 'one', abs: p });
-    else enqueue({ kind: 'all' });
+    else enqueue({ kind: 'all', forceAll: true });
   });
   watcher.on('unlink', (p) => {
     if (isNote(p)) enqueue({ kind: 'remove', abs: p });
-    else enqueue({ kind: 'all' });
+    else enqueue({ kind: 'all', forceAll: true });
   });
 
   return {

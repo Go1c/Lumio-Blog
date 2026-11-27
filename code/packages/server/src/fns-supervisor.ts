@@ -1,5 +1,5 @@
 import { spawn, type ChildProcess } from 'node:child_process';
-import { writeFile, mkdir } from 'node:fs/promises';
+import { writeFile, mkdir, rename, unlink } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { stringify as stringifyYaml } from 'yaml';
@@ -136,7 +136,14 @@ export class FnsSupervisor {
         file: '',
       },
     };
-    await writeFile(this.opts.configOutPath, stringifyYaml(cfg), 'utf-8');
+    const tmpPath = `${this.opts.configOutPath}.tmp-${process.pid}-${Date.now()}`;
+    try {
+      await writeFile(tmpPath, stringifyYaml(cfg), 'utf-8');
+      await rename(tmpPath, this.opts.configOutPath);
+    } catch (e) {
+      await unlink(tmpPath).catch(() => undefined);
+      throw e;
+    }
   }
 
   private async spawnChild(): Promise<void> {
@@ -177,7 +184,9 @@ export class FnsSupervisor {
         } else if (STATUS_CONNECTED.test(trimmed)) {
           this.clearDisconnectedRestart();
           this.restartCount = 0;
-          void this.updateStatus('connected');
+          if (this.lastStatus !== 'connected' || this.current?.last_error) {
+            void this.updateStatus('connected');
+          }
         } else if (STATUS_DISCONNECTED.test(trimmed)) {
           void this.updateStatus('disconnected', trimmed);
           this.scheduleDisconnectedRestart(childGeneration, trimmed);

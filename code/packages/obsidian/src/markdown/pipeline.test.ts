@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { renderMarkdown } from './pipeline.js';
+import { detectShikiUsage, renderMarkdown } from './pipeline.js';
 import type { LinkResolver } from '../types.js';
 
 const resolver: LinkResolver = ({ target, anchor, alias, embed }) => {
@@ -161,6 +161,33 @@ after`;
     // 必须真的走 KaTeX 而不是被当代码块给 shiki 吃掉
     expect(r.html).toContain('class="katex');
     expect(r.html).not.toMatch(/<pre[^>]*language-text[^>]*>[\s\S]*?\\sum/);
+  });
+
+  it('detectShikiUsage skips plain docs / mermaid / math and loads only used langs', () => {
+    expect(detectShikiUsage('# Title\n\nJust text and `inline`')).toEqual({
+      hasCodeBlock: false,
+      langs: [],
+    });
+    expect(detectShikiUsage('```mermaid\ngraph TD\n```\n\n```math\nx=1\n```')).toEqual({
+      hasCodeBlock: false,
+      langs: [],
+    });
+    expect(
+      detectShikiUsage('```JavaScript\nconsole.log(1)\n```\n\n```unknownlang\nfoo\n```\n\n```bash\nls\n```'),
+    ).toEqual({
+      hasCodeBlock: true,
+      langs: ['javascript', 'unknownlang', 'bash'],
+    });
+  });
+
+  it('highlights mixed-case language tags on demand and falls back on unknown langs', async () => {
+    const r = await renderMarkdown({
+      body: '```JavaScript\nconst x = 1;\n```\n\n```unknownlang\nhello\n```',
+      resolveLink: resolver,
+    });
+    expect(r.html).toMatch(/<pre[^>]*class="[^"]*shiki[^"]*"/);
+    expect(r.html).toContain('const');
+    expect(r.html).toContain('hello');
   });
 
 });

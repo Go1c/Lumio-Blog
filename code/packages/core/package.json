@@ -2,12 +2,24 @@
   "name": "@opennote/core",
   "version": "0.6.0",
   "type": "module",
-  "main": "./src/index.ts",
-  "types": "./src/index.ts",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
   "exports": {
-    ".": "./src/index.ts",
-    "./schema": "./src/schema.ts",
-    "./utils": "./src/utils.ts"
+    ".": {
+      "types": "./dist/index.d.ts",
+      "development": "./src/index.ts",
+      "default": "./dist/index.js"
+    },
+    "./schema": {
+      "types": "./dist/schema.d.ts",
+      "development": "./src/schema.ts",
+      "default": "./dist/schema.js"
+    },
+    "./utils": {
+      "types": "./dist/utils.d.ts",
+      "development": "./src/utils.ts",
+      "default": "./dist/utils.js"
+    }
   },
   "scripts": {
     "build": "tsc -p tsconfig.json",

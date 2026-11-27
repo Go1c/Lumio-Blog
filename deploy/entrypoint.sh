@@ -30,6 +30,7 @@ EOF
 fi
 
 # ── 启动 Lumio-Blog server(它会自己管 fns 子进程)─────────────
+# 生产直接跑 tsc 编译产物 dist/main.js,不再通过 tsx / esbuild 现场转译。
 echo "[entrypoint] starting Lumio-Blog server..."
 cd /app/code/packages/server
-exec node --import tsx src/main.ts
+exec node dist/main.js

@@ -81,6 +81,12 @@ async function processNote(
   ctx: ProcessCtx,
   existing?: NoteRow,
 ): Promise<{ changed: boolean; isNew: boolean; row: NoteRow; rawTargets: string[] }> {
+  const isNew = !existing;
+  const changed = !existing || existing.hash !== parsed.hash;
+  if (!changed) {
+    return { changed: false, isNew: false, row: existing, rawTargets: [] };
+  }
+
   const kind: NoteKind = parsed.kind ?? 'markdown';
   const rendered = await renderNote(
     { kind, body: parsed.body, source_path: parsed.source_path },
@@ -117,9 +123,6 @@ async function processNote(
       });
     }
   }
-
-  const isNew = !existing;
-  const changed = !existing || existing.hash !== parsed.hash;
 
   const summary = parsed.frontmatter.summary ?? autoSummary(text);
   const cover = (parsed.frontmatter.cover as string | undefined) ?? null;

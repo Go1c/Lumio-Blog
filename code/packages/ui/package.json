@@ -3,14 +3,30 @@
   "version": "0.6.0",
   "private": true,
   "type": "module",
-  "main": "./src/index.ts",
-  "types": "./src/index.ts",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
   "exports": {
-    ".": "./src/index.ts",
-    "./ssg": "./src/ssg.ts",
+    ".": {
+      "types": "./dist/index.d.ts",
+      "development": "./src/index.ts",
+      "default": "./dist/index.js"
+    },
+    "./ssg": {
+      "types": "./dist/ssg.d.ts",
+      "development": "./src/ssg.ts",
+      "default": "./dist/ssg.js"
+    },
     "./styles.css": "./src/styles.css",
-    "./layout/public": "./src/layout/public-layout.ts",
-    "./layout/admin": "./src/layout/admin-shell.tsx"
+    "./layout/public": {
+      "types": "./dist/layout/public-layout.d.ts",
+      "development": "./src/layout/public-layout.ts",
+      "default": "./dist/layout/public-layout.js"
+    },
+    "./layout/admin": {
+      "types": "./dist/layout/admin-shell.d.ts",
+      "development": "./src/layout/admin-shell.tsx",
+      "default": "./dist/layout/admin-shell.js"
+    }
   },
   "scripts": {
     "build": "tsc -p tsconfig.json",

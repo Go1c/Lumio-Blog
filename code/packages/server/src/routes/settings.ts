@@ -1,4 +1,4 @@
-import { readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, rename, unlink, writeFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import type { Hono, Context } from 'hono';
@@ -30,12 +30,26 @@ import { TokenService, requireToken } from '../tokens.js';
  * TODO: 多进程部署时换成 proper-lockfile 或 fcntl。
  */
 
-// ---------------- 内存 mutex ----------------
+// ---------------- 内存 mutex + 原子写 ----------------
 let chain: Promise<unknown> = Promise.resolve();
+let atomicSeq = 0;
+
 function withLock<T>(fn: () => Promise<T>): Promise<T> {
   const next = chain.then(fn, fn);
   chain = next.catch(() => undefined);
   return next;
+}
+
+async function atomicWriteFile(filePath: string, content: string): Promise<void> {
+  await mkdir(dirname(filePath), { recursive: true });
+  const tmpPath = `${filePath}.tmp-${process.pid}-${++atomicSeq}`;
+  try {
+    await writeFile(tmpPath, content, 'utf-8');
+    await rename(tmpPath, filePath);
+  } catch (e) {
+    await unlink(tmpPath).catch(() => undefined);
+    throw e;
+  }
 }
 
 // ---------------- 路径辅助 ----------------
@@ -69,9 +83,12 @@ export async function loadFeaturesYaml(path = featuresPath()): Promise<Features>
   return parsed.data;
 }
 
+async function writeFeaturesYamlUnlocked(features: Features, path = featuresPath()): Promise<void> {
+  await atomicWriteFile(path, stringifyYaml(features));
+}
+
 export async function saveFeaturesYaml(features: Features, path = featuresPath()): Promise<void> {
-  const yaml = stringifyYaml(features);
-  await writeFile(path, yaml, 'utf-8');
+  return withLock(() => writeFeaturesYamlUnlocked(features, path));
 }
 
 // ---------------- fns-config.yaml 加载/保存 ----------------
@@ -86,8 +103,13 @@ export async function loadFnsYaml(path = fnsConfigPath()): Promise<FnsSettings> 
   }
   return parsed.data as FnsSettings;
 }
+
+async function writeFnsYamlUnlocked(fns: FnsSettings, path = fnsConfigPath()): Promise<void> {
+  await atomicWriteFile(path, stringifyYaml(fns));
+}
+
 export async function saveFnsYaml(fns: FnsSettings, path = fnsConfigPath()): Promise<void> {
-  await writeFile(path, stringifyYaml(fns), 'utf-8');
+  return withLock(() => writeFnsYamlUnlocked(fns, path));
 }
 
 // ---------------- config.yaml 加载/保存(全量,保留未知字段) ----------------
@@ -96,8 +118,8 @@ async function loadConfigYamlRaw(path = configPath()): Promise<Record<string, un
   const raw = await readFile(path, 'utf-8');
   return (parseYaml(raw) ?? {}) as Record<string, unknown>;
 }
-async function saveConfigYamlRaw(data: Record<string, unknown>, path = configPath()): Promise<void> {
-  await writeFile(path, stringifyYaml(data), 'utf-8');
+async function writeConfigYamlRawUnlocked(data: Record<string, unknown>, path = configPath()): Promise<void> {
+  await atomicWriteFile(path, stringifyYaml(data));
 }
 
 // ---------------- 整合 -> AdminSettings ----------------
@@ -286,10 +308,10 @@ export function register(app: Hono, deps: RouteDeps): void {
         return c.json({ error: { code: 'validation_failed', message: 'no fields' } }, 400);
       }
 
-      // 写盘
-      await saveConfigYamlRaw(cfg);
-      if (featuresChanged) await saveFeaturesYaml(features);
-      if (fnsChanged) await saveFnsYaml(fns);
+      // 写盘 (已持有 withLock)
+      await writeConfigYamlRawUnlocked(cfg);
+      if (featuresChanged) await writeFeaturesYamlUnlocked(features);
+      if (fnsChanged) await writeFnsYamlUnlocked(fns);
 
       // 审计
       const actor = c.get('actor') ?? 'owner';

@@ -139,19 +139,50 @@ async function main(): Promise<void> {
     await renderPublic();
   };
 
-  await runStartupSync(triggerSync, log);
+  const startupSynced = await runStartupSync(triggerSync, log);
 
-  startWatcher({
-    vault, db, out,
-    onLog: (lvl, m, meta) => log(lvl, m, meta),
-    onEvent: async (e) => {
-      bus.emit(e);
-      if (e.kind === 'sync.completed') {
+  // 合并短时间内的增量/全量变更事件,避免每次 FNS 推送新文章后还需要手工点「同步」
+  let watchRenderTimer: ReturnType<typeof setTimeout> | null = null;
+  let watchRenderRunning = false;
+  let watchRenderQueued = false;
+  const drainWatchRender = async (): Promise<void> => {
+    if (watchRenderRunning) return;
+    watchRenderRunning = true;
+    try {
+      while (watchRenderQueued) {
+        watchRenderQueued = false;
         await renderPublic().catch((error: unknown) => {
           log('error', 'watch.render.failed', {
             message: error instanceof Error ? error.message : String(error),
           });
         });
+      }
+    } finally {
+      watchRenderRunning = false;
+    }
+  };
+  const requestWatchRender = (): void => {
+    watchRenderQueued = true;
+    if (watchRenderTimer) clearTimeout(watchRenderTimer);
+    watchRenderTimer = setTimeout(() => {
+      watchRenderTimer = null;
+      void drainWatchRender();
+    }, 300);
+  };
+
+  const watcher = startWatcher({
+    vault, db, out,
+    skipInitialSync: startupSynced,
+    onLog: (lvl, m, meta) => log(lvl, m, meta),
+    onEvent: (e) => {
+      bus.emit(e);
+      if (
+        e.kind === 'sync.completed' ||
+        e.kind === 'note.published' ||
+        e.kind === 'note.updated' ||
+        e.kind === 'note.unpublished'
+      ) {
+        requestWatchRender();
       }
     },
     onNoteRendered: mediaRefExtractor.hook,
@@ -213,9 +244,14 @@ async function main(): Promise<void> {
   const shutdown = createShutdownHandler({
     log,
     stopRuntime: () => stopRuntime({
-      stopBackground: () => {
+      stopBackground: async () => {
+        if (watchRenderTimer) {
+          clearTimeout(watchRenderTimer);
+          watchRenderTimer = null;
+        }
         platformGames.stop();
-        return fnsSupervisor.stop();
+        await watcher.stop();
+        await fnsSupervisor.stop();
       },
       closeServer: () => closeServer(server),
       log,

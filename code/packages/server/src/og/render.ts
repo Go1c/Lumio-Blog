@@ -39,7 +39,9 @@ const TEMPLATES: Record<OgTemplate, (d: OgData) => unknown> = {
 };
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-const FONTS_DIR = resolve(HERE, 'fonts');
+const FONTS_DIR = existsSync(resolve(HERE, 'fonts'))
+  ? resolve(HERE, 'fonts')
+  : resolve(HERE, '../../src/og/fonts');
 
 let fontsCache: { data: Buffer; weight: 400 | 700; name: string; style: 'normal' }[] | null = null;
 
