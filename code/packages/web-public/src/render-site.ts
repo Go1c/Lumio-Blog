@@ -184,11 +184,11 @@ export async function renderSite(opts: RenderOptions): Promise<void> {
   );
   await removeStaleHtmlFiles(
     join(opts.out, 'tags'),
-    new Set(['index.html', ...[...byTag.keys()].map((t) => `${encodeURIComponent(t)}.html`)]),
+    new Set(['index.html', ...[...byTag.keys()].map((t) => staticHtmlFilename(t))]),
   );
   for (const [tag, notes] of byTag) {
     await writeFile(
-      join(opts.out, 'tags', `${encodeURIComponent(tag)}.html`),
+      join(opts.out, 'tags', staticHtmlFilename(tag)),
       renderTagPage(tag, notes, byTag, opts.config),
       'utf-8',
     );
@@ -203,7 +203,7 @@ export async function renderSite(opts: RenderOptions): Promise<void> {
   );
   await removeStaleHtmlFiles(
     join(opts.out, 'folders'),
-    new Set(['index.html', ...folders.map((f) => `${encodeURIComponent(f.name)}.html`)]),
+    new Set(['index.html', ...folders.map((f) => staticHtmlFilename(f.name))]),
   );
   for (const f of folders) {
     const items = publicNotes.filter((n) => {
@@ -211,7 +211,7 @@ export async function renderSite(opts: RenderOptions): Promise<void> {
       return slash > 0 && n.source_path.slice(0, slash) === f.name;
     });
     await writeFile(
-      join(opts.out, 'folders', `${encodeURIComponent(f.name)}.html`),
+      join(opts.out, 'folders', staticHtmlFilename(f.name)),
       renderFolderPage(f.name, items, folders, opts.config),
       'utf-8',
     );
@@ -335,6 +335,20 @@ async function copyHtmlAliases(out: string): Promise<void> {
     await mkdir(dirname(target), { recursive: true });
     await copyFile(join(out, item.source), target);
   }
+}
+
+/**
+ * 把单个 URL 路径段(如标签名、顶层文件夹名)转成磁盘上的 `.html` 文件名。
+ *
+ * 页面链接使用 `/tags/${encodeURIComponent(tag)}.html`,
+ * 但 HTTP 静态服务(含 Hono serveStatic)会先对请求路径做 `decodeURI` 再按结果查磁盘:
+ * - 中文、空格等非保留字符会被还原(`%E6%B8%B8%E6%88%8F` → `游戏`, `%20` → ` `),
+ *   若磁盘上存百分号编码名会导致 404;
+ * - `/`、`+`、`#`、`?` 等 URI 保留字符经 `decodeURI` 后仍保持百分号编码(`%2F`、`%2B`…),
+ *   既与 `serveStatic` 查找路径一致,又防止嵌套标签(如 `rendering/realtime`)或 `..` 逃逸目录。
+ */
+export function staticHtmlFilename(segment: string): string {
+  return `${decodeURI(encodeURIComponent(segment))}.html`;
 }
 
 export async function removeStaleHtmlFiles(

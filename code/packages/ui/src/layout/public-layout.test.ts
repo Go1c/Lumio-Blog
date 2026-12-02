@@ -97,6 +97,33 @@ describe('publicLayout SEO metadata', () => {
     expect(html.indexOf(umami)).toBeLessThan(html.indexOf('</head>'));
   });
 
+  it('emits the same dual-domain hreflang set on both blog mirrors when seo.hreflang is configured (PR-2b)', () => {
+    const hreflang = {
+      'zh-CN': 'https://blog.lumiogames.cn',
+      zh: 'https://blog.lumio.games',
+      'x-default': 'https://blog.lumio.games',
+    };
+    const render = (url: string) =>
+      publicLayout({
+        title: 'Hello',
+        description: 'Summary',
+        config: { ...config, site: { ...config.site, url }, seo: { hreflang } },
+        body: '<p>Hello</p>',
+        path: '/posts/hello.html',
+      });
+    const games = render('https://blog.lumio.games');
+    const cn = render('https://blog.lumiogames.cn');
+
+    expect(games).toContain('<link rel="canonical" href="https://blog.lumio.games/posts/hello.html">');
+    expect(cn).toContain('<link rel="canonical" href="https://blog.lumiogames.cn/posts/hello.html">');
+    expect(cn).toContain('<meta property="og:url" content="https://blog.lumiogames.cn/posts/hello.html">');
+    for (const html of [games, cn]) {
+      expect(html).toContain('<link rel="alternate" hreflang="zh-CN" href="https://blog.lumiogames.cn/posts/hello.html">');
+      expect(html).toContain('<link rel="alternate" hreflang="zh" href="https://blog.lumio.games/posts/hello.html">');
+      expect(html).toContain('<link rel="alternate" hreflang="x-default" href="https://blog.lumio.games/posts/hello.html">');
+    }
+  });
+
   it('keeps noindex pages out of robots while still canonicalizing them', () => {
     const html = publicLayout({
       title: 'Draft',

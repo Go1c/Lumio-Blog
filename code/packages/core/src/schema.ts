@@ -1,5 +1,15 @@
 import { z } from 'zod';
 
+/**
+ * 双域镜像 hreflang（GEOSEO D2 / PR-2b）：语言代码 → 镜像站点根地址，例如
+ * `{ 'zh-CN': 'https://blog.lumiogames.cn', zh: 'https://blog.lumio.games', 'x-default': 'https://blog.lumio.games' }`。
+ * 两个镜像站配置同一组；未配置时只输出自指 hreflang（过渡期行为不变）。
+ */
+export const hreflangMirrorsSchema = z.record(
+  z.string().regex(/^(?:x-default|[a-z]{2,3}(?:-[A-Z]{2})?)$/),
+  z.string().url().regex(/^https:\/\/[^/]+\/?$/),
+);
+
 export const visibilitySchema = z.enum(['public', 'unlisted', 'link-only', 'private']);
 
 export const frontmatterSchema = z
@@ -99,6 +109,7 @@ export const siteConfigSchema = z.object({
       twitter_card: z.string().optional(),
       robots: z.string().optional(),
       sitemap: z.boolean().optional(),
+      hreflang: hreflangMirrorsSchema.optional(),
     })
     .passthrough()
     .optional(),
@@ -183,6 +194,7 @@ export const seoSectionSchema = z.object({
   twitter_card: z.string().optional(),
   robots: z.string().optional(),
   sitemap: z.boolean().optional(),
+  hreflang: hreflangMirrorsSchema.optional(),
 });
 
 /** 自家广告(HfAd) — 嵌在 home.ad 下,可选。enabled !== true 时不渲染。 */

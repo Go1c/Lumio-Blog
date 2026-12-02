@@ -90,6 +90,24 @@ function absoluteUrl(base: string, path?: string): string {
 }
 
 /**
+ * hreflang：配置了 `seo.hreflang` 双域镜像时，按语言输出同一路径在各镜像站的地址（两站输出同一组）；
+ * 否则保持自指（过渡期）。
+ */
+function hreflangLinks(config: PublicLayoutOpts['config'], lang: string, canonicalUrl: string, path?: string): string {
+  const mirrors = config.seo?.hreflang;
+  const entries = mirrors ? Object.entries(mirrors) : [];
+  if (!entries.length || /^https?:\/\//i.test(path ?? '')) {
+    return [
+      `<link rel="alternate" hreflang="${escHtml(lang)}" href="${escHtml(canonicalUrl)}">`,
+      `<link rel="alternate" hreflang="x-default" href="${escHtml(canonicalUrl)}">`,
+    ].join('\n  ');
+  }
+  return entries
+    .map(([code, origin]) => `<link rel="alternate" hreflang="${escHtml(code)}" href="${escHtml(absoluteUrl(origin, path))}">`)
+    .join('\n  ');
+}
+
+/**
  * 序列化 JSON-LD。`<` / `>` / `&` 转成 unicode 转义,防止正文里的字符串提前闭合 </script>。
  */
 export function jsonLdScript(entities: unknown[]): string {
@@ -170,8 +188,7 @@ export function publicLayout(o: PublicLayoutOpts): string {
   ${QIHOO_SITE_VERIFICATION.trim() && canonicalUrl.startsWith('https://blog.lumio.games/') ? `<meta name="360-site-verification" content="${escHtml(QIHOO_SITE_VERIFICATION.trim())}">` : ''}
   ${robots ? `<meta name="robots" content="${escHtml(robots)}">` : ''}
   <link rel="canonical" href="${escHtml(canonicalUrl)}">
-  <link rel="alternate" hreflang="${escHtml(lang)}" href="${escHtml(canonicalUrl)}">
-  <link rel="alternate" hreflang="x-default" href="${escHtml(canonicalUrl)}">
+  ${hreflangLinks(o.config, lang, canonicalUrl, o.path)}
   <meta property="og:title" content="${escHtml(o.title)}">
   <meta property="og:description" content="${escHtml(description)}">
   <meta property="og:type" content="${escHtml(ogType)}">

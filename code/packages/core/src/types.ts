@@ -209,6 +209,8 @@ export interface SiteConfig {
     twitter_card?: string;
     robots?: string;
     sitemap?: boolean;
+    /** 双域镜像 hreflang：语言代码 → 镜像站点根地址（两站配置同一组）；未配置时只输出自指。 */
+    hreflang?: Record<string, string>;
   };
   home?: {
     hero_eyebrow?: string;

@@ -24,6 +24,7 @@ import { applyRuntimeConfig } from './runtime-config.js';
 import { securityHeaders } from './security-headers.js';
 import { registerPublicRedirects } from './public-redirects.js';
 import { rewriteAdminRequestPath } from './admin-static.js';
+import { rewritePublicRequestPath } from './public-static.js';
 import { createShutdownHandler, runStartupSync, stopRuntime } from './startup.js';
 import { PlatformGamesFeed } from './platform-games.js';
 
@@ -235,7 +236,10 @@ async function main(): Promise<void> {
     log('warn', 'admin.dist.missing', { hint: 'pnpm --filter @opennote/web-admin build' });
   }
 
-  root.use('/*', serveStatic({ root: out }));
+  root.use('/*', serveStatic({
+    root: out,
+    rewriteRequestPath: rewritePublicRequestPath,
+  }));
 
   const port = Number(process.env.PORT ?? 3000);
   console.log(`opennote v0.5 → http://localhost:${port}`);
