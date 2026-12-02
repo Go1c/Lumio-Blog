@@ -153,19 +153,16 @@ describe('renderSite GEO outputs', () => {
     expect(await exists(join(out, 'posts', 'kept.md'))).toBe(true);
   });
 
-  it('writes a robots.txt that names the AI crawler tokens', async () => {
+  it('writes a single User-agent: * robots.txt advertising llms files and sitemap', async () => {
     const out = await mkdtemp(join(tmpdir(), 'opennote-geo-robots-'));
 
     await renderSite({ db: fakeDb([note({ slug: 'a' })]), out, config });
 
     const robots = await readFile(join(out, 'robots.txt'), 'utf-8');
-    expect(robots).toContain('User-agent: GPTBot');
-    expect(robots).toContain('User-agent: ClaudeBot');
-    expect(robots).toContain('User-agent: PerplexityBot');
-    expect(robots).toContain('User-agent: Sogou web spider');
-    expect(robots).toContain('User-agent: 360Spider');
-    expect(robots).toContain('User-agent: YisouSpider');
-    expect(robots).toContain('Disallow: /admin/');
+    expect(robots.match(/^User-agent:/gm)).toEqual(['User-agent:']);
+    expect(robots).toContain('User-agent: *\nAllow: /\nDisallow: /admin/\nDisallow: /api/\nDisallow: /n/');
+    expect(robots).toContain('# llms.txt: https://blog.lumio.games/llms.txt');
+    expect(robots).toContain('# llms-full.txt: https://blog.lumio.games/llms-full.txt');
     expect(robots).toContain('Sitemap: https://blog.lumio.games/sitemap.xml');
   });
 
@@ -187,6 +184,9 @@ describe('renderSite GEO outputs', () => {
 
     await renderSite({ db: fakeDb([note({ slug: 'a' })]), out, config });
     const sitemap = await readFile(join(out, 'sitemap.xml'), 'utf-8');
+    expect(sitemap).toContain(
+      '<url><loc>https://blog.lumio.games/about.html</loc><lastmod>2026-06-01T00:00:00.000Z</lastmod></url>',
+    );
     expect(sitemap).toContain(
       '<url><loc>https://blog.lumio.games/posts/a.html</loc><lastmod>2026-06-01T00:00:00.000Z</lastmod></url>',
     );

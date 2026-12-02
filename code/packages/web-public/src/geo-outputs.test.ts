@@ -4,8 +4,8 @@ import { join } from 'node:path';
 import type { NoteRow, SiteConfig } from '@opennote/core';
 import { describe, expect, it } from 'vitest';
 import {
-  AI_CRAWLER_TOKENS,
   isMarkdownNote,
+  MIN_INDEXABLE_TAG_POSTS,
   readNoteMarkdown,
   renderLlmsFullTxt,
   renderLlmsTxt,
@@ -89,6 +89,21 @@ describe('renderLlmsTxt', () => {
     expect(txt).toContain('https://blog.lumio.games/sitemap.xml');
     expect(txt).toContain('https://blog.lumio.games/feed.xml');
   });
+
+  it('includes Lumio Games positioning, domain split, core links, and FAQ in the header', () => {
+    const txt = renderLlmsTxt(notes, config);
+
+    expect(txt).toContain('## 关于 Lumio Games');
+    expect(txt).toContain('AI Native 游戏平台与工具生态');
+    expect(txt).toContain('## 域名分工');
+    expect(txt).toContain('https://lumiogames.cn/');
+    expect(txt).toContain('https://lumio.games/');
+    expect(txt).toContain('## 核心入口');
+    expect(txt).toContain('https://lumiogames.cn/studio/');
+    expect(txt).toContain('https://github.com/LumioGames');
+    expect(txt).toContain('## 常见问答（FAQ）');
+    expect(txt).toContain('Lumio Games 是什么？');
+  });
 });
 
 describe('stripFrontmatter', () => {
@@ -160,11 +175,15 @@ describe('renderPostMarkdown', () => {
 });
 
 describe('renderLlmsFullTxt', () => {
-  it('joins documents with a rule and reports the article count', () => {
+  it('joins documents with a rule and reports the article count and Lumio context header', () => {
     const full = renderLlmsFullTxt(config, ['# A\n\nbody a\n', '# B\n\nbody b\n']);
 
     expect(full).toContain('# Lumio Blog — 全文合集');
     expect(full).toContain('共 2 篇');
+    expect(full).toContain('## 关于 Lumio Games');
+    expect(full).toContain('## 域名分工');
+    expect(full).toContain('## 核心入口');
+    expect(full).toContain('## 常见问答（FAQ）');
     expect(full).toContain('body a');
     expect(full).toContain('body b');
     expect(full.split('\n---\n').length).toBe(3);
@@ -172,18 +191,14 @@ describe('renderLlmsFullTxt', () => {
 });
 
 describe('renderRobotsTxt', () => {
-  it('explicitly allows every AI crawler token and blocks admin surfaces', () => {
+  it('uses a single User-agent: * group and advertises llms files and sitemap', () => {
     const txt = renderRobotsTxt(config, { sitemap: true });
 
-    for (const token of AI_CRAWLER_TOKENS) {
-      expect(txt).toContain(`User-agent: ${token}`);
-    }
-    expect(txt).toContain('User-agent: *');
-    expect(txt).toContain('Disallow: /admin/');
-    expect(txt).toContain('Disallow: /api/');
-    expect(txt).toContain('Disallow: /n/');
+    expect(txt.match(/^User-agent:/gm)).toEqual(['User-agent:']);
+    expect(txt).toContain('User-agent: *\nAllow: /\nDisallow: /admin/\nDisallow: /api/\nDisallow: /n/');
     expect(txt).toContain('Sitemap: https://blog.lumio.games/sitemap.xml');
     expect(txt).toContain('# llms.txt: https://blog.lumio.games/llms.txt');
+    expect(txt).toContain('# llms-full.txt: https://blog.lumio.games/llms-full.txt');
     expect(txt.endsWith('\n')).toBe(true);
   });
 
@@ -191,7 +206,7 @@ describe('renderRobotsTxt', () => {
     const txt = renderRobotsTxt(config, { sitemap: false });
 
     expect(txt).not.toContain('Sitemap:');
-    expect(txt).toContain('User-agent: GPTBot');
+    expect(txt).toContain('User-agent: *');
   });
 
   it('lets config.seo.robots replace the whole file', () => {
@@ -201,7 +216,6 @@ describe('renderRobotsTxt', () => {
     );
 
     expect(txt).toBe('User-agent: *\nDisallow: /\n');
-    expect(txt).not.toContain('GPTBot');
   });
 });
 
@@ -210,11 +224,17 @@ describe('renderSitemap', () => {
     note({ slug: 'a', updated_at: '2026-06-02T10:00:00.000Z', published_at: '2026-05-01T00:00:00.000Z' }),
     note({ slug: 'b', updated_at: '2026-04-02T10:00:00.000Z' }),
   ];
-  const byTag = new Map<string, NoteRow[]>([['Unity', [posts[0]!]]]);
+  const byTag = new Map<string, NoteRow[]>([
+    ['Unity', [posts[0]!, posts[1]!]],
+    ['SinglePostTag', [posts[0]!]],
+  ]);
 
-  it('carries lastmod on every post entry', () => {
+  it('carries lastmod on every post entry and on /about.html', () => {
     const xml = renderSitemap(posts, byTag, config);
 
+    expect(xml).toContain(
+      '<url><loc>https://blog.lumio.games/about.html</loc><lastmod>2026-06-02T10:00:00.000Z</lastmod></url>',
+    );
     expect(xml).toContain(
       '<url><loc>https://blog.lumio.games/posts/a.html</loc><lastmod>2026-06-02T10:00:00.000Z</lastmod></url>',
     );
@@ -222,13 +242,15 @@ describe('renderSitemap', () => {
     expect(xml).toContain('<lastmod>2026-04-02T10:00:00.000Z</lastmod>');
   });
 
-  it('includes the folders index and dates tag pages by their newest note', () => {
+  it('includes tags with at least MIN_INDEXABLE_TAG_POSTS posts and excludes single-post tags', () => {
+    expect(MIN_INDEXABLE_TAG_POSTS).toBe(2);
     const xml = renderSitemap(posts, byTag, config);
 
     expect(xml).toContain('<loc>https://blog.lumio.games/folders/index.html</loc>');
     expect(xml).toContain(
       '<url><loc>https://blog.lumio.games/tags/Unity.html</loc><lastmod>2026-06-02T10:00:00.000Z</lastmod></url>',
     );
+    expect(xml).not.toContain('SinglePostTag.html');
   });
 
   it('is well-formed XML with one url element per entry', () => {
@@ -237,7 +259,7 @@ describe('renderSitemap', () => {
 
     expect(xml.startsWith('<?xml version="1.0" encoding="UTF-8"?>')).toBe(true);
     expect(urlCount).toBe((xml.match(/<\/url>/g) ?? []).length);
-    // 7 个固定页 + 2 篇文章 + 1 个标签
+    // 7 个固定页 + 2 篇文章 + 1 个达标标签（SinglePostTag 已过滤）
     expect(urlCount).toBe(10);
   });
 });

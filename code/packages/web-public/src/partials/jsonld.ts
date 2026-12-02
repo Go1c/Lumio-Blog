@@ -8,6 +8,15 @@ import type { NoteRow, SiteConfig } from '@opennote/core';
  */
 
 const CONTEXT = 'https://schema.org';
+export const LUMIO_MAIN_ORIGIN = 'https://lumiogames.cn';
+export const LUMIO_GLOBAL_ORIGIN = 'https://lumio.games';
+export const LUMIO_ORG_SAME_AS = [
+  `${LUMIO_GLOBAL_ORIGIN}/`,
+  'https://github.com/LumioGames',
+  'https://space.bilibili.com/354315184',
+] as const;
+const LUMIO_ORG_DESCRIPTION =
+  'Lumio Games（lumiogames.cn）是面向高质量、商业级 AI 游戏研发的 AI Native 游戏平台与工具生态：面向开发者，提供跨平台、跨引擎的公开工具链、完整 SDK（云存档、排行榜、联机、好友、聊天）与免费免服务器托管；面向玩家，浏览器即点即玩。';
 
 /** 站点根 URL,去掉尾部斜杠 */
 export function siteBase(config: SiteConfig): string {
@@ -25,8 +34,8 @@ export function personId(config: SiteConfig): string {
   return `${siteBase(config)}/#person`;
 }
 
-export function organizationId(config: SiteConfig): string {
-  return `${siteBase(config)}/#organization`;
+export function organizationId(_config?: SiteConfig): string {
+  return `${LUMIO_MAIN_ORIGIN}/#organization`;
 }
 
 export function websiteId(config: SiteConfig): string {
@@ -49,18 +58,26 @@ export function personNode(config: SiteConfig): Record<string, unknown> {
   return node;
 }
 
-/** 站点 Organization 节点,用作 BlogPosting.publisher。 */
+/** 站点 Organization 节点,与主站共用同一个 @id（https://lumiogames.cn/#organization）。 */
 export function organizationNode(config: SiteConfig): Record<string, unknown> {
   const node: Record<string, unknown> = {
     '@type': 'Organization',
     '@id': organizationId(config),
-    name: config.site.title,
-    url: `${siteBase(config)}/`,
+    name: 'Lumio Games',
+    alternateName: 'Lumio 游戏',
+    url: `${LUMIO_MAIN_ORIGIN}/`,
+    description: LUMIO_ORG_DESCRIPTION,
+    sameAs: [...LUMIO_ORG_SAME_AS],
   };
   if (config.author.avatar) {
     node.logo = { '@type': 'ImageObject', url: absoluteUrl(config, config.author.avatar) };
   }
   return node;
+}
+
+/** 首页 Organization 顶层实体(带 @context,与主站为同一个实体) */
+export function organizationEntity(config: SiteConfig): Record<string, unknown> {
+  return { '@context': CONTEXT, ...organizationNode(config) };
 }
 
 /** WebSite 节点(精简版,供 isPartOf 引用) */
@@ -83,7 +100,7 @@ export function websiteNode(config: SiteConfig): Record<string, unknown> {
     url: `${base}/`,
     name: config.site.title,
     inLanguage: config.site.language ?? 'zh-CN',
-    publisher: personNode(config),
+    publisher: { '@id': organizationId(config) },
   };
   if (config.site.description) node.description = config.site.description;
   node.potentialAction = {

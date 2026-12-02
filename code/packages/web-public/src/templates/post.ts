@@ -1,7 +1,7 @@
 import type { NoteRow, SiteConfig } from '@opennote/core';
 import { layout, esc, getPlatformGames } from './layout.js';
 import { renderHubRail, renderPostMedia } from '../partials/hub.js';
-import { isoDate, tagsForSlug } from '../partials/shared.js';
+import { isoDate, tagsForSlug, truncateDescription } from '../partials/shared.js';
 import { renderArticleComments } from '../partials/article-comments.js';
 import { type Neighborhood } from '../partials/backlinks-graph.js';
 import { isMarkdownNote } from '../geo-outputs.js';
@@ -328,7 +328,7 @@ export function renderPost(data: PostData, config: SiteConfig): string {
 
   return layout({
     title: `${note.title} · ${config.site.title}`,
-    description: note.summary ?? '',
+    description: truncateDescription(note.summary ?? ''),
     config,
     noindex,
     body,

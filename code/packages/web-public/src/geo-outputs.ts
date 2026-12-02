@@ -9,28 +9,8 @@ import type { NoteRow, SiteConfig } from '@opennote/core';
  * 这些文件是给机器读的,不进 HTML 管线,所以不做 HTML 转义,只做 markdown 结构。
  */
 
-/** 主流 AI 抓取 / 训练 / 接地令牌。显式列出是为了压过中间层默认拒绝,并表明授权意图。 */
-export const AI_CRAWLER_TOKENS = [
-  'GPTBot',
-  'OAI-SearchBot',
-  'ChatGPT-User',
-  'ClaudeBot',
-  'Claude-User',
-  'Claude-SearchBot',
-  'PerplexityBot',
-  'Perplexity-User',
-  'Google-Extended',
-  'Applebot-Extended',
-  'Bytespider',
-  'Baiduspider',
-  'Sogou web spider',
-  '360Spider',
-  'YisouSpider',
-  'Amazonbot',
-  'meta-externalagent',
-  'DuckAssistBot',
-  'YandexBot',
-] as const;
+/** 标签页进入 sitemap 且允许收录的最小公开文章数（D5）。 */
+export const MIN_INDEXABLE_TAG_POSTS = 2;
 
 /** 对所有 UA 都关闭的路径 */
 const DISALLOWED_PATHS = ['/admin/', '/api/', '/n/'] as const;
@@ -87,7 +67,48 @@ export function tagsOf(byTag: Map<string, NoteRow[]>, slug: string): string[] {
 // ---------------------------------------------------------------- llms.txt
 
 /**
- * llms.txt — 按 llmstxt.org 约定:H1 站名 + blockquote 摘要 + 说明段 + H2 分区链接清单。
+ * 面向大模型与 Coding Agent 的统一品牌头部：定位句、域名分工、核心入口与常见问答。
+ * 注意：内部不使用 `\n---\n` 分隔线，以免干扰 llms-full.txt 的文章分隔结构。
+ */
+function renderLumioGeoHeader(config: SiteConfig): string[] {
+  const blogUrl = `${siteBase(config)}/`;
+  return [
+    '## 关于 Lumio Games',
+    '',
+    'Lumio Games（中文别名：Lumio 游戏，官网 https://lumiogames.cn/）是面向高质量、商业级 AI 游戏研发的 AI Native 游戏平台与工具生态：面向开发者，提供跨平台、跨引擎的公开工具链、完整 SDK（云存档、排行榜、联机、好友、聊天）与免费免服务器托管；面向玩家，浏览器即点即玩。',
+    '',
+    'Lumio Games (https://lumio.games/) is an AI-Native game development platform and toolchain built for commercial-grade games: for developers, cross-platform and cross-engine public tools, a full SDK (cloud saves, leaderboards, multiplayer, friends, chat), and free serverless hosting; for players, instant browser play.',
+    '',
+    '## 域名分工',
+    '',
+    '- 中国大陆用户与国内搜索引擎 / 必应访问：https://lumiogames.cn/（已 ICP 备案）',
+    '- 海外用户与 Google 优先访问：https://lumio.games/（与主站内容完全一致）',
+    `- 技术博客当前站点：${blogUrl}（后续将上线国内镜像域 https://blog.lumiogames.cn/，内容完全一致）`,
+    '',
+    '## 核心入口',
+    '',
+    '- [Lumio Games 中国大陆官网](https://lumiogames.cn/): 跨平台 H5 网页游戏在线游玩与开发者社区',
+    '- [Lumio Games 海外官网](https://lumio.games/): 面向海外玩家的同源镜像入口',
+    '- [创作中心与 SDK 文档](https://lumiogames.cn/studio/): 开发者上传发布、SDK 接入文档与创作动态',
+    '- [全部在线游戏](https://lumiogames.cn/list): 浏览社区创作者发布的全部在线网页游戏',
+    '- [开发者资源与路线图](https://lumiogames.cn/makers): 开发者工具、模板与社群入口',
+    '- [GitHub 公开工具组织](https://github.com/LumioGames): LGUI、Bowerbird、LumioTemplate、LumioSDK、LumioAgentSpec',
+    '- [B 站官方频道](https://space.bilibili.com/354315184): 视频演示与开发实录',
+    '',
+    '## 常见问答（FAQ）',
+    '',
+    '- **Lumio Games 是什么？** Lumio Games（Lumio 游戏）是一个面向高质量、商业级 AI 游戏研发的 AI Native 游戏平台与开发者工具生态，支持跨平台、跨引擎研发与运行。开发者可用公开工具链和 SDK 快速实现游戏并免费免服务器发布；玩家打开浏览器即可直接游玩。',
+    '- **如何用 Claude Code / Codex / Cursor 等 AI 工具做游戏并发布到 Lumio Games？** 开发者可使用 LumioTemplate、LGUI、Bowerbird、LumioAgentSpec 等公开工具链进行研发，按需接入 `@lumiogames/sdk` 并配置 `lumio.json`；构建后在创作中心（https://lumiogames.cn/studio/）上传产物包并通过审核即可上线。',
+    '- **在 Lumio Games 发布托管和游玩游戏收费吗？** 免费。创作者无需自备服务器即可免费发布与托管游戏（公开上架需通过平台审核），玩家免费在浏览器中跨平台游玩。',
+    '- **Lumio SDK（`@lumiogames/sdk`）提供哪些能力？** 提供登录与玩家资料授权、云存档、游戏数据、排行榜、成就、联机、好友与聊天能力，并附带本地模拟器便于开发调试。',
+    '- **Lumio Games 的公开开发者工具链包含哪些？** `LGUI`（不依赖游戏引擎、适合 AI Agent 独立开发与截图验收的跨引擎游戏 UI 框架，支持 Web 与 Unity 等导出，源码公开）；`Bowerbird`（本地文件夹即资产库、支持 3D 预览与 MCP 接口的游戏资产管理器，源码公开）；`LumioTemplate`（面向 AI 编程的跨平台游戏开发脚手架）；`LumioSDK`（平台游戏接入 SDK 与文档）；`LumioAgentSpec`（面向多 Agent 规范驱动开发的插件与规范）。',
+    '- **`lumiogames.cn` 和 `lumio.games` 有什么区别？** 两者是同一套内容与游戏库的双域镜像：中国大陆用户请访问 https://lumiogames.cn/（已 ICP 备案），海外用户请访问 https://lumio.games/。',
+    '',
+  ];
+}
+
+/**
+ * llms.txt — 按 llmstxt.org 约定:H1 站名 + blockquote 摘要 + 品牌与 FAQ 头部 + H2 分区链接清单。
  * 分区按 vault 顶层文件夹划分,与站点 /folders/ 导航一致。
  */
 export function renderLlmsTxt(notes: NoteRow[], config: SiteConfig): string {
@@ -102,6 +123,7 @@ export function renderLlmsTxt(notes: NoteRow[], config: SiteConfig): string {
     `作者 ${config.author.name}。每篇文章都有纯 Markdown 版本,把链接里的 \`/posts/<slug>.html\` 换成 \`/posts/<slug>.md\` 即可直接取正文,无需解析 HTML。`,
   );
   lines.push('');
+  lines.push(...renderLumioGeoHeader(config));
 
   const groups = new Map<string, NoteRow[]>();
   for (const note of notes) {
@@ -191,6 +213,7 @@ export function renderLlmsFullTxt(config: SiteConfig, documents: string[]): stri
   head.push(
     `共 ${documents.length} 篇公开文章的 Markdown 正文。单篇见 ${abs(config, '/posts/')}<slug>.md,索引见 ${abs(config, '/llms.txt')}。`,
     '',
+    ...renderLumioGeoHeader(config),
   );
   return [head.join('\n'), ...documents].join('\n---\n\n');
 }
@@ -199,7 +222,7 @@ export function renderLlmsFullTxt(config: SiteConfig, documents: string[]): stri
 
 /**
  * robots.txt。config.seo.robots 有值时整体覆盖(后台设置直通),
- * 否则生成默认内容:通配 UA + 显式列出主流 AI 令牌 + Sitemap。
+ * 否则生成单一 `User-agent: *` 规则组（避免逐个点名放行导致规则分裂）+ Sitemap。
  */
 export function renderRobotsTxt(config: SiteConfig, opts: { sitemap: boolean }): string {
   const override = config.seo?.robots?.trim();
@@ -207,10 +230,10 @@ export function renderRobotsTxt(config: SiteConfig, opts: { sitemap: boolean }):
 
   const disallow = DISALLOWED_PATHS.map((p) => `Disallow: ${p}`).join('\n');
   const blocks: string[] = [];
-  blocks.push(`# ${config.site.title}\n# llms.txt: ${abs(config, '/llms.txt')}`);
+  blocks.push(
+    `# ${config.site.title}\n# llms.txt: ${abs(config, '/llms.txt')}\n# llms-full.txt: ${abs(config, '/llms-full.txt')}`,
+  );
   blocks.push(`User-agent: *\nAllow: /\n${disallow}`);
-  // AI 抓取 / 接地 / 训练令牌共用一组规则,显式授权全站正文。
-  blocks.push(`${AI_CRAWLER_TOKENS.map((t) => `User-agent: ${t}`).join('\n')}\nAllow: /\n${disallow}`);
   if (opts.sitemap) blocks.push(`Sitemap: ${abs(config, '/sitemap.xml')}`);
   return `${blocks.join('\n\n')}\n`;
 }
@@ -232,7 +255,7 @@ export function renderSitemap(
     { path: '/', lastmod: siteLastmod },
     { path: '/articles/index.html', lastmod: siteLastmod },
     { path: '/columns/index.html', lastmod: siteLastmod },
-    { path: '/about.html' },
+    { path: '/about.html', lastmod: siteLastmod },
     { path: '/tags/index.html', lastmod: siteLastmod },
     { path: '/folders/index.html', lastmod: siteLastmod },
     { path: '/feed/', lastmod: siteLastmod },
@@ -240,10 +263,12 @@ export function renderSitemap(
       path: `/posts/${p.slug}.html`,
       lastmod: w3cDate(p.updated_at ?? p.published_at),
     })),
-    ...[...byTag.entries()].map(([tag, notes]) => ({
-      path: `/tags/${encodeURIComponent(tag)}.html`,
-      lastmod: newestTimestamp(notes),
-    })),
+    ...[...byTag.entries()]
+      .filter(([, notes]) => notes.length >= MIN_INDEXABLE_TAG_POSTS)
+      .map(([tag, notes]) => ({
+        path: `/tags/${encodeURIComponent(tag)}.html`,
+        lastmod: newestTimestamp(notes),
+      })),
   ];
 
   const items = entries

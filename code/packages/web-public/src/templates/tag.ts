@@ -2,6 +2,7 @@ import type { NoteRow, SiteConfig } from '@opennote/core';
 import { layout, esc } from './layout.js';
 import { isoDate } from '../partials/shared.js';
 import { collectionEntities } from '../partials/jsonld.js';
+import { MIN_INDEXABLE_TAG_POSTS } from '../geo-outputs.js';
 import {
   buildLumioArticles,
   LUMIO_TAGS,
@@ -187,6 +188,7 @@ export function renderTagPage(
     </script>`;
 
   const path = `/tags/${encodeURIComponent(tag)}.html`;
+  const thinTag = notes.length < MIN_INDEXABLE_TAG_POSTS;
   return layout({
     title: `#${tag} · ${config.site.title}`,
     description,
@@ -194,13 +196,16 @@ export function renderTagPage(
     body,
     active: 'tags',
     path,
-    jsonLd: collectionEntities({
-      config,
-      path,
-      name: `标签:${tag}`,
-      description,
-      items: sorted.map((n) => ({ title: n.title, path: `/posts/${n.slug}.html` })),
-    }),
+    ...(thinTag ? { robots: 'noindex, follow' } : {}),
+    jsonLd: thinTag
+      ? []
+      : collectionEntities({
+          config,
+          path,
+          name: `标签:${tag}`,
+          description,
+          items: sorted.map((n) => ({ title: n.title, path: `/posts/${n.slug}.html` })),
+        }),
   });
 }
 

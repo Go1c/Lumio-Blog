@@ -36,6 +36,8 @@ export interface PublicLayoutOpts {
   active?: string;
   /** noindex meta */
   noindex?: boolean;
+  /** 自定义 robots 指令(例如 'noindex, follow');优先于 noindex 布尔值 */
+  robots?: string;
   /** schema.org 实体,序列化成 application/ld+json。noindex 页面应传空。 */
   jsonLd?: unknown[];
   /** 文章页的 article:* Open Graph meta */
@@ -141,8 +143,10 @@ export function publicLayout(o: PublicLayoutOpts): string {
   const ogType = normalizePath(o.path) === '/' ? 'website' : 'article';
   const ogLocale = lang.toLowerCase().startsWith('zh') ? 'zh_CN' : lang.replaceAll('-', '_');
   const twitterCard = o.config.seo?.twitter_card || 'summary_large_image';
+  const robots = o.robots?.trim() || (o.noindex ? 'noindex,nofollow' : '');
+  const isNoindex = Boolean(o.noindex) || /\bnoindex\b/i.test(robots);
   // noindex 页面不该被引擎收录,也就没必要喂结构化数据。
-  const jsonLd = o.noindex ? '' : jsonLdScript(o.jsonLd ?? []);
+  const jsonLd = isNoindex ? '' : jsonLdScript(o.jsonLd ?? []);
   const articleTags = articleMetaTags(o.article);
   const brand = o.config.site.title || 'Lumio';
   const footerLinks = [
@@ -164,7 +168,7 @@ export function publicLayout(o: PublicLayoutOpts): string {
   <meta name="google-site-verification" content="YlFC2R5DY626I5yH2cA24zxqOOmciWqMHQcuJAw2El8">
   <meta name="sogou_site_verification" content="zRSOrPjKvt">
   ${QIHOO_SITE_VERIFICATION.trim() && canonicalUrl.startsWith('https://blog.lumio.games/') ? `<meta name="360-site-verification" content="${escHtml(QIHOO_SITE_VERIFICATION.trim())}">` : ''}
-  ${o.noindex ? '<meta name="robots" content="noindex,nofollow">' : ''}
+  ${robots ? `<meta name="robots" content="${escHtml(robots)}">` : ''}
   <link rel="canonical" href="${escHtml(canonicalUrl)}">
   <link rel="alternate" hreflang="${escHtml(lang)}" href="${escHtml(canonicalUrl)}">
   <link rel="alternate" hreflang="x-default" href="${escHtml(canonicalUrl)}">

@@ -51,3 +51,49 @@ export function tagsForSlug(byTag: Map<string, NoteRow[]>, slug: string): string
   }
   return out;
 }
+
+/**
+ * 按句边界将超长文章 description 截断到 maxLen（默认 160）字以内。
+ * 优先取最后一个落入 [minLen, maxLen] 的完整句子（中文 `。！？` 及随附闭合引号，
+ * 或英文 `.!?` 后接空白/结尾，避免在域名或版本号的小数点处截断）；
+ * 无合适句边界时退回子句标点或词边界并补省略号，保证结果长度 <= maxLen。
+ */
+export function truncateDescription(raw: string, maxLen = 160): string {
+  const text = raw.replace(/\s+/g, ' ').trim();
+  if (!text || text.length <= maxLen) return text;
+
+  const minLen = Math.min(40, Math.floor(maxLen * 0.35));
+  const windowText = text.slice(0, maxLen);
+
+  // 1. 优先按完整句边界截断
+  let sentenceEnd = -1;
+  const sentenceRe = /(?:[。！？][”’」』）》】]?|[!?](?=\s|$)|\.(?=\s|$))/g;
+  let match: RegExpExecArray | null;
+  while ((match = sentenceRe.exec(windowText)) !== null) {
+    const end = match.index + match[0].length;
+    if (end <= maxLen) sentenceEnd = end;
+  }
+  if (sentenceEnd >= minLen) {
+    return windowText.slice(0, sentenceEnd).trim();
+  }
+
+  // 2. 无句边界时按子句标点截断并补省略号
+  const ellipsisLimit = Math.max(1, maxLen - 1);
+  const clauseWindow = text.slice(0, ellipsisLimit);
+  let clauseEnd = -1;
+  const clauseRe = /[；，;,:：]/g;
+  while ((match = clauseRe.exec(clauseWindow)) !== null) {
+    if (match.index >= minLen) clauseEnd = match.index;
+  }
+  if (clauseEnd >= minLen) {
+    return `${clauseWindow.slice(0, clauseEnd).trimEnd()}…`;
+  }
+
+  // 3. 英文词边界兜底，避免在单词中间截断
+  const lastSpace = clauseWindow.lastIndexOf(' ');
+  if (lastSpace >= minLen) {
+    return `${clauseWindow.slice(0, lastSpace).trimEnd()}…`;
+  }
+
+  return `${clauseWindow.trimEnd()}…`;
+}

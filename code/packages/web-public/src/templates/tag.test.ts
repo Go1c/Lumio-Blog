@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { renderTagIndex } from './tag.js';
+import { renderTagIndex, renderTagPage } from './tag.js';
 
 const config = {
   site: {
@@ -86,5 +86,28 @@ describe('renderTagIndex article data', () => {
     expect(html).toContain('href="/posts/render-pipeline.html"');
     expect(html).not.toContain('#渲染 下的文章');
     expect(html).not.toContain('延迟渲染详解');
+  });
+});
+
+describe('renderTagPage indexing threshold (D5)', () => {
+  it('adds noindex, follow for single-post tag pages while keeping articles browsable', () => {
+    const post = note({ slug: 'only-one', title: '单篇标签文章' });
+    const byTag = new Map([['薄标签', [post]]]);
+    const html = renderTagPage('薄标签', [post], byTag, config);
+
+    expect(html).toContain('<meta name="robots" content="noindex, follow">');
+    expect(html).toContain('单篇标签文章');
+    expect(html).toContain('href="/posts/only-one.html"');
+  });
+
+  it('leaves tag pages with >= 2 posts indexable', () => {
+    const p1 = note({ slug: 'p1', title: '第一篇' });
+    const p2 = note({ slug: 'p2', title: '第二篇' });
+    const byTag = new Map([['厚标签', [p1, p2]]]);
+    const html = renderTagPage('厚标签', [p1, p2], byTag, config);
+
+    expect(html).not.toContain('noindex');
+    expect(html).toContain('href="/posts/p1.html"');
+    expect(html).toContain('href="/posts/p2.html"');
   });
 });

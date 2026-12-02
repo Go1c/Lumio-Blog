@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { truncateDescription } from '../partials/shared.js';
 import { renderPost } from './post.js';
 
 const config = {
@@ -219,5 +220,52 @@ describe('post mobile CSS', () => {
     expect(POST_MOBILE_CSS).toContain('max-width: calc(100vw - 32px)');
     expect(POST_MOBILE_CSS).toContain('.wsa-prose table');
     expect(POST_MOBILE_CSS).toContain('display: block');
+  });
+});
+
+describe('article description truncation (PR-2a)', () => {
+  it('keeps short summaries unchanged and truncates long Chinese summaries at sentence boundaries within 160 chars', () => {
+    const short = '简短摘要不超过 160 字。';
+    expect(truncateDescription(short)).toBe(short);
+
+    const s1 = 'Lumio Games（lumiogames.cn）是面向高质量、商业级 AI 游戏研发的 AI Native 游戏平台与工具生态。';
+    const s2 = '本文记录了我们在实际游戏 UI 开发中用 AI Agent 自动搭建并截图验收的完整工程实践。';
+    const s3 = '第三句故意拉得很长用来超过一百六十个字符的限制，确保搜索引擎摘要不会在半句话里被生硬截断并且能够完整保留前两句核心信息，这里继续补充更多细节文字使总长度超过两百字。';
+    const out = truncateDescription(`${s1}${s2}${s3}`);
+
+    expect(out).toBe(`${s1}${s2}`);
+    expect(out.length).toBeLessThanOrEqual(160);
+  });
+
+  it('truncates long English summaries on sentence boundaries without breaking domains or version numbers', () => {
+    const first =
+      'Lumio Games at lumiogames.cn ships SDK v2.11.2 for cross-platform and cross-engine AI game development.';
+    const second =
+      'This second sentence adds far more commentary about benchmark runs, architecture tradeoffs, and deployment details so that the full abstract exceeds one hundred sixty characters.';
+    const out = truncateDescription(`${first} ${second}`);
+
+    expect(out).toBe(first);
+    expect(out.length).toBeLessThanOrEqual(160);
+  });
+
+  it('falls back to clause boundary or ellipsis within 160 chars when no sentence boundary fits', () => {
+    const runOn =
+      '这是一段故意没有任何句号的超长摘要，第一小节介绍跨平台跨引擎工具链与本地模拟器能力，第二小节介绍免服务器免费托管与发布审核流程，第三小节继续补充联机好友云存档排行榜与成就系统细节，第四小节说明在浏览器里如何用 AI Agent 完成界面预览与截图验收，第五小节补充后续迭代计划、版本冻结策略、缓存失效机制与完整工程复盘细节';
+    expect(runOn.length).toBeGreaterThan(160);
+    const out = truncateDescription(runOn);
+
+    expect(out.length).toBeLessThanOrEqual(160);
+    expect(out.endsWith('…')).toBe(true);
+  });
+
+  it('emits a <= 160 char meta description on rendered post HTML', () => {
+    const longSummary =
+      '第一句说明了 Lumio Games 在 AI Native 游戏研发中的核心工具链设计与实战经验。第二句总结了如何用 LGUI 和 Bowerbird 在浏览器里完成界面预览与资产管理。第三句补充了大量额外背景说明与测试数据记录，确保整段摘要远超 160 字符以验证截断生效。';
+    const html = renderPost({ note: { ...note, summary: longSummary }, byTag: new Map(), series: [] }, config);
+    const metaMatch = /<meta name="description" content="([^"]+)">/.exec(html);
+
+    expect(metaMatch).toBeTruthy();
+    expect(metaMatch![1]!.length).toBeLessThanOrEqual(160);
+    expect(metaMatch![1]!.endsWith('。')).toBe(true);
   });
 });

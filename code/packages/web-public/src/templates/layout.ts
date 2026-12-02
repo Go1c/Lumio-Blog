@@ -15,6 +15,8 @@ export interface LayoutOpts {
   config: SiteConfig;
   body: string;
   noindex?: boolean;
+  /** 自定义 robots meta 指令(例如单篇标签页的 'noindex, follow') */
+  robots?: string;
   /** 当前导航 id;如 'home' / 'tags' */
   active?: string;
   /** 当前页面路径,用于 canonical / Open Graph URL */
@@ -126,6 +128,7 @@ export function layout(o: LayoutOpts): string {
     afterShell: `${renderHubFloat(platformGames)}\n  ${HUB_RUNTIME_JS}`,
   };
   if (o.noindex) opts.noindex = true;
+  if (o.robots) opts.robots = o.robots;
   if (o.active) opts.active = o.active;
   if (o.path) opts.path = o.path;
   if (o.image) opts.image = o.image;

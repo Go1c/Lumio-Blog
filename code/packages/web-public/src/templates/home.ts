@@ -1,7 +1,7 @@
 import type { NoteRow, SiteConfig } from '@opennote/core';
 import { esc, getPlatformGames, layout } from './layout.js';
 import { renderHubCard, renderHubPlay } from '../partials/hub.js';
-import { authorEntity, websiteNode } from '../partials/jsonld.js';
+import { authorEntity, organizationEntity, websiteNode } from '../partials/jsonld.js';
 import {
   buildLumioArticles,
   renderAdSlot,
@@ -64,7 +64,7 @@ export function renderHome(data: HomeData, config: SiteConfig): string {
     body,
     active: 'home',
     path: '/',
-    jsonLd: [websiteNode(config), authorEntity(config)],
+    jsonLd: [websiteNode(config), organizationEntity(config), authorEntity(config)],
   });
 }
 

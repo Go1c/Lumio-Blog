@@ -135,6 +135,8 @@ describe('post page JSON-LD', () => {
     expect((article.author as Record<string, unknown>)['@type']).toBe('Person');
     expect((article.author as Record<string, unknown>).name).toBe('Lumio');
     expect((article.publisher as Record<string, unknown>)['@type']).toBe('Organization');
+    expect((article.publisher as Record<string, unknown>)['@id']).toBe('https://lumiogames.cn/#organization');
+    expect((article.publisher as Record<string, unknown>).name).toBe('Lumio Games');
     expect(article.image).toEqual(['https://blog.lumio.games/og/hello.png']);
     expect(article.keywords).toEqual(['Unity']);
     expect(article.wordCount).toBe(1200);
@@ -206,14 +208,26 @@ describe('home page JSON-LD', () => {
   );
   const entities = extractJsonLd(html);
 
-  it('emits WebSite and Person with stable cross-page @ids', () => {
-    expect(entities.map((e) => e['@type'])).toEqual(['WebSite', 'Person']);
+  it('emits WebSite, shared Lumio Games Organization, and Person with stable cross-page @ids', () => {
+    expect(entities.map((e) => e['@type'])).toEqual(['WebSite', 'Organization', 'Person']);
 
     const site = byType(entities, 'WebSite');
     expect(site['@id']).toBe('https://blog.lumio.games/#website');
     expect(site.url).toBe('https://blog.lumio.games/');
     expect(site.name).toBe('Lumio Blog');
+    expect(site.publisher).toEqual({ '@id': 'https://lumiogames.cn/#organization' });
     expect((site.potentialAction as Record<string, unknown>)['@type']).toBe('SearchAction');
+
+    const org = byType(entities, 'Organization');
+    expect(org['@id']).toBe('https://lumiogames.cn/#organization');
+    expect(org.name).toBe('Lumio Games');
+    expect(org.alternateName).toBe('Lumio 游戏');
+    expect(org.url).toBe('https://lumiogames.cn/');
+    expect(org.sameAs).toEqual([
+      'https://lumio.games/',
+      'https://github.com/LumioGames',
+      'https://space.bilibili.com/354315184',
+    ]);
 
     const person = byType(entities, 'Person');
     expect(person['@id']).toBe('https://blog.lumio.games/#person');
@@ -256,16 +270,26 @@ describe('collection page JSON-LD', () => {
     }
   });
 
-  it('lists the notes of a tag page in its ItemList', () => {
-    const tagged = note({ slug: 'tagged', title: 'Tagged' });
+  it('lists the notes of an indexable tag page (>=2 posts) in its ItemList', () => {
+    const tagged1 = note({ slug: 'tagged-1', title: 'Tagged 1' });
+    const tagged2 = note({ slug: 'tagged-2', title: 'Tagged 2' });
     const entities = extractJsonLd(
-      renderTagPage('Unity', [tagged], new Map([['Unity', [tagged]]]), config),
+      renderTagPage('Unity', [tagged1, tagged2], new Map([['Unity', [tagged1, tagged2]]]), config),
     );
 
     const list = byType(entities, 'ItemList');
-    expect(list.numberOfItems).toBe(1);
+    expect(list.numberOfItems).toBe(2);
     expect(byType(entities, 'CollectionPage').url).toBe(
       'https://blog.lumio.games/tags/Unity.html',
     );
+  });
+
+  it('marks single-post tag pages noindex, follow and omits JSON-LD while staying browsable', () => {
+    const tagged = note({ slug: 'tagged', title: 'Tagged' });
+    const html = renderTagPage('RareTag', [tagged], new Map([['RareTag', [tagged]]]), config);
+
+    expect(html).toContain('<meta name="robots" content="noindex, follow">');
+    expect(html).toContain('href="/posts/tagged.html"');
+    expect(extractJsonLd(html)).toEqual([]);
   });
 });

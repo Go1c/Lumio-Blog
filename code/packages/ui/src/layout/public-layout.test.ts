@@ -111,6 +111,22 @@ describe('publicLayout SEO metadata', () => {
     expect(html).toContain('<link rel="canonical" href="https://blog.lumio.games/posts/draft.html">');
   });
 
+  it('supports explicit robots directives such as noindex, follow and omits JSON-LD when noindex', () => {
+    const html = publicLayout({
+      title: '#ThinTag · Lumio Blog',
+      description: 'Thin tag page',
+      config,
+      body: '<p>Tag</p>',
+      path: '/tags/ThinTag.html',
+      robots: 'noindex, follow',
+      jsonLd: [{ '@context': 'https://schema.org', '@type': 'CollectionPage' }],
+    });
+
+    expect(html).toContain('<meta name="robots" content="noindex, follow">');
+    expect(html).toContain('<link rel="canonical" href="https://blog.lumio.games/tags/ThinTag.html">');
+    expect(html).not.toContain('application/ld+json');
+  });
+
   it('uses site-owned footer copy instead of scaffold branding', () => {
     const html = publicLayout({
       title: 'Lumio Blog',
