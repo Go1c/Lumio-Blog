@@ -1,0 +1,170 @@
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import type { Database } from 'better-sqlite3';
+import type { NoteRow, SiteConfig } from '@opennote/core';
+import { renderSite } from '@opennote/web-public';
+import { serveStatic } from '@hono/node-server/serve-static';
+import { Hono } from 'hono';
+import { describe, expect, it } from 'vitest';
+import { rewritePublicRequestPath } from './public-static.js';
+
+describe('rewritePublicRequestPath', () => {
+  it('keeps standard decoded tag and folder paths unchanged', () => {
+    expect(rewritePublicRequestPath('/tags/游戏开发.html')).toBe('/tags/游戏开发.html');
+    expect(rewritePublicRequestPath('/tags/AI Native.html')).toBe('/tags/AI Native.html');
+    expect(rewritePublicRequestPath('/tags/index.html')).toBe('/tags/index.html');
+    expect(rewritePublicRequestPath('/folders/游戏开发.html')).toBe('/folders/游戏开发.html');
+    expect(rewritePublicRequestPath('/folders/index.html')).toBe('/folders/index.html');
+    expect(rewritePublicRequestPath('/posts/devlog-2611.html')).toBe('/posts/devlog-2611.html');
+  });
+
+  it('normalizes bare reserved characters and lowercase reserved percent-encodings', () => {
+    expect(rewritePublicRequestPath('/tags/C++.html')).toBe('/tags/C%2B%2B.html');
+    expect(rewritePublicRequestPath('/tags/C%2b%2b.html')).toBe('/tags/C%2B%2B.html');
+    expect(rewritePublicRequestPath('/tags/rendering/realtime.html')).toBe('/tags/rendering%2Frealtime.html');
+    expect(rewritePublicRequestPath('/tags/rendering%2frealtime.html')).toBe('/tags/rendering%2Frealtime.html');
+    expect(rewritePublicRequestPath('/tags/游戏/开发.html')).toBe('/tags/游戏%2F开发.html');
+    expect(rewritePublicRequestPath('/folders/C++.html')).toBe('/folders/C%2B%2B.html');
+    // 非保留百分号序列不应被误改大小写
+    expect(rewritePublicRequestPath('/tags/100%.html')).toBe('/tags/100%.html');
+    expect(rewritePublicRequestPath('/tags/a%2ab.html')).toBe('/tags/a%2ab.html');
+  });
+});
+
+describe('public static serving end-to-end', () => {
+  it('serves rendered Chinese, space, nested, and reserved-char tag and folder URLs with 200', async () => {
+    const out = await mkdtemp(join(tmpdir(), 'opennote-public-static-'));
+    try {
+      await renderSite({
+        db: fakeDb(
+          [
+            note({
+              slug: 'devlog-2611',
+              title: 'AI Native 程序开发完全闭环',
+              source_path: '游戏开发/devlog-2611.md',
+            }),
+            note({
+              slug: 'agents',
+              title: 'Game AI Agents',
+              source_path: 'Game AI/agents.md',
+            }),
+          ],
+          [
+            { slug: 'devlog-2611', tag: '游戏开发' },
+            { slug: 'devlog-2611', tag: 'AI Native' },
+            { slug: 'devlog-2611', tag: 'rendering/realtime' },
+            { slug: 'devlog-2611', tag: '游戏/开发' },
+            { slug: 'agents', tag: 'C++' },
+            { slug: 'agents', tag: 'C#' },
+            { slug: 'agents', tag: '100%' },
+          ],
+        ),
+        out,
+        config,
+      });
+
+      const app = new Hono();
+      app.use('/*', serveStatic({
+        root: out,
+        rewriteRequestPath: rewritePublicRequestPath,
+      }));
+
+      // 1. 直接取文章页实际渲染出的面包屑链接并请求,复现线上点击路径
+      const postRes = await app.request('http://localhost/posts/devlog-2611.html');
+      expect(postRes.status).toBe(200);
+      const postHtml = await postRes.text();
+      const crumbMatch = postHtml.match(/href="(\/tags\/[^"]+\.html)">游戏开发<\/a>/);
+      expect(crumbMatch?.[1]).toBe('/tags/%E6%B8%B8%E6%88%8F%E5%BC%80%E5%8F%91.html');
+
+      const tagRes = await app.request(`http://localhost${crumbMatch![1]}`);
+      expect(tagRes.status).toBe(200);
+      expect(await tagRes.text()).toContain('AI Native 程序开发完全闭环');
+
+      // 2. 覆盖空格、嵌套斜杠、中文嵌套、保留字符、大小写百分号编码、未编码保留字符、文件夹页
+      const okUrls: Array<[string, string]> = [
+        ['/tags/index.html', '游戏开发'],
+        ['/tags/', '游戏开发'],
+        ['/tags/AI%20Native.html', 'AI Native'],
+        ['/tags/rendering%2Frealtime.html', 'rendering/realtime'],
+        ['/tags/rendering%2frealtime.html', 'rendering/realtime'],
+        ['/tags/rendering/realtime.html', 'rendering/realtime'],
+        ['/tags/%E6%B8%B8%E6%88%8F%2F%E5%BC%80%E5%8F%91.html', '游戏/开发'],
+        ['/tags/%E6%B8%B8%E6%88%8F/%E5%BC%80%E5%8F%91.html', '游戏/开发'],
+        ['/tags/C%2B%2B.html', 'C++'],
+        ['/tags/C++.html', 'C++'],
+        ['/tags/C%23.html', 'C#'],
+        ['/tags/100%25.html', '100%'],
+        ['/folders/index.html', '游戏开发'],
+        ['/folders/%E6%B8%B8%E6%88%8F%E5%BC%80%E5%8F%91.html', '游戏开发'],
+        ['/folders/Game%20AI.html', 'Game AI'],
+      ];
+
+      for (const [url, expectedText] of okUrls) {
+        const res = await app.request(`http://localhost${url}`);
+        expect(res.status, `GET ${url}`).toBe(200);
+        expect(await res.text(), `body of ${url}`).toContain(expectedText);
+      }
+
+      // 3. 路径穿越仍被拒绝
+      const traversalRes = await app.request('http://localhost/tags/../../etc/passwd.html');
+      expect(traversalRes.status).toBe(404);
+    } finally {
+      await rm(out, { recursive: true, force: true });
+    }
+  });
+});
+
+const config: SiteConfig = {
+  site: {
+    title: 'Lumio Blog',
+    url: 'https://blog.lumio.games',
+    description: 'Lumio notes',
+    language: 'zh-CN',
+  },
+  author: { name: 'Lumio' },
+  paths: { vault: '/vault', out: '/out', db: '/db.sqlite' },
+};
+
+function note(overrides: Partial<NoteRow> = {}): NoteRow {
+  const now = '2026-06-01T00:00:00.000Z';
+  return {
+    slug: overrides.slug ?? 'slug',
+    title: overrides.title ?? 'Title',
+    summary: overrides.summary ?? '',
+    body_html: overrides.body_html ?? '<p>Body</p>',
+    body_text: overrides.body_text ?? 'Body',
+    visibility: overrides.visibility ?? 'public',
+    searchable: overrides.searchable ?? 1,
+    seo_indexable: overrides.seo_indexable ?? 1,
+    rss_includable: overrides.rss_includable ?? 1,
+    featured_on_home: overrides.featured_on_home ?? 0,
+    short_id: overrides.short_id ?? null,
+    source_path: overrides.source_path ?? `Posts/${overrides.slug ?? 'slug'}.md`,
+    created_at: overrides.created_at ?? now,
+    updated_at: overrides.updated_at ?? now,
+    published_at: overrides.published_at ?? now,
+    scheduled_at: overrides.scheduled_at ?? null,
+    word_count: overrides.word_count ?? 100,
+    reading_minutes: overrides.reading_minutes ?? 1,
+    cover: overrides.cover ?? null,
+    hash: overrides.hash ?? 'hash',
+  };
+}
+
+function fakeDb(
+  notes: NoteRow[],
+  tags: Array<{ slug: string; tag: string }> = [],
+): Database {
+  return {
+    prepare(sql: string) {
+      return {
+        all() {
+          if (sql.includes('FROM notes') && sql.includes('ORDER BY updated_at')) return notes;
+          if (sql.includes('FROM tags')) return tags;
+          return [];
+        },
+      };
+    },
+  } as unknown as Database;
+}

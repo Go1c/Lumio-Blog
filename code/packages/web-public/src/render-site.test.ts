@@ -4,7 +4,14 @@ import { join } from 'node:path';
 import type { Database } from 'better-sqlite3';
 import type { NoteRow, SiteConfig } from '@opennote/core';
 import { describe, expect, it } from 'vitest';
-import { composeStyles, HTML_ALIAS_FILES, removeStaleHtmlFiles, renderSite, STATIC_ASSETS } from './render-site.js';
+import {
+  composeStyles,
+  HTML_ALIAS_FILES,
+  removeStaleHtmlFiles,
+  renderSite,
+  STATIC_ASSETS,
+  staticHtmlFilename,
+} from './render-site.js';
 
 async function exists(path: string): Promise<boolean> {
   try {
@@ -40,6 +47,69 @@ describe('removeStaleHtmlFiles', () => {
 
     expect(await exists(join(dir, 'stale.html'))).toBe(true);
     expect(await exists(join(dir, 'stale.md'))).toBe(false);
+  });
+});
+
+describe('staticHtmlFilename and archive output', () => {
+  it('matches decodeURI(encodeURIComponent(segment)) so static servers resolve UTF-8, spaces, and reserved chars', () => {
+    expect(staticHtmlFilename('游戏开发')).toBe('游戏开发.html');
+    expect(staticHtmlFilename('AI Native')).toBe('AI Native.html');
+    expect(staticHtmlFilename('rendering/realtime')).toBe('rendering%2Frealtime.html');
+    expect(staticHtmlFilename('游戏/开发')).toBe('游戏%2F开发.html');
+    expect(staticHtmlFilename('C++')).toBe('C%2B%2B.html');
+    expect(staticHtmlFilename('C#')).toBe('C%23.html');
+    expect(staticHtmlFilename('100%')).toBe('100%.html');
+    expect(staticHtmlFilename('../etc')).toBe('..%2Fetc.html');
+  });
+
+  it('writes decoded UTF-8/space tag and folder pages and removes legacy percent-encoded stale files', async () => {
+    const out = await mkdtemp(join(tmpdir(), 'opennote-render-tags-'));
+    await mkdir(join(out, 'tags'), { recursive: true });
+    await mkdir(join(out, 'folders'), { recursive: true });
+    // 模拟旧版本写出的百分号编码文件名,确认重渲染会自动清理
+    await writeFile(join(out, 'tags', `${encodeURIComponent('游戏开发')}.html`), 'legacy');
+    await writeFile(join(out, 'folders', `${encodeURIComponent('Game AI')}.html`), 'legacy');
+
+    await renderSite({
+      db: fakeDb(
+        [
+          note({
+            slug: 'devlog-2611',
+            title: 'AI Native 开发日志',
+            source_path: '游戏开发/devlog-2611.md',
+          }),
+          note({
+            slug: 'agents',
+            title: 'Agents',
+            source_path: 'Game AI/agents.md',
+          }),
+        ],
+        [
+          { slug: 'devlog-2611', tag: '游戏开发' },
+          { slug: 'devlog-2611', tag: 'AI Native' },
+          { slug: 'devlog-2611', tag: 'rendering/realtime' },
+          { slug: 'devlog-2611', tag: '游戏/开发' },
+          { slug: 'agents', tag: 'C++' },
+        ],
+      ),
+      out,
+      config,
+    });
+
+    expect(await exists(join(out, 'tags', '游戏开发.html'))).toBe(true);
+    expect(await exists(join(out, 'tags', `${encodeURIComponent('游戏开发')}.html`))).toBe(false);
+    expect(await exists(join(out, 'tags', 'AI Native.html'))).toBe(true);
+    expect(await exists(join(out, 'tags', 'rendering%2Frealtime.html'))).toBe(true);
+    expect(await exists(join(out, 'tags', '游戏%2F开发.html'))).toBe(true);
+    expect(await exists(join(out, 'tags', 'C%2B%2B.html'))).toBe(true);
+
+    expect(await exists(join(out, 'folders', '游戏开发.html'))).toBe(true);
+    expect(await exists(join(out, 'folders', 'Game AI.html'))).toBe(true);
+    expect(await exists(join(out, 'folders', `${encodeURIComponent('Game AI')}.html`))).toBe(false);
+
+    const tagHtml = await readFile(join(out, 'tags', '游戏开发.html'), 'utf-8');
+    expect(tagHtml).toContain('游戏开发');
+    expect(tagHtml).toContain('AI Native 开发日志');
   });
 });
 
@@ -299,12 +369,16 @@ function note(overrides: Partial<NoteRow> = {}): NoteRow {
   };
 }
 
-function fakeDb(notes: NoteRow[]): Database {
+function fakeDb(
+  notes: NoteRow[],
+  tags: Array<{ slug: string; tag: string }> = [],
+): Database {
   return {
     prepare(sql: string) {
       return {
         all() {
           if (sql.includes('FROM notes') && sql.includes('ORDER BY updated_at')) return notes;
+          if (sql.includes('FROM tags')) return tags;
           return [];
         },
       };
