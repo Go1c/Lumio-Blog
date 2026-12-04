@@ -3,7 +3,7 @@ import { streamSSE } from 'hono/streaming';
 import type { Database } from 'better-sqlite3';
 import { resolve } from 'node:path';
 import { NoteRepo, ShortLinkRepo, SubscribersRepo } from '@opennote/db';
-import { generateUniqueShortId } from '@opennote/core';
+import { docsFolderOf, generateUniqueShortId, isDocSourcePath } from '@opennote/core';
 import type { FnsSettings, SiteConfig, SyncEvent, Visibility } from '@opennote/core';
 import { AuthService, clearSessionCookie, setSessionCookie, getSessionToken } from './auth.js';
 import {
@@ -156,7 +156,8 @@ export function buildApp(deps: RouteDeps): Hono {
     } catch {
       // counter is best-effort; don't block redirect.
     }
-    return c.redirect(`/posts/${row.slug}.html`, 302);
+    const targetPrefix = isDocSourcePath(row.source_path, docsFolderOf(deps.config)) ? '/docs' : '/posts';
+    return c.redirect(`${targetPrefix}/${encodeURIComponent(row.slug)}.html`, 302);
   }
 
   // ---------- Auth ----------

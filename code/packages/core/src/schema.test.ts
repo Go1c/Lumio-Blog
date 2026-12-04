@@ -73,4 +73,41 @@ describe('siteConfigSchema', () => {
     expect(defaultFeatures().workflow).toEqual({ cli_enabled: true });
     expect(defaultFeatures()).not.toHaveProperty('agent');
   });
+
+  it('validates optional doc_order and doc_group in frontmatterSchema', () => {
+    expect(
+      frontmatterSchema.safeParse({
+        title: '快速开始',
+        doc_order: 1,
+        doc_group: '入门指南',
+      }),
+    ).toMatchObject({
+      success: true,
+      data: { title: '快速开始', doc_order: 1, doc_group: '入门指南' },
+    });
+    expect(frontmatterSchema.safeParse({ title: 'Bad', doc_order: 1.5 }).success).toBe(false);
+    expect(frontmatterSchema.safeParse({ title: 'Bad', doc_order: '1' }).success).toBe(false);
+  });
+
+  it('accepts optional docs config in siteConfigSchema with default folder Doc', () => {
+    const parsed = siteConfigSchema.parse({
+      site: { title: 'Lumio Blog', url: 'https://blog.lumio.games' },
+      author: { name: 'Lumio' },
+      paths: { vault: '/vault', out: '/out', db: '/db.sqlite' },
+      docs: { title: '开发者文档', description: '开发指南' },
+    });
+    expect(parsed.docs).toEqual({
+      folder: 'Doc',
+      title: '开发者文档',
+      description: '开发指南',
+    });
+
+    const withNull = siteConfigSchema.parse({
+      site: { title: 'Lumio Blog', url: 'https://blog.lumio.games' },
+      author: { name: 'Lumio' },
+      paths: { vault: '/vault', out: '/out', db: '/db.sqlite' },
+      docs: null,
+    });
+    expect(withNull.docs).toBeUndefined();
+  });
 });

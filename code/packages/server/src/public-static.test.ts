@@ -7,6 +7,7 @@ import { renderSite } from '@opennote/web-public';
 import { serveStatic } from '@hono/node-server/serve-static';
 import { Hono } from 'hono';
 import { describe, expect, it } from 'vitest';
+import { registerPublicRedirects } from './public-redirects.js';
 import { rewritePublicRequestPath } from './public-static.js';
 
 describe('rewritePublicRequestPath', () => {
@@ -113,6 +114,69 @@ describe('public static serving end-to-end', () => {
       await rm(out, { recursive: true, force: true });
     }
   });
+
+  it('serves /docs/index.html, /docs/<slug>.html|.md with 200 and 301-redirects Stage-1 /posts/<doc-slug>.html|.md', async () => {
+    const out = await mkdtemp(join(tmpdir(), 'opennote-docs-static-'));
+    try {
+      const notes = [
+        note({
+          slug: 'lumio-quickstart',
+          title: '快速开始：Lumio Games',
+          source_path: 'Doc/LumioGames/01-quickstart.md',
+          body_text: '初始化 LumioTemplate。',
+        }),
+        note({
+          slug: 'devlog-2611',
+          title: 'AI Native 程序开发完全闭环',
+          source_path: '游戏开发/devlog-2611.md',
+          body_text: '博客文章。',
+        }),
+      ];
+      const db = fakeDb(notes);
+
+      await renderSite({ db, out, config });
+
+      const app = new Hono();
+      registerPublicRedirects(app, { db, config });
+      app.use('/*', serveStatic({
+        root: out,
+        rewriteRequestPath: rewritePublicRequestPath,
+      }));
+
+      // /docs -> 301 -> /docs/index.html (200)
+      const docsSlash = await app.request('http://localhost/docs');
+      expect(docsSlash.status).toBe(301);
+      expect(docsSlash.headers.get('location')).toBe('/docs/index.html');
+
+      const docsIndex = await app.request('http://localhost/docs/index.html');
+      expect(docsIndex.status).toBe(200);
+      expect(await docsIndex.text()).toContain('快速开始：Lumio Games');
+
+      // Stage-1 /posts/<doc-slug>.html|.md -> 301 -> /docs/<doc-slug>.html|.md (200)
+      const oldHtml = await app.request('http://localhost/posts/lumio-quickstart.html');
+      expect(oldHtml.status).toBe(301);
+      expect(oldHtml.headers.get('location')).toBe('/docs/lumio-quickstart.html');
+
+      const newHtml = await app.request('http://localhost/docs/lumio-quickstart.html');
+      expect(newHtml.status).toBe(200);
+      expect(await newHtml.text()).toContain('"@type":"TechArticle"');
+
+      const oldMd = await app.request('http://localhost/posts/lumio-quickstart.md');
+      expect(oldMd.status).toBe(301);
+      expect(oldMd.headers.get('location')).toBe('/docs/lumio-quickstart.md');
+
+      const newMd = await app.request('http://localhost/docs/lumio-quickstart.md');
+      expect(newMd.status).toBe(200);
+      expect(await newMd.text()).toContain('- 来源: https://blog.lumio.games/docs/lumio-quickstart.html');
+
+      // Regular blog post stays 200 at /posts/
+      const blogPost = await app.request('http://localhost/posts/devlog-2611.html');
+      expect(blogPost.status).toBe(200);
+      expect(await blogPost.text()).toContain('AI Native 程序开发完全闭环');
+    } finally {
+      await rm(out, { recursive: true, force: true });
+    }
+  });
 });
 
 const config: SiteConfig = {
@@ -156,6 +220,7 @@ function fakeDb(
   notes: NoteRow[],
   tags: Array<{ slug: string; tag: string }> = [],
 ): Database {
+  const bySlug = new Map(notes.map((n) => [n.slug, n]));
   return {
     prepare(sql: string) {
       return {
@@ -163,6 +228,10 @@ function fakeDb(
           if (sql.includes('FROM notes') && sql.includes('ORDER BY updated_at')) return notes;
           if (sql.includes('FROM tags')) return tags;
           return [];
+        },
+        get(slug: string) {
+          if (sql.includes('FROM notes WHERE slug = ?')) return bySlug.get(slug);
+          return undefined;
         },
       };
     },

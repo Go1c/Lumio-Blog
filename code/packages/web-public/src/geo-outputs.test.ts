@@ -104,6 +104,43 @@ describe('renderLlmsTxt', () => {
     expect(txt).toContain('## 常见问答（FAQ）');
     expect(txt).toContain('Lumio Games 是什么？');
   });
+
+  it('adds developer docs under core links, emits a top 开发者文档 section, and renders dynamic mirror wording for .games and .cn', () => {
+    const docs = [
+      note({
+        slug: 'lumio-quickstart',
+        title: '快速开始',
+        summary: '从建项到上线。',
+        source_path: 'Doc/LumioGames/01-quickstart.md',
+      }),
+      note({
+        slug: 'lumio-faq',
+        title: '常见问题',
+        summary: '平台与工具链 FAQ。',
+        source_path: 'Doc/LumioGames/05-faq.md',
+      }),
+    ];
+
+    const gamesTxt = renderLlmsTxt(notes, config, docs);
+    expect(gamesTxt).toContain('- [开发者文档](https://blog.lumio.games/docs/index.html):');
+    expect(gamesTxt).toContain('## 开发者文档');
+    expect(gamesTxt.indexOf('## 开发者文档')).toBeLessThan(gamesTxt.indexOf('## blog'));
+    expect(gamesTxt).toContain('- [快速开始](https://blog.lumio.games/docs/lumio-quickstart.html): 从建项到上线。');
+    expect(gamesTxt).toContain('- [常见问题](https://blog.lumio.games/docs/lumio-faq.html): 平台与工具链 FAQ。');
+    expect(gamesTxt).toContain('/docs/<slug>.md');
+    expect(gamesTxt).toContain('当前站点：https://blog.lumio.games/（海外镜像域；中国大陆镜像域 https://blog.lumiogames.cn/');
+    expect(gamesTxt).not.toContain('后续将上线国内镜像域');
+
+    const cnConfig: SiteConfig = {
+      ...config,
+      site: { ...config.site, url: 'https://blog.lumiogames.cn' },
+    };
+    const cnTxt = renderLlmsTxt(notes, cnConfig, docs);
+    expect(cnTxt).toContain('- [开发者文档](https://blog.lumiogames.cn/docs/index.html):');
+    expect(cnTxt).toContain('- [快速开始](https://blog.lumiogames.cn/docs/lumio-quickstart.html): 从建项到上线。');
+    expect(cnTxt).toContain('当前站点：https://blog.lumiogames.cn/（中国大陆镜像域，已 ICP 备案；海外镜像域 https://blog.lumio.games/');
+    expect(cnTxt).not.toContain('后续将上线国内镜像域');
+  });
 });
 
 describe('stripFrontmatter', () => {
@@ -171,6 +208,24 @@ describe('renderPostMarkdown', () => {
     expect(doc).toContain('- 标签: Unity, 渲染');
     expect(doc).toContain('## 背景\n\n正文。');
     expect(doc).not.toContain('---\ntitle:');
+  });
+
+  it('supports /docs urlPrefix for developer doc markdown files', () => {
+    const doc = renderPostMarkdown(
+      note({
+        slug: 'lumio-sdk-reference',
+        title: '@lumiogames/sdk 开发参考',
+        summary: 'SDK 文档。',
+        source_path: 'Doc/LumioGames/03-sdk-reference.md',
+      }),
+      config,
+      '## 快速开始',
+      ['开发者文档'],
+      '/docs',
+    );
+
+    expect(doc).toContain('- 来源: https://blog.lumio.games/docs/lumio-sdk-reference.html');
+    expect(doc).not.toContain('/posts/lumio-sdk-reference.html');
   });
 });
 
@@ -259,8 +314,26 @@ describe('renderSitemap', () => {
 
     expect(xml.startsWith('<?xml version="1.0" encoding="UTF-8"?>')).toBe(true);
     expect(urlCount).toBe((xml.match(/<\/url>/g) ?? []).length);
-    // 7 个固定页 + 2 篇文章 + 1 个达标标签（SinglePostTag 已过滤）
-    expect(urlCount).toBe(10);
+    // 8 个固定页(含 /docs/index.html) + 2 篇文章 + 1 个达标标签（SinglePostTag 已过滤）
+    expect(urlCount).toBe(11);
+  });
+
+  it('emits /docs/index.html and /docs/<slug>.html and never emits /posts/<doc-slug>.html', () => {
+    const doc = note({
+      slug: 'lumio-quickstart',
+      source_path: 'Doc/LumioGames/01-quickstart.md',
+      updated_at: '2026-12-04T00:00:00.000Z',
+    });
+    // 即使调用方不小心把 doc 混进了 posts,也不会生成 /posts/<doc-slug>.html
+    const xml = renderSitemap([...posts, doc], byTag, config, [doc]);
+
+    expect(xml).toContain(
+      '<url><loc>https://blog.lumio.games/docs/index.html</loc><lastmod>2026-12-04T00:00:00.000Z</lastmod></url>',
+    );
+    expect(xml).toContain(
+      '<url><loc>https://blog.lumio.games/docs/lumio-quickstart.html</loc><lastmod>2026-12-04T00:00:00.000Z</lastmod></url>',
+    );
+    expect(xml).not.toContain('/posts/lumio-quickstart.html');
   });
 });
 

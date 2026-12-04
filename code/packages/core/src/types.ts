@@ -59,6 +59,8 @@ export interface Frontmatter {
   created_at?: string;
   published_at?: string;
   scheduled_at?: string;
+  doc_order?: number;
+  doc_group?: string;
   /** 原 yaml 文档里出现的、我们没显式认识的字段，原样保留 */
   [key: string]: unknown;
 }
@@ -227,6 +229,15 @@ export interface SiteConfig {
   };
   /** 平台游戏推荐 — 见 schema.ts platformGamesSchema。 */
   platform_games?: PlatformGamesSettings;
+  /** 独立开发者文档命名空间配置(/docs/) — 默认映射 vault 下 Doc/ 目录。 */
+  docs?: DocsSettings;
+}
+
+/** 开发者文档命名空间配置(config.yaml docs)— 缺省 folder='Doc'。 */
+export interface DocsSettings {
+  folder?: string;
+  title?: string;
+  description?: string;
 }
 
 /** 平台游戏推荐配置(config.yaml platform_games)— 缺省值见 schema.ts platformGamesSchema。 */

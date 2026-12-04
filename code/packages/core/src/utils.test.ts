@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
   countWords,
+  docsFolderOf,
   extractWikilinks,
   generateShortId,
   hashContent,
+  isDocSourcePath,
   slugify,
   stripMarkdown,
 } from './utils.js';
@@ -74,5 +76,23 @@ describe('stripMarkdown', () => {
   });
   it('keeps link text', () => {
     expect(stripMarkdown('see [my note](http://x)')).toBe('see my note');
+  });
+});
+
+describe('docsFolderOf and isDocSourcePath', () => {
+  it('defaults docs folder to Doc and strips surrounding slashes', () => {
+    expect(docsFolderOf()).toBe('Doc');
+    expect(docsFolderOf({})).toBe('Doc');
+    expect(docsFolderOf({ docs: { folder: ' /Docs/ ' } })).toBe('Docs');
+  });
+
+  it('matches only notes inside the configured docs folder', () => {
+    expect(isDocSourcePath('Doc/LumioGames/01-quickstart.md')).toBe(true);
+    expect(isDocSourcePath('Doc\\LumioGames\\01-quickstart.md')).toBe(true);
+    expect(isDocSourcePath('/Doc/guide.md')).toBe(true);
+    expect(isDocSourcePath('Docker/compose.md')).toBe(false);
+    expect(isDocSourcePath('Posts/hello.md')).toBe(false);
+    expect(isDocSourcePath('Guides/intro.md', 'Guides')).toBe(true);
+    expect(isDocSourcePath('Doc/intro.md', 'Guides')).toBe(false);
   });
 });

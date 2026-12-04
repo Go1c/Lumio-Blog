@@ -155,6 +155,89 @@ export function blogPostingEntity(input: BlogPostingInput): Record<string, unkno
   return node;
 }
 
+export interface TechArticleInput {
+  note: NoteRow;
+  config: SiteConfig;
+  tags: string[];
+  /** 页面路径,默认 /docs/<slug>.html */
+  path?: string;
+  /** 已解析好的分享图(相对路径或绝对 URL) */
+  image?: string | null;
+  /** ISO 8601 发布时间 */
+  datePublished: string;
+  /** ISO 8601 更新时间 */
+  dateModified: string;
+  /** 可选文档分组/章节名 */
+  section?: string;
+}
+
+/** 技术文档实体(schema.org TechArticle),复用共享的 Lumio Games Organization 与 WebSite 引用。 */
+export function techArticleEntity(input: TechArticleInput): Record<string, unknown> {
+  const { note, config, tags } = input;
+  const pagePath = input.path ?? `/docs/${note.slug}.html`;
+  const pageUrl = absoluteUrl(config, pagePath);
+  const node: Record<string, unknown> = {
+    '@context': CONTEXT,
+    '@type': 'TechArticle',
+    '@id': `${pageUrl}#tech-article`,
+    mainEntityOfPage: { '@type': 'WebPage', '@id': pageUrl },
+    headline: note.title,
+    url: pageUrl,
+    datePublished: input.datePublished,
+    dateModified: input.dateModified,
+    author: personNode(config),
+    publisher: organizationNode(config),
+    inLanguage: config.site.language ?? 'zh-CN',
+    isPartOf: websiteRefNode(config),
+  };
+  if (note.summary) node.description = note.summary;
+  if (input.image) node.image = [absoluteUrl(config, input.image)];
+  if (tags.length) node.keywords = tags;
+  if (input.section) node.articleSection = input.section;
+  if (note.word_count > 0) node.wordCount = note.word_count;
+  return node;
+}
+
+export interface FaqItem {
+  question: string;
+  answer: string;
+}
+
+export interface FaqPageInput {
+  config: SiteConfig;
+  /** 页面路径,例如 /docs/lumio-faq.html */
+  path: string;
+  items: FaqItem[];
+}
+
+/** FAQPage 实体(schema.org FAQPage);没有有效问答对时返回 null,避免输出空 mainEntity。 */
+export function faqPageEntity(input: FaqPageInput): Record<string, unknown> | null {
+  const valid = input.items
+    .map((item) => ({
+      question: item.question.trim(),
+      answer: item.answer.trim(),
+    }))
+    .filter((item) => item.question.length > 0 && item.answer.length > 0);
+  if (!valid.length) return null;
+
+  const pageUrl = absoluteUrl(input.config, input.path);
+  return {
+    '@context': CONTEXT,
+    '@type': 'FAQPage',
+    '@id': `${pageUrl}#faq`,
+    url: pageUrl,
+    inLanguage: input.config.site.language ?? 'zh-CN',
+    mainEntity: valid.map((item) => ({
+      '@type': 'Question',
+      name: item.question,
+      acceptedAnswer: {
+        '@type': 'Answer',
+        text: item.answer,
+      },
+    })),
+  };
+}
+
 export interface CrumbItem {
   name: string;
   /** 末级(当前页)不带 path */
@@ -193,6 +276,8 @@ export interface CollectionInput {
   name: string;
   description: string;
   items: Array<{ title: string; path: string }>;
+  /** 列表排序方向,默认 descending(按时间倒序);有序文档索引传 ascending */
+  order?: 'ascending' | 'descending';
 }
 
 /** CollectionPage + ItemList 一对,ItemList 由 CollectionPage.mainEntity 指过去 */
@@ -200,13 +285,17 @@ export function collectionEntities(input: CollectionInput): Record<string, unkno
   const { config } = input;
   const pageUrl = absoluteUrl(config, input.path);
   const listId = `${pageUrl}#list`;
+  const listOrder =
+    input.order === 'ascending'
+      ? 'https://schema.org/ItemListOrderAscending'
+      : 'https://schema.org/ItemListOrderDescending';
   const list: Record<string, unknown> = {
     '@context': CONTEXT,
     '@type': 'ItemList',
     '@id': listId,
     name: input.name,
     numberOfItems: input.items.length,
-    itemListOrder: 'https://schema.org/ItemListOrderDescending',
+    itemListOrder: listOrder,
     itemListElement: input.items.map((item, index) => ({
       '@type': 'ListItem',
       position: index + 1,

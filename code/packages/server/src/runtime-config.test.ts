@@ -24,6 +24,7 @@ const freshConfig: SiteConfig = {
   author: { name: 'Lumio', bio: 'builder' },
   paths: { vault: '/new-vault', out: '/new-out', db: '/new-db.sqlite' },
   home: { hero_cta_primary: '看最新文章' },
+  docs: { folder: 'Guides', title: '开发者文档' },
 };
 
 const features: Features = {
@@ -59,6 +60,7 @@ describe('applyRuntimeConfig', () => {
     expect(runtime.site.description).toBe('Lumio games, tools, and engineering notes.');
     expect(runtime.author.bio).toBe('builder');
     expect(runtime.home?.hero_cta_primary).toBe('看最新文章');
+    expect(runtime.docs).toEqual({ folder: 'Guides', title: '开发者文档' });
     expect(runtime.features).toMatchObject({
       comments: false,
       newsletter: false,

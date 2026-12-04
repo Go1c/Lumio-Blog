@@ -220,7 +220,7 @@ async function main(): Promise<void> {
   const root = new Hono();
   root.use('*', logger());
   root.use('*', securityHeaders());
-  registerPublicRedirects(root);
+  registerPublicRedirects(root, { db, config });
   root.route('/', api);
 
   const adminDist = resolveAdminDist();

@@ -1,4 +1,4 @@
-import type { HfAdSettings, NoteRow, SiteConfig } from '@opennote/core';
+import { docsFolderOf, isDocSourcePath, type HfAdSettings, type NoteRow, type SiteConfig } from '@opennote/core';
 import { isoDate, tagsForSlug } from '../partials/shared.js';
 import { esc } from './layout.js';
 
@@ -137,12 +137,18 @@ function articleFallback(
   };
 }
 
-export function buildLumioArticles(posts: NoteRow[], byTag: Map<string, NoteRow[]>): LumioArticle[] {
+export function buildLumioArticles(
+  posts: NoteRow[],
+  byTag: Map<string, NoteRow[]>,
+  config?: SiteConfig,
+): LumioArticle[] {
+  const docsFolder = docsFolderOf(config);
   return posts.map((post, index) => {
     const tags = tagsForSlug(byTag, post.slug);
     const category = pickCategory(tags);
     const tone = TONE_BY_CATEGORY.get(category) ?? toneByIndex(index);
     const bodyExcerpt = post.body_text.trim().slice(0, 96);
+    const urlPrefix = isDocSourcePath(post.source_path, docsFolder) ? '/docs' : '/posts';
     return {
       title: post.title,
       description: post.summary?.trim() || bodyExcerpt || '这篇文章记录了游戏开发过程中的关键实践与技术取舍。',
@@ -151,7 +157,7 @@ export function buildLumioArticles(posts: NoteRow[], byTag: Map<string, NoteRow[
       date: isoDate(post),
       minutes: post.reading_minutes || Math.max(1, Math.round((post.word_count || 400) / 400)),
       views: `${Math.max(1.2, (post.word_count || 1200) / 780).toFixed(1)}k`,
-      href: `/posts/${post.slug}.html`,
+      href: `${urlPrefix}/${post.slug}.html`,
       art: artForTone(tone, index),
       cover: safeCover(post.cover),
     };

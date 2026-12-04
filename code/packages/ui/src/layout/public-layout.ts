@@ -68,6 +68,7 @@ interface NavItem {
 const NAV_ITEMS: NavItem[] = [
   { id: 'home', label: '首页', href: '/' },
   { id: 'articles', label: '文章', href: '/articles/index.html' },
+  { id: 'docs', label: '文档', href: '/docs/index.html' },
   { id: 'columns', label: '专栏', href: '/columns/index.html' },
   { id: 'tags', label: '标签', href: '/tags/index.html' },
   { id: 'about', label: '关于', href: '/about.html' },

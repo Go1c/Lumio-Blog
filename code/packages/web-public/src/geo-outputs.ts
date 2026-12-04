@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import type { NoteRow, SiteConfig } from '@opennote/core';
+import { docsFolderOf, isDocSourcePath, type NoteRow, type SiteConfig } from '@opennote/core';
 
 /**
  * 面向生成式引擎 / Agent 的静态产物:
@@ -66,12 +66,29 @@ export function tagsOf(byTag: Map<string, NoteRow[]>, slug: string): string[] {
 
 // ---------------------------------------------------------------- llms.txt
 
+/** 按当前 site.url 动态生成技术博客与开发者文档的双域镜像说明,避免自指重复。 */
+function renderBlogMirrorLine(config: SiteConfig): string {
+  const blogUrl = `${siteBase(config)}/`;
+  let host = '';
+  try {
+    host = new URL(blogUrl).hostname.toLowerCase();
+  } catch {
+    host = '';
+  }
+  if (host === 'blog.lumiogames.cn' || host.endsWith('.lumiogames.cn')) {
+    return `- 技术博客与开发者文档当前站点：${blogUrl}（中国大陆镜像域，已 ICP 备案；海外镜像域 https://blog.lumio.games/，内容完全一致）`;
+  }
+  if (host === 'blog.lumio.games' || host.endsWith('.lumio.games')) {
+    return `- 技术博客与开发者文档当前站点：${blogUrl}（海外镜像域；中国大陆镜像域 https://blog.lumiogames.cn/，内容完全一致）`;
+  }
+  return `- 技术博客与开发者文档当前站点：${blogUrl}（国内镜像域 https://blog.lumiogames.cn/，海外镜像域 https://blog.lumio.games/，内容完全一致）`;
+}
+
 /**
  * 面向大模型与 Coding Agent 的统一品牌头部：定位句、域名分工、核心入口与常见问答。
  * 注意：内部不使用 `\n---\n` 分隔线，以免干扰 llms-full.txt 的文章分隔结构。
  */
 function renderLumioGeoHeader(config: SiteConfig): string[] {
-  const blogUrl = `${siteBase(config)}/`;
   return [
     '## 关于 Lumio Games',
     '',
@@ -83,12 +100,13 @@ function renderLumioGeoHeader(config: SiteConfig): string[] {
     '',
     '- 中国大陆用户与国内搜索引擎 / 必应访问：https://lumiogames.cn/（已 ICP 备案）',
     '- 海外用户与 Google 优先访问：https://lumio.games/（与主站内容完全一致）',
-    `- 技术博客当前站点：${blogUrl}（后续将上线国内镜像域 https://blog.lumiogames.cn/，内容完全一致）`,
+    renderBlogMirrorLine(config),
     '',
     '## 核心入口',
     '',
     '- [Lumio Games 中国大陆官网](https://lumiogames.cn/): 跨平台 H5 网页游戏在线游玩与开发者社区',
     '- [Lumio Games 海外官网](https://lumio.games/): 面向海外玩家的同源镜像入口',
+    `- [开发者文档](${abs(config, '/docs/index.html')}): 快速开始、发布与托管指南、@lumiogames/sdk 开发参考、工具链总览与常见问题（支持 .md 直读）`,
     '- [创作中心与 SDK 文档](https://lumiogames.cn/studio/): 开发者上传发布、SDK 接入文档与创作动态',
     '- [全部在线游戏](https://lumiogames.cn/list): 浏览社区创作者发布的全部在线网页游戏',
     '- [开发者资源与路线图](https://lumiogames.cn/makers): 开发者工具、模板与社群入口',
@@ -108,10 +126,14 @@ function renderLumioGeoHeader(config: SiteConfig): string[] {
 }
 
 /**
- * llms.txt — 按 llmstxt.org 约定:H1 站名 + blockquote 摘要 + 品牌与 FAQ 头部 + H2 分区链接清单。
- * 分区按 vault 顶层文件夹划分,与站点 /folders/ 导航一致。
+ * llms.txt — 按 llmstxt.org 约定:H1 站名 + blockquote 摘要 + 品牌与 FAQ 头部 + 置顶开发者文档分区 + H2 博客分区链接清单。
+ * 博客分区按 vault 顶层文件夹划分,与站点 /folders/ 导航一致。
  */
-export function renderLlmsTxt(notes: NoteRow[], config: SiteConfig): string {
+export function renderLlmsTxt(
+  notes: NoteRow[],
+  config: SiteConfig,
+  docs: NoteRow[] = [],
+): string {
   const lines: string[] = [];
   lines.push(`# ${config.site.title}`);
   lines.push('');
@@ -120,13 +142,31 @@ export function renderLlmsTxt(notes: NoteRow[], config: SiteConfig): string {
     lines.push('');
   }
   lines.push(
-    `作者 ${config.author.name}。每篇文章都有纯 Markdown 版本,把链接里的 \`/posts/<slug>.html\` 换成 \`/posts/<slug>.md\` 即可直接取正文,无需解析 HTML。`,
+    `作者 ${config.author.name}。每篇文章与文档都有纯 Markdown 版本,把链接里的 \`/posts/<slug>.html\` 换成 \`/posts/<slug>.md\`（开发者文档把 \`/docs/<slug>.html\` 换成 \`/docs/<slug>.md\`）即可直接取正文,无需解析 HTML。`,
   );
   lines.push('');
   lines.push(...renderLumioGeoHeader(config));
 
+  if (docs.length > 0) {
+    const docsTitle = config.docs?.title?.trim() || '开发者文档';
+    lines.push(`## ${docsTitle}`);
+    lines.push('');
+    lines.push(
+      `文档总览见 ${abs(config, '/docs/index.html')}；将下列文档链接的 \`.html\` 替换为 \`.md\` 可直接获取纯 Markdown 原文。`,
+    );
+    lines.push('');
+    for (const doc of docs) {
+      const url = abs(config, `/docs/${doc.slug}.html`);
+      const summary = (doc.summary ?? '').replace(/\s+/g, ' ').trim();
+      lines.push(`- [${doc.title}](${url})${summary ? `: ${summary}` : ''}`);
+    }
+    lines.push('');
+  }
+
+  const docSlugSet = new Set(docs.map((d) => d.slug));
   const groups = new Map<string, NoteRow[]>();
   for (const note of notes) {
+    if (docSlugSet.has(note.slug)) continue;
     const key = folderOf(note) || '文章';
     if (!groups.has(key)) groups.set(key, []);
     groups.get(key)!.push(note);
@@ -146,7 +186,7 @@ export function renderLlmsTxt(notes: NoteRow[], config: SiteConfig): string {
 
   lines.push('## 可选');
   lines.push('');
-  lines.push(`- [全文合集](${abs(config, '/llms-full.txt')}): 全部公开文章的 Markdown 正文,单文件`);
+  lines.push(`- [全文合集](${abs(config, '/llms-full.txt')}): 全部公开文档与文章的 Markdown 正文,单文件`);
   lines.push(`- [RSS](${abs(config, '/feed.xml')}): 更新订阅`);
   lines.push(`- [Sitemap](${abs(config, '/sitemap.xml')}): 全站可索引 URL`);
   lines.push('');
@@ -183,6 +223,7 @@ export function renderPostMarkdown(
   config: SiteConfig,
   markdown: string,
   tags: string[],
+  urlPrefix: '/posts' | '/docs' = '/posts',
 ): string {
   const lines: string[] = [];
   lines.push(`# ${note.title}`);
@@ -191,7 +232,7 @@ export function renderPostMarkdown(
     lines.push(`> ${note.summary.replace(/\s+/g, ' ').trim()}`);
     lines.push('');
   }
-  lines.push(`- 来源: ${abs(config, `/posts/${note.slug}.html`)}`);
+  lines.push(`- 来源: ${abs(config, `${urlPrefix}/${note.slug}.html`)}`);
   lines.push(`- 作者: ${config.author.name}`);
   const published = dateOnly(note.published_at ?? note.created_at);
   if (published) lines.push(`- 发布: ${published}`);
@@ -206,12 +247,12 @@ export function renderPostMarkdown(
   return lines.join('\n');
 }
 
-/** llms-full.txt — 全部文章的单篇产物按分隔线拼接 */
+/** llms-full.txt — 全部文档与文章的单篇产物按分隔线拼接 */
 export function renderLlmsFullTxt(config: SiteConfig, documents: string[]): string {
   const head = [`# ${config.site.title} — 全文合集`, ''];
   if (config.site.description) head.push(`> ${config.site.description}`, '');
   head.push(
-    `共 ${documents.length} 篇公开文章的 Markdown 正文。单篇见 ${abs(config, '/posts/')}<slug>.md,索引见 ${abs(config, '/llms.txt')}。`,
+    `共 ${documents.length} 篇公开文档与文章的 Markdown 正文。单篇开发者文档见 ${abs(config, '/docs/')}<slug>.md,博客文章见 ${abs(config, '/posts/')}<slug>.md,索引见 ${abs(config, '/llms.txt')}。`,
     '',
     ...renderLumioGeoHeader(config),
   );
@@ -249,17 +290,29 @@ export function renderSitemap(
   posts: NoteRow[],
   byTag: Map<string, NoteRow[]>,
   config: SiteConfig,
+  docs: NoteRow[] = [],
 ): string {
-  const siteLastmod = newestTimestamp(posts);
+  const docsFolder = docsFolderOf(config);
+  const docSlugSet = new Set(docs.map((d) => d.slug));
+  const blogPosts = posts.filter(
+    (p) => !docSlugSet.has(p.slug) && !isDocSourcePath(p.source_path, docsFolder),
+  );
+  const siteLastmod = newestTimestamp([...blogPosts, ...docs]);
+  const docsLastmod = newestTimestamp(docs) || siteLastmod;
   const entries: SitemapEntry[] = [
     { path: '/', lastmod: siteLastmod },
     { path: '/articles/index.html', lastmod: siteLastmod },
+    { path: '/docs/index.html', lastmod: docsLastmod },
     { path: '/columns/index.html', lastmod: siteLastmod },
     { path: '/about.html', lastmod: siteLastmod },
     { path: '/tags/index.html', lastmod: siteLastmod },
     { path: '/folders/index.html', lastmod: siteLastmod },
     { path: '/feed/', lastmod: siteLastmod },
-    ...posts.map((p) => ({
+    ...docs.map((d) => ({
+      path: `/docs/${d.slug}.html`,
+      lastmod: w3cDate(d.updated_at ?? d.published_at),
+    })),
+    ...blogPosts.map((p) => ({
       path: `/posts/${p.slug}.html`,
       lastmod: w3cDate(p.updated_at ?? p.published_at),
     })),
@@ -271,7 +324,14 @@ export function renderSitemap(
       })),
   ];
 
-  const items = entries
+  const seen = new Set<string>();
+  const uniqueEntries = entries.filter((entry) => {
+    if (seen.has(entry.path)) return false;
+    seen.add(entry.path);
+    return true;
+  });
+
+  const items = uniqueEntries
     .map(({ path, lastmod }) => {
       const loc = `<loc>${abs(config, path)}</loc>`;
       return `<url>${loc}${lastmod ? `<lastmod>${lastmod}</lastmod>` : ''}</url>`;

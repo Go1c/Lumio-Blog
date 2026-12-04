@@ -4,6 +4,8 @@ import { renderPost } from '../templates/post.js';
 import { renderHome } from '../templates/home.js';
 import { renderArticles } from '../templates/articles.js';
 import { renderTagPage } from '../templates/tag.js';
+import { renderDocPage } from '../templates/doc.js';
+import { faqPageEntity, techArticleEntity } from './jsonld.js';
 
 const config: SiteConfig = {
   site: {
@@ -291,5 +293,77 @@ describe('collection page JSON-LD', () => {
     expect(html).toContain('<meta name="robots" content="noindex, follow">');
     expect(html).toContain('href="/posts/tagged.html"');
     expect(extractJsonLd(html)).toEqual([]);
+  });
+});
+
+describe('TechArticle and FAQPage JSON-LD', () => {
+  it('builds TechArticle with shared Lumio Games publisher and resolves every @id on doc pages', () => {
+    const doc = note({
+      slug: 'lumio-sdk-reference',
+      title: '@lumiogames/sdk <参考>',
+      source_path: 'Doc/LumioGames/03-sdk-reference.md',
+    });
+    const entity = techArticleEntity({
+      note: doc,
+      config,
+      tags: ['Lumio SDK'],
+      image: '/og/lumio-sdk-reference.png',
+      datePublished: '2026-12-03T00:00:00.000Z',
+      dateModified: '2026-12-04T00:00:00.000Z',
+      section: 'SDK 参考',
+    });
+
+    expect(entity['@type']).toBe('TechArticle');
+    expect(entity['@id']).toBe('https://blog.lumio.games/docs/lumio-sdk-reference.html#tech-article');
+    expect(entity.articleSection).toBe('SDK 参考');
+    expect((entity.publisher as Record<string, unknown>)['@id']).toBe('https://lumiogames.cn/#organization');
+    expect((entity.isPartOf as Record<string, unknown>)['@id']).toBe('https://blog.lumio.games/#website');
+
+    const html = renderDocPage(
+      { ...doc, doc_group: 'SDK 参考', doc_order: 3 },
+      [{ ...doc, doc_group: 'SDK 参考', doc_order: 3 }],
+      config,
+      { byTag: new Map([['Lumio SDK', [doc]]]) },
+    );
+    const entities = extractJsonLd(html);
+    const ids = definedIds(entities);
+    for (const ref of referencedIds(entities)) {
+      expect(ids, `dangling @id reference: ${ref}`).toContain(ref);
+    }
+    expect(html).toContain('@lumiogames/sdk \\u003c参考\\u003e');
+  });
+
+  it('builds FAQPage JSON-LD and returns null when there are no valid Q&A pairs', () => {
+    expect(faqPageEntity({ config, path: '/docs/lumio-faq.html', items: [] })).toBeNull();
+    expect(
+      faqPageEntity({
+        config,
+        path: '/docs/lumio-faq.html',
+        items: [{ question: '  ', answer: 'no question' }],
+      }),
+    ).toBeNull();
+
+    const faq = faqPageEntity({
+      config,
+      path: '/docs/lumio-faq.html',
+      items: [{ question: '收费吗？', answer: '免费。' }],
+    });
+    expect(faq).toEqual({
+      '@context': 'https://schema.org',
+      '@type': 'FAQPage',
+      '@id': 'https://blog.lumio.games/docs/lumio-faq.html#faq',
+      url: 'https://blog.lumio.games/docs/lumio-faq.html',
+      inLanguage: 'zh-CN',
+      mainEntity: [
+        {
+          '@type': 'Question',
+          name: '收费吗？',
+          acceptedAnswer: {
+            '@type': 'Answer',
+            text: '免费。',
+          },
+        },
+      ],
+    });
   });
 });

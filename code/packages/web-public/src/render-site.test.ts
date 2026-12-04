@@ -273,6 +273,189 @@ describe('renderSite GEO outputs', () => {
   });
 });
 
+describe('renderSite developer docs namespace (/docs/)', () => {
+  it('splits Doc/ notes into /docs/ while keeping /, /articles/, /columns/, /folders/, /feed.xml blog-only', async () => {
+    const out = await mkdtemp(join(tmpdir(), 'opennote-docs-out-'));
+    const vault = await mkdtemp(join(tmpdir(), 'opennote-docs-vault-'));
+    await mkdir(join(vault, 'Doc', 'LumioGames'), { recursive: true });
+    await mkdir(join(vault, 'GameDev'), { recursive: true });
+    await mkdir(join(out, 'posts'), { recursive: true });
+    await mkdir(join(out, 'docs'), { recursive: true });
+    await mkdir(join(out, 'folders'), { recursive: true });
+
+    // 模拟阶段一遗留在 posts/、folders/ 和 docs/ 的旧产物,确认重渲染会自动清理
+    await writeFile(join(out, 'posts', 'lumio-quickstart.html'), 'stage1 html');
+    await writeFile(join(out, 'posts', 'lumio-quickstart.md'), 'stage1 md');
+    await writeFile(join(out, 'folders', 'Doc.html'), 'stage1 folder');
+    await writeFile(join(out, 'docs', 'stale-doc.html'), 'stale doc html');
+    await writeFile(join(out, 'docs', 'stale-doc.md'), 'stale doc md');
+
+    await writeFile(
+      join(vault, 'Doc', 'LumioGames', '01-quickstart.md'),
+      '---\ntitle: 快速开始\nslug: lumio-quickstart\ndoc_group: 入门指南\ndoc_order: 1\n---\n\n## 第一步\n\n初始化模板。\n',
+      'utf-8',
+    );
+    await writeFile(
+      join(vault, 'Doc', 'LumioGames', '05-faq.md'),
+      '---\ntitle: Lumio Games FAQ\nslug: lumio-faq\ndoc_group: 常见问题\ndoc_order: 5\n---\n\n### 1. 免费吗？\n\n免费。\n',
+      'utf-8',
+    );
+    await writeFile(
+      join(vault, 'GameDev', 'devlog.md'),
+      '---\ntitle: 渲染优化日志\n---\n\n## 背景\n\n博客正文。\n',
+      'utf-8',
+    );
+
+    const dualDomainConfig: SiteConfig = {
+      ...config,
+      site: { ...config.site, url: 'https://blog.lumiogames.cn' },
+      seo: {
+        hreflang: {
+          'zh-CN': 'https://blog.lumiogames.cn',
+          zh: 'https://blog.lumio.games',
+          'x-default': 'https://blog.lumio.games',
+        },
+      },
+      paths: { ...config.paths, vault },
+    };
+
+    const quickstartDoc = note({
+      slug: 'lumio-quickstart',
+      title: '快速开始',
+      summary: '快速上手指南。',
+      source_path: 'Doc/LumioGames/01-quickstart.md',
+      body_html:
+        '<h2 id="step1">第一步</h2><p>详见 <a href="05-faq.md">常见问题</a>。</p>',
+      body_text: '初始化模板。',
+      rss_includable: 1, // 即使未设 false,也不得进入博客 RSS feed.xml
+      updated_at: '2026-12-04T00:00:00.000Z',
+    });
+    const faqDoc = note({
+      slug: 'lumio-faq',
+      title: 'Lumio Games FAQ',
+      summary: '官方常见问题。',
+      source_path: 'Doc/LumioGames/05-faq.md',
+      body_html:
+        '<h3 id="q1">1. 免费吗？<a class="heading-anchor" href="#q1">#</a></h3><p>免费。</p>',
+      body_text: '免费。',
+      rss_includable: 0,
+      updated_at: '2026-12-04T01:00:00.000Z',
+    });
+    const privateDoc = note({
+      slug: 'internal-draft',
+      title: '内部草稿',
+      source_path: 'Doc/LumioGames/99-draft.md',
+      visibility: 'private',
+    });
+    const blogPost = note({
+      slug: 'render-devlog',
+      title: '渲染优化日志',
+      summary: '博客文章摘要。',
+      source_path: 'GameDev/devlog.md',
+      body_html: '<h2 id="bg">背景</h2><p>博客正文。</p>',
+      body_text: '博客正文。',
+      updated_at: '2026-12-03T00:00:00.000Z',
+    });
+
+    await renderSite({
+      db: fakeDb(
+        [faqDoc, quickstartDoc, privateDoc, blogPost],
+        [
+          { slug: 'lumio-quickstart', tag: '开发者文档' },
+          { slug: 'lumio-faq', tag: '开发者文档' },
+          { slug: 'render-devlog', tag: '渲染' },
+        ],
+      ),
+      out,
+      config: dualDomainConfig,
+    });
+
+    // 1. 博客入口仅包含博客文章,不混入 Doc/
+    const home = await readFile(join(out, 'index.html'), 'utf-8');
+    expect(home).toContain('渲染优化日志');
+    expect(home).not.toContain('快速开始');
+    expect(home).not.toContain('Lumio Games FAQ');
+    // seo-regression-check.mjs 首页约束: h1=1, canonical=origin/, hreflang=3
+    expect((home.match(/<h1[\s>]/g) ?? []).length).toBe(1);
+    expect(home).toContain('<link rel="canonical" href="https://blog.lumiogames.cn/">');
+    expect((home.match(/hreflang="/g) ?? []).length).toBe(3);
+
+    const articles = await readFile(join(out, 'articles', 'index.html'), 'utf-8');
+    expect(articles).toContain('渲染优化日志');
+    expect(articles).not.toContain('快速开始');
+
+    const columns = await readFile(join(out, 'columns', 'index.html'), 'utf-8');
+    expect(columns).toContain('GameDev');
+    expect(columns).not.toContain('>Doc<');
+
+    const feed = await readFile(join(out, 'feed.xml'), 'utf-8');
+    expect(feed).toContain('渲染优化日志');
+    expect(feed).not.toContain('lumio-quickstart');
+    expect(feed).not.toContain('lumio-faq');
+
+    const foldersIndex = await readFile(join(out, 'folders', 'index.html'), 'utf-8');
+    expect(foldersIndex).toContain('GameDev');
+    expect(foldersIndex).not.toContain('href="/folders/Doc.html"');
+    expect(await exists(join(out, 'folders', 'Doc.html'))).toBe(false);
+
+    // 2. 清理旧产物 + 写出独立 /docs/ 产物
+    expect(await exists(join(out, 'posts', 'lumio-quickstart.html'))).toBe(false);
+    expect(await exists(join(out, 'posts', 'lumio-quickstart.md'))).toBe(false);
+    expect(await exists(join(out, 'docs', 'stale-doc.html'))).toBe(false);
+    expect(await exists(join(out, 'docs', 'stale-doc.md'))).toBe(false);
+    expect(await exists(join(out, 'docs', 'internal-draft.html'))).toBe(false);
+    expect(await exists(join(out, 'posts', 'render-devlog.html'))).toBe(true);
+    expect(await exists(join(out, 'posts', 'render-devlog.md'))).toBe(true);
+
+    const docsIndex = await readFile(join(out, 'docs', 'index.html'), 'utf-8');
+    expect(docsIndex).toContain('快速开始');
+    expect(docsIndex).toContain('Lumio Games FAQ');
+    expect(docsIndex).not.toContain('渲染优化日志');
+    expect(docsIndex.indexOf('快速开始')).toBeLessThan(docsIndex.indexOf('Lumio Games FAQ'));
+
+    const quickstartHtml = await readFile(join(out, 'docs', 'lumio-quickstart.html'), 'utf-8');
+    expect(quickstartHtml).toContain('"@type":"TechArticle"');
+    expect(quickstartHtml).toContain('href="/docs/lumio-faq.html">常见问题</a>');
+    expect(quickstartHtml).toContain('href="/docs/lumio-quickstart.md"');
+
+    const faqHtml = await readFile(join(out, 'docs', 'lumio-faq.html'), 'utf-8');
+    expect(faqHtml).toContain('"@type":"TechArticle"');
+    expect(faqHtml).toContain('"@type":"FAQPage"');
+    expect(faqHtml).toContain('1. 免费吗？');
+
+    const quickstartMd = await readFile(join(out, 'docs', 'lumio-quickstart.md'), 'utf-8');
+    expect(quickstartMd).toContain('- 来源: https://blog.lumiogames.cn/docs/lumio-quickstart.html');
+    expect(quickstartMd).toContain('初始化模板。');
+
+    // 3. 标签页直接链接到 /docs/<slug>.html
+    const docTagHtml = await readFile(join(out, 'tags', '开发者文档.html'), 'utf-8');
+    expect(docTagHtml).toContain('href="/docs/lumio-quickstart.html"');
+    expect(docTagHtml).not.toContain('href="/posts/lumio-quickstart.html"');
+
+    // 4. sitemap.xml / llms.txt / llms-full.txt
+    const sitemap = await readFile(join(out, 'sitemap.xml'), 'utf-8');
+    expect(sitemap).toContain('<loc>https://blog.lumiogames.cn/docs/index.html</loc>');
+    expect(sitemap).toContain('<loc>https://blog.lumiogames.cn/docs/lumio-quickstart.html</loc>');
+    expect(sitemap).toContain('<loc>https://blog.lumiogames.cn/docs/lumio-faq.html</loc>');
+    expect(sitemap).toContain('<loc>https://blog.lumiogames.cn/posts/render-devlog.html</loc>');
+    expect(sitemap).not.toContain('/posts/lumio-quickstart.html');
+    expect(sitemap).not.toContain('/posts/lumio-faq.html');
+
+    const llms = await readFile(join(out, 'llms.txt'), 'utf-8');
+    expect(llms).toContain('[开发者文档](https://blog.lumiogames.cn/docs/index.html)');
+    expect(llms).toContain('## 开发者文档');
+    expect(llms.indexOf('## 开发者文档')).toBeLessThan(llms.indexOf('## GameDev'));
+    expect(llms.indexOf('lumio-quickstart.html')).toBeLessThan(llms.indexOf('lumio-faq.html'));
+    expect(llms).toContain('海外镜像域 https://blog.lumio.games/');
+    expect(llms).not.toContain('## Doc\n');
+
+    const llmsFull = await readFile(join(out, 'llms-full.txt'), 'utf-8');
+    expect(llmsFull).toContain('共 3 篇');
+    expect(llmsFull).toContain('- 来源: https://blog.lumiogames.cn/docs/lumio-quickstart.html');
+    expect(llmsFull).toContain('- 来源: https://blog.lumiogames.cn/posts/render-devlog.html');
+  });
+});
+
 describe('static assets', () => {
   it('includes a root favicon so browsers do not hit a 404', () => {
     expect(STATIC_ASSETS).toContain('favicon.ico');

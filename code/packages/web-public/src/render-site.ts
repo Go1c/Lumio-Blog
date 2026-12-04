@@ -4,7 +4,13 @@ import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
 import type { Database } from 'better-sqlite3';
 import { NoteRepo } from '@opennote/db';
-import type { NoteRow, PromoGame, SiteConfig } from '@opennote/core';
+import {
+  docsFolderOf,
+  isDocSourcePath,
+  type NoteRow,
+  type PromoGame,
+  type SiteConfig,
+} from '@opennote/core';
 import { ALL_CSS } from '@opennote/ui/ssg';
 import { CANVAS_RUNTIME_JS, HTML_EMBED_RUNTIME_JS } from '@opennote/obsidian';
 import { setPlatformGames, setScriptsVersion, setStylesVersion } from './templates/layout.js';
@@ -12,6 +18,13 @@ import { HUB_CSS } from './partials/hub.js';
 import { renderHome } from './templates/home.js';
 import { renderArticles } from './templates/articles.js';
 import { renderColumns } from './templates/columns.js';
+import {
+  DOC_CSS,
+  hydrateDocNotes,
+  renderDocPage,
+  renderDocsIndex,
+  sortDocNotes,
+} from './templates/doc.js';
 import { renderPost } from './templates/post.js';
 import { buildNeighborhood } from './partials/backlinks-graph.js';
 import { renderFeed } from './templates/feed.js';
@@ -60,11 +73,24 @@ export const HTML_ALIAS_FILES = [
 export async function renderSite(opts: RenderOptions): Promise<void> {
   const repo = new NoteRepo(opts.db);
   const all = repo.listAll();
+  const docsFolder = docsFolderOf(opts.config);
+  const isDoc = (n: NoteRow): boolean => isDocSourcePath(n.source_path, docsFolder);
+
   const publicNotes = all.filter((n) => n.visibility === 'public');
-  const directPostNotes = all.filter((n) => n.visibility !== 'private');
+  const blogNotes = publicNotes.filter((n) => !isDoc(n));
+  const docNotes = sortDocNotes(await hydrateDocNotes(publicNotes.filter(isDoc), opts.config.paths.vault));
+
+  const directBlogNotes = all.filter((n) => n.visibility !== 'private' && !isDoc(n));
+  const directDocNotes = sortDocNotes(
+    await hydrateDocNotes(
+      all.filter((n) => n.visibility !== 'private' && isDoc(n)),
+      opts.config.paths.vault,
+    ),
+  );
 
   await mkdir(opts.out, { recursive: true });
   await mkdir(join(opts.out, 'posts'), { recursive: true });
+  await mkdir(join(opts.out, 'docs'), { recursive: true });
   await mkdir(join(opts.out, 'articles'), { recursive: true });
   await mkdir(join(opts.out, 'columns'), { recursive: true });
   await mkdir(join(opts.out, 'tags'), { recursive: true });
@@ -72,36 +98,50 @@ export async function renderSite(opts: RenderOptions): Promise<void> {
 
   await removeStaleHtmlFiles(
     join(opts.out, 'posts'),
-    new Set(directPostNotes.map((n) => `${n.slug}.html`)),
+    new Set(directBlogNotes.map((n) => `${n.slug}.html`)),
+  );
+  await removeStaleHtmlFiles(
+    join(opts.out, 'docs'),
+    new Set(['index.html', ...directDocNotes.map((n) => `${n.slug}.html`)]),
   );
 
-  // 标签 → notes(从 tags 表 join,只保留 public)
-  const byTag = new Map<string, NoteRow[]>();
+  // 标签 → notes(从 tags 表 join,只保留 public):
+  // - allByTag: 全站公开笔记(含 Doc/),供 /tags/、文档 JSON-LD keywords、sitemap 标签门槛使用
+  // - blogByTag: 仅博客文章,供首页、/articles/、/columns/、博客文章相关推荐与 RSS 使用
+  const allByTag = new Map<string, NoteRow[]>();
+  const blogByTag = new Map<string, NoteRow[]>();
   const tagRows = opts.db
     .prepare<unknown[], { slug: string; tag: string }>('SELECT slug, tag FROM tags')
     .all();
-  const noteBySlug = new Map(publicNotes.map((n) => [n.slug, n]));
+  const publicBySlug = new Map(publicNotes.map((n) => [n.slug, n]));
+  const blogBySlug = new Map(blogNotes.map((n) => [n.slug, n]));
   for (const t of tagRows) {
-    const note = noteBySlug.get(t.slug);
-    if (!note) continue;
-    if (!byTag.has(t.tag)) byTag.set(t.tag, []);
-    byTag.get(t.tag)!.push(note);
+    const pubNote = publicBySlug.get(t.slug);
+    if (pubNote) {
+      if (!allByTag.has(t.tag)) allByTag.set(t.tag, []);
+      allByTag.get(t.tag)!.push(pubNote);
+    }
+    const bNote = blogBySlug.get(t.slug);
+    if (bNote) {
+      if (!blogByTag.has(t.tag)) blogByTag.set(t.tag, []);
+      blogByTag.get(t.tag)!.push(bNote);
+    }
   }
 
-  // home — 所有公开文章默认都上首页;置顶(featured_on_home)的排最前,由 home.ts 排序。
+  // home — 只包含博客文章(Doc/ 独立走 /docs/);置顶(featured_on_home)的排最前,由 home.ts 排序。
   // 后台设置了 show_recent_posts 时只限制非置顶文章的数量,置顶的始终在。
   const homeLimit = opts.config.home?.show_recent_posts;
   const homePosts = homeLimit
     ? [
-        ...publicNotes.filter((n) => n.featured_on_home === 1),
-        ...publicNotes.filter((n) => n.featured_on_home !== 1).slice(0, homeLimit),
+        ...blogNotes.filter((n) => n.featured_on_home === 1),
+        ...blogNotes.filter((n) => n.featured_on_home !== 1).slice(0, homeLimit),
       ]
-    : publicNotes;
-  const recentNotes = publicNotes.slice(0, 4);
+    : blogNotes;
+  const recentNotes = blogNotes.slice(0, 4);
 
-  // 从 source_path 提取顶层文件夹(只统计 public 文章)
+  // 从 source_path 提取顶层文件夹(只统计博客文章;Doc/ 已有独立 /docs/ 命名空间)
   const folderCountMap = new Map<string, number>();
-  for (const n of publicNotes) {
+  for (const n of blogNotes) {
     const slash = n.source_path.indexOf('/');
     if (slash > 0) {
       const folder = n.source_path.slice(0, slash);
@@ -128,10 +168,10 @@ export async function renderSite(opts: RenderOptions): Promise<void> {
     renderHome(
       {
         posts: homePosts,
-        byTag,
+        byTag: blogByTag,
         recentNotes,
-        totalArticles: publicNotes.length,
-        totalNotes: publicNotes.length,
+        totalArticles: blogNotes.length,
+        totalNotes: blogNotes.length,
         folders,
       },
       opts.config,
@@ -141,37 +181,51 @@ export async function renderSite(opts: RenderOptions): Promise<void> {
 
   await writeFile(
     join(opts.out, 'articles', 'index.html'),
-    renderArticles(publicNotes, byTag, opts.config),
+    renderArticles(blogNotes, blogByTag, opts.config),
     'utf-8',
   );
 
   await writeFile(
     join(opts.out, 'columns', 'index.html'),
-    renderColumns(publicNotes, byTag, opts.config),
+    renderColumns(blogNotes, blogByTag, opts.config),
     'utf-8',
   );
 
-  // posts — 每篇文章渲染时,计算同主标签下的 series + 1-hop 邻居图
-  const visibleSlugSet = new Set(directPostNotes.map((n) => n.slug));
-  for (const n of directPostNotes) {
-    const primaryTag = primaryTagOf(byTag, n.slug);
+  // docs — 独立开发者文档命名空间(/docs/index.html 与 /docs/<slug>.html)
+  await writeFile(
+    join(opts.out, 'docs', 'index.html'),
+    renderDocsIndex(docNotes, opts.config),
+    'utf-8',
+  );
+  for (const doc of directDocNotes) {
+    await writeFile(
+      join(opts.out, 'docs', `${doc.slug}.html`),
+      renderDocPage(doc, docNotes, opts.config, { byTag: allByTag }),
+      'utf-8',
+    );
+  }
+
+  // posts — 仅博客文章,每篇渲染时计算同主标签下的 series + 1-hop 邻居图
+  const visibleBlogSlugSet = new Set(directBlogNotes.map((n) => n.slug));
+  for (const n of directBlogNotes) {
+    const primaryTag = primaryTagOf(blogByTag, n.slug);
     const series = primaryTag
-      ? (byTag.get(primaryTag) ?? []).filter((s) => s.slug !== n.slug)
+      ? (blogByTag.get(primaryTag) ?? []).filter((s) => s.slug !== n.slug)
       : [];
-    // 1-hop 邻居:backlinks ∪ outlinks(只保留可见笔记,不暴露 private)
+    // 1-hop 邻居:backlinks ∪ outlinks(只保留可见博客笔记,不暴露 private)
     const backlinksRaw = repo.backlinks(n.slug);
     const outlinksRaw = repo.outlinks(n.slug);
     const neighborhood = buildNeighborhood({
       slug: n.slug,
       title: n.title,
-      backlinks: backlinksRaw.filter((b) => visibleSlugSet.has(b.src_slug)),
+      backlinks: backlinksRaw.filter((b) => visibleBlogSlugSet.has(b.src_slug)),
       outlinks: outlinksRaw
-        .filter((o) => o.dst_slug && visibleSlugSet.has(o.dst_slug))
+        .filter((o) => o.dst_slug && visibleBlogSlugSet.has(o.dst_slug))
         .map((o) => ({ dst_slug: o.dst_slug, title: o.title })),
     });
     await writeFile(
       join(opts.out, 'posts', `${n.slug}.html`),
-      renderPost({ note: n, byTag, series, neighborhood }, opts.config),
+      renderPost({ note: n, byTag: blogByTag, series, neighborhood }, opts.config),
       'utf-8',
     );
   }
@@ -179,22 +233,22 @@ export async function renderSite(opts: RenderOptions): Promise<void> {
   // tag pages
   await writeFile(
     join(opts.out, 'tags', 'index.html'),
-    renderTagIndex(byTag, opts.config),
+    renderTagIndex(allByTag, opts.config),
     'utf-8',
   );
   await removeStaleHtmlFiles(
     join(opts.out, 'tags'),
-    new Set(['index.html', ...[...byTag.keys()].map((t) => staticHtmlFilename(t))]),
+    new Set(['index.html', ...[...allByTag.keys()].map((t) => staticHtmlFilename(t))]),
   );
-  for (const [tag, notes] of byTag) {
+  for (const [tag, notes] of allByTag) {
     await writeFile(
       join(opts.out, 'tags', staticHtmlFilename(tag)),
-      renderTagPage(tag, notes, byTag, opts.config),
+      renderTagPage(tag, notes, allByTag, opts.config),
       'utf-8',
     );
   }
 
-  // folder pages — public 笔记按 vault 顶层文件夹归档(home 左栏 “📁 文件夹” 跳转目标)
+  // folder pages — 公开博客笔记按 vault 顶层文件夹归档(Doc/ 走独立 /docs/ 命名空间)
   await mkdir(join(opts.out, 'folders'), { recursive: true });
   await writeFile(
     join(opts.out, 'folders', 'index.html'),
@@ -206,7 +260,7 @@ export async function renderSite(opts: RenderOptions): Promise<void> {
     new Set(['index.html', ...folders.map((f) => staticHtmlFilename(f.name))]),
   );
   for (const f of folders) {
-    const items = publicNotes.filter((n) => {
+    const items = blogNotes.filter((n) => {
       const slash = n.source_path.indexOf('/');
       return slash > 0 && n.source_path.slice(0, slash) === f.name;
     });
@@ -224,7 +278,7 @@ export async function renderSite(opts: RenderOptions): Promise<void> {
   await mkdir(join(opts.out, 'search'), { recursive: true });
   await writeFile(
     join(opts.out, 'search', 'index.html'),
-    renderSearch(opts.config, { byTag, posts: publicNotes }),
+    renderSearch(opts.config, { byTag: allByTag, posts: blogNotes }),
     'utf-8',
   );
   if (opts.config.features?.graph !== false) {
@@ -259,12 +313,11 @@ export async function renderSite(opts: RenderOptions): Promise<void> {
     'utf-8',
   );
 
-  // 静态产物 — RSS 用 rss_includable=1 维度过滤;sitemap 用 seo_indexable=1。
-  // 老库未跑 migration 时,这两列都不存在 → 回退到 publicNotes(由 backfill 把 searchable
-  // 复制过来,语义和 v0.6 之前一致)。
-  const rssNotes = publicNotes.filter((n) => (n.rss_includable ?? 1) === 1);
-  const seoNotes = publicNotes.filter((n) => (n.seo_indexable ?? 1) === 1);
-  await writeFile(join(opts.out, 'feed.xml'), renderFeed(rssNotes, opts.config, byTag), 'utf-8');
+  // 静态产物 — RSS 仅包含博客文章(rss_includable=1);sitemap / llms 区分 blogSeoNotes 与 docSeoNotes。
+  const rssNotes = blogNotes.filter((n) => (n.rss_includable ?? 1) === 1);
+  const blogSeoNotes = blogNotes.filter((n) => (n.seo_indexable ?? 1) === 1);
+  const docSeoNotes = docNotes.filter((n) => (n.seo_indexable ?? 1) === 1);
+  await writeFile(join(opts.out, 'feed.xml'), renderFeed(rssNotes, opts.config, blogByTag), 'utf-8');
   await copyHtmlAliases(opts.out);
 
   // 复制 public/feed.xsl(WS-C — 浏览器直接打开 feed.xml 时美化渲染)
@@ -275,7 +328,7 @@ export async function renderSite(opts: RenderOptions): Promise<void> {
   if (sitemapEnabled) {
     await writeFile(
       join(opts.out, 'sitemap.xml'),
-      renderSitemap(seoNotes, byTag, opts.config),
+      renderSitemap(blogSeoNotes, allByTag, opts.config, docSeoNotes),
       'utf-8',
     );
   }
@@ -285,24 +338,43 @@ export async function renderSite(opts: RenderOptions): Promise<void> {
     'utf-8',
   );
 
-  // GEO 产物 — llms.txt 索引 / llms-full.txt 全文 / posts/<slug>.md 原始 markdown。
-  // 数据源与 sitemap 一致(seoNotes),不索引的笔记不进任何 agent 端点。
-  await writeFile(join(opts.out, 'llms.txt'), renderLlmsTxt(seoNotes, opts.config), 'utf-8');
-  const markdownNotes = seoNotes.filter(isMarkdownNote);
+  // GEO 产物 — llms.txt 索引 / llms-full.txt 全文 / docs/<slug>.md + posts/<slug>.md 原始 markdown。
+  // 数据源与 sitemap 一致(docSeoNotes + blogSeoNotes),不索引的笔记不进任何 agent 端点。
+  await writeFile(
+    join(opts.out, 'llms.txt'),
+    renderLlmsTxt(blogSeoNotes, opts.config, docSeoNotes),
+    'utf-8',
+  );
+
+  const docMarkdownNotes = docSeoNotes.filter(isMarkdownNote);
+  const blogMarkdownNotes = blogSeoNotes.filter(isMarkdownNote);
   // .md 产物的可见性维度比 .html 窄(只有 seo_indexable 的 markdown 笔记),
-  // 所以单独清一遍孤儿,否则笔记转 noindex 后原文仍然可抓。
+  // 分别清理 docs/ 和 posts/ 下的孤儿 .md。
   await removeStaleHtmlFiles(
-    join(opts.out, 'posts'),
-    new Set(markdownNotes.map((n) => `${n.slug}.md`)),
+    join(opts.out, 'docs'),
+    new Set(docMarkdownNotes.map((n) => `${n.slug}.md`)),
     ['.md'],
   );
+  await removeStaleHtmlFiles(
+    join(opts.out, 'posts'),
+    new Set(blogMarkdownNotes.map((n) => `${n.slug}.md`)),
+    ['.md'],
+  );
+
   const markdownDocs: string[] = [];
-  for (const n of markdownNotes) {
+  for (const n of docMarkdownNotes) {
     const raw = await readNoteMarkdown(n, opts.config.paths.vault);
     if (!raw) continue;
-    const doc = renderPostMarkdown(n, opts.config, raw, tagsOf(byTag, n.slug));
-    await writeFile(join(opts.out, 'posts', `${n.slug}.md`), doc, 'utf-8');
-    markdownDocs.push(doc);
+    const docMd = renderPostMarkdown(n, opts.config, raw, tagsOf(allByTag, n.slug), '/docs');
+    await writeFile(join(opts.out, 'docs', `${n.slug}.md`), docMd, 'utf-8');
+    markdownDocs.push(docMd);
+  }
+  for (const n of blogMarkdownNotes) {
+    const raw = await readNoteMarkdown(n, opts.config.paths.vault);
+    if (!raw) continue;
+    const postMd = renderPostMarkdown(n, opts.config, raw, tagsOf(blogByTag, n.slug), '/posts');
+    await writeFile(join(opts.out, 'posts', `${n.slug}.md`), postMd, 'utf-8');
+    markdownDocs.push(postMd);
   }
   await writeFile(
     join(opts.out, 'llms-full.txt'),
@@ -310,8 +382,8 @@ export async function renderSite(opts: RenderOptions): Promise<void> {
     'utf-8',
   );
 
-  // 404 — 默认 missing 场景,带 popular_posts(取阅读时长最长的 3 篇)
-  const popular = [...publicNotes].sort((a, b) => b.reading_minutes - a.reading_minutes).slice(0, 3);
+  // 404 — 默认 missing 场景,带 popular_posts(取阅读时长最长的 3 篇博客文章)
+  const popular = [...blogNotes].sort((a, b) => b.reading_minutes - a.reading_minutes).slice(0, 3);
   await writeFile(
     join(opts.out, '404.html'),
     renderNotFound({ reason: 'missing', popular }, opts.config),
@@ -1380,6 +1452,6 @@ const CSS =
 
 export function composeStyles(obsidianCss: string): string {
   // Lumio post overrides must be last because obsidian.css owns .hf-prose defaults.
-  // HUB_CSS(引流改版)再往后,覆盖旧版文章页布局。
-  return CSS + '\n' + obsidianCss + '\n' + LUMIO_POST_FINAL_CSS + '\n' + HUB_CSS;
+  // HUB_CSS(引流改版)与 DOC_CSS(独立开发者文档布局)再往后,覆盖旧版文章页布局。
+  return CSS + '\n' + obsidianCss + '\n' + LUMIO_POST_FINAL_CSS + '\n' + HUB_CSS + '\n' + DOC_CSS;
 }

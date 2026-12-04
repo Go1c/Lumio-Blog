@@ -1,4 +1,4 @@
-import type { NoteRow, SiteConfig } from '@opennote/core';
+import { docsFolderOf, isDocSourcePath, type NoteRow, type SiteConfig } from '@opennote/core';
 import { layout, esc } from './layout.js';
 import { isoDate } from '../partials/shared.js';
 import { collectionEntities } from '../partials/jsonld.js';
@@ -54,7 +54,7 @@ export function renderTagIndex(byTag: Map<string, NoteRow[]>, config: SiteConfig
   const topTag = tags[0]!;
   const topTagNotes = byTag.get(topTag.name) ?? [];
   const topTagTitle = topTag.name;
-  const topArticles = buildLumioArticles(sortTagNotes(topTagNotes), byTag).slice(0, 3);
+  const topArticles = buildLumioArticles(sortTagNotes(topTagNotes), byTag, config).slice(0, 3);
   const cards = topArticles.map((article) => renderArticleCard(article)).join('');
   const body = `
     ${renderPageHead('Tags', '标签', '按主题快速找到你关心的内容,标签越大代表文章越多。')}
@@ -128,7 +128,8 @@ export function renderTagPage(
   config: SiteConfig,
 ): string {
   const sorted = sortTagNotes(notes);
-  const articles = buildLumioArticles(sorted, byTag);
+  const docsFolder = docsFolderOf(config);
+  const articles = buildLumioArticles(sorted, byTag, config);
   const rows = articles.map((article) => renderArticleRow(article, { kind: '文章' })).join('');
   const tagCloud = renderTagCloudPills(buildTagCloud(byTag));
   const description = `与 ${tag} 相关的技术文章、工具与实践经验,共 ${notes.length} 篇。`;
@@ -204,7 +205,10 @@ export function renderTagPage(
           path,
           name: `标签:${tag}`,
           description,
-          items: sorted.map((n) => ({ title: n.title, path: `/posts/${n.slug}.html` })),
+          items: sorted.map((n) => ({
+            title: n.title,
+            path: `${isDocSourcePath(n.source_path, docsFolder) ? '/docs' : '/posts'}/${n.slug}.html`,
+          })),
         }),
   });
 }

@@ -31,6 +31,8 @@ export const frontmatterSchema = z
     created_at: z.string().optional(),
     published_at: z.string().optional(),
     scheduled_at: z.string().optional(),
+    doc_order: z.number().int().optional(),
+    doc_group: z.string().optional(),
   })
   .passthrough();
 
@@ -65,6 +67,14 @@ export const platformGamesSchema = z.object({
     })
     .default({}),
 });
+
+export const docsConfigSchema = z
+  .object({
+    folder: z.string().min(1).default('Doc'),
+    title: z.string().optional(),
+    description: z.string().optional(),
+  })
+  .passthrough();
 
 export const siteConfigSchema = z.object({
   site: z.object({
@@ -130,6 +140,9 @@ export const siteConfigSchema = z.object({
   platform_games: z
     .object({})
     .passthrough()
+    .nullish()
+    .transform((v) => v ?? undefined),
+  docs: docsConfigSchema
     .nullish()
     .transform((v) => v ?? undefined),
   auth: z

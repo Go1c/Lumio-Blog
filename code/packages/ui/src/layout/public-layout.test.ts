@@ -205,4 +205,18 @@ describe('publicLayout SEO metadata', () => {
     expect(html).toContain('href="/feed/"');
     expect(html).not.toContain('href="/cli/index.html"');
   });
+
+  it('includes the developer docs entry in top navigation and marks it active when active=docs', () => {
+    const html = publicLayout({
+      title: '开发者文档 · Lumio Blog',
+      description: 'Docs',
+      config,
+      body: '<p>Docs</p>',
+      path: '/docs/index.html',
+      active: 'docs',
+    });
+
+    expect(html).toContain('href="/docs/index.html"');
+    expect(html).toContain('class="ui-public__nav-link nav__link is-active" href="/docs/index.html" aria-current="page">文档</a>');
+  });
 });

@@ -1,4 +1,24 @@
 import { createHash, randomBytes } from 'node:crypto';
+import type { SiteConfig } from './types.js';
+
+export const DEFAULT_DOCS_FOLDER = 'Doc';
+
+/** 规范化独立文档目录名(去掉首尾斜杠);未配置或为空时默认 'Doc'。 */
+export function docsFolderOf(config?: Pick<SiteConfig, 'docs'>): string {
+  const raw = config?.docs?.folder?.trim().replace(/^\/+|\/+$/g, '');
+  return raw || DEFAULT_DOCS_FOLDER;
+}
+
+/** 判断笔记 source_path 是否属于独立文档命名空间(默认 Doc/)。 */
+export function isDocSourcePath(
+  sourcePath: string | null | undefined,
+  docsFolder: string = DEFAULT_DOCS_FOLDER,
+): boolean {
+  if (!sourcePath) return false;
+  const normalized = sourcePath.replace(/\\/g, '/').replace(/^\/+/, '');
+  const folder = docsFolder.trim().replace(/^\/+|\/+$/g, '') || DEFAULT_DOCS_FOLDER;
+  return normalized.startsWith(`${folder}/`);
+}
 
 /** 标题 → slug。中文保留拼音前的原字符（v0.1 不做拼音转换）。 */
 export function slugify(input: string): string {
