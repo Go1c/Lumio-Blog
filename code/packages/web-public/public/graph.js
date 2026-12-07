@@ -1,3 +1,4 @@
+const msg = window.lumioI18n.t;
 /* WS-B 知识图谱客户端 — d3-force ESM
  * 数据来源:GET /api/graph
  * 设计稿:hf-extras.jsx §12 HFGraph
@@ -21,8 +22,8 @@ if (root) {
     const overlay = document.getElementById('wsb-graph-overlay');
     if (overlay) {
       overlay.innerHTML =
-        '<span class="hf-tiny" style="color:var(--danger-text,#b91c1c)">图谱加载失败:' +
-        escText(err && err.message ? err.message : '未知错误') +
+        `<span class="hf-tiny" style="color:var(--danger-text,#b91c1c)">${msg('graphFailed')}:` +
+        escText(err && err.message ? err.message : msg('unknownError')) +
         '</span>';
     }
   });
@@ -205,7 +206,7 @@ async function init() {
   node.on('click', (_ev, d) => setActive(d));
   node.on('keydown', (ev, d) => {
     if (ev.key === 'Enter' && d) {
-      const url = d.url || `/posts/${encodeURIComponent(d.id)}.html`;
+      const url = d.url || `${window.lumioI18n.prefix}/posts/${encodeURIComponent(d.id)}.html`;
       location.href = url;
     }
     if (ev.key === ' ') {
@@ -232,7 +233,7 @@ async function init() {
 
 // ---- helpers ----
 async function fetchGraph() {
-  const res = await fetch('/api/graph', { headers: { accept: 'application/json' } });
+  const res = await fetch('/api/graph?' + window.lumioI18n.params(), { headers: { accept: 'application/json' } });
   if (!res.ok) throw new Error('HTTP ' + res.status);
   return res.json();
 }
@@ -241,15 +242,15 @@ function showEmptyGraph(overlay) {
   if (overlay) {
     overlay.style.display = '';
     overlay.innerHTML =
-      '<span class="hf-tiny hf-muted">暂无可显示的公开文章。同步公开笔记并建立链接后,图谱会自动出现。</span>';
+      `<span class="hf-tiny hf-muted">${msg('emptyGraph')}</span>`;
   }
   const sideEmpty = document.querySelector('#wsb-graph-side [data-empty] p');
-  if (sideEmpty) sideEmpty.textContent = '暂无节点可选';
+  if (sideEmpty) sideEmpty.textContent = msg('emptyNodes');
 }
 
 function clusterFromTags(tags) {
-  if (!tags || !tags.length) return 'misc';
-  return String(tags[0] || 'misc');
+  if (!tags || !tags.length) return msg('misc');
+  return String(tags[0] || msg('misc'));
 }
 const clusterColorCache = new Map();
 function clusterColor(c) {
@@ -264,7 +265,7 @@ function clusterColor(c) {
 function aggregateClusters(nodes) {
   const map = new Map();
   for (const n of nodes) {
-    const k = String(n.cluster || 'misc');
+    const k = String(n.cluster || msg('misc'));
     map.set(k, (map.get(k) || 0) + 1);
   }
   return Array.from(map.entries())
@@ -319,11 +320,11 @@ function renderSide(d, links, nodes) {
   detail.hidden = false;
 
   side.querySelector('[data-title]').textContent = d.title || d.id;
-  side.querySelector('[data-meta]').textContent = (d.type || '文章') + (d.reading_minutes ? ' · ' + d.reading_minutes + ' min' : '') + (d.date ? ' · ' + d.date : '');
+  side.querySelector('[data-meta]').textContent = (d.type || msg('articles')) + (d.reading_minutes ? ' · ' + d.reading_minutes + ' ' + msg('minutes') : '') + (d.date ? ' · ' + d.date : '');
   side.querySelector('[data-desc]').textContent = d.summary || '';
   side.querySelector('[data-dot]').style.background = clusterColor(d.cluster);
   const open = side.querySelector('[data-open]');
-  if (open) open.setAttribute('href', d.url || '/posts/' + encodeURIComponent(d.id) + '.html');
+  if (open) open.setAttribute('href', d.url || window.lumioI18n.prefix + '/posts/' + encodeURIComponent(d.id) + '.html');
 
   // neighbors
   const nbrs = [];
@@ -342,7 +343,7 @@ function renderSide(d, links, nodes) {
       (n) =>
         `<li class="wsb-graph__neighbor">
           <span class="hf-mono" style="color:${n.dir === '→' ? 'var(--accent)' : 'var(--ink-4)'}">${n.dir}</span>
-          <a href="${escAttr(n.node.url || '/posts/' + encodeURIComponent(n.node.id) + '.html')}">${escText(n.node.title || n.node.id)}</a>
+          <a href="${escAttr(n.node.url || window.lumioI18n.prefix + '/posts/' + encodeURIComponent(n.node.id) + '.html')}">${escText(n.node.title || n.node.id)}</a>
           <span class="hf-mono hf-tiny hf-faint">${escText(n.kind)}</span>
         </li>`,
     )

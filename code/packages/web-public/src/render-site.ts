@@ -1,19 +1,22 @@
-import { mkdir, writeFile, copyFile, access, readFile, readdir, unlink } from 'node:fs/promises';
-import { join, dirname } from 'node:path';
+import { mkdir, writeFile, copyFile, readFile, readdir, rename, unlink } from 'node:fs/promises';
+import { join, dirname, posix } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
 import type { Database } from 'better-sqlite3';
 import { NoteRepo } from '@opennote/db';
 import {
+  activeLocale, forLocale, localeSourcePath, notePath, publicSlug, encodedSlug,
   docsFolderOf,
   isDocSourcePath,
   type NoteRow,
   type PromoGame,
   type SiteConfig,
 } from '@opennote/core';
-import { ALL_CSS } from '@opennote/ui/ssg';
+import { browserI18n } from './browser-i18n.js';
+import { alternateCatalog, withLocale } from './locale-render.js';
+import { ALL_CSS, loadDictionaries } from '@opennote/ui/ssg';
 import { CANVAS_RUNTIME_JS, HTML_EMBED_RUNTIME_JS } from '@opennote/obsidian';
-import { setPlatformGames, setScriptsVersion, setStylesVersion } from './templates/layout.js';
+import { setScriptsVersion, setStylesVersion } from './templates/layout.js';
 import { HUB_CSS } from './partials/hub.js';
 import { renderHome } from './templates/home.js';
 import { renderArticles } from './templates/articles.js';
@@ -44,7 +47,7 @@ import {
   renderLlmsTxt,
   renderPostMarkdown,
   renderRobotsTxt,
-  renderSitemap,
+  sitemapItems, sitemapDocument,
   tagsOf,
 } from './geo-outputs.js';
 import { HOME_MOBILE_CSS } from './templates/home.js';
@@ -62,20 +65,121 @@ export interface RenderOptions {
    * 已合并置顶/屏蔽、带 UTM 链接;未开启或拉取从未成功时为空/缺省,渲染层应直接不出该模块。
    */
   platformGames?: PromoGame[];
+  platformGamesByLocale?: Record<string, PromoGame[]>;
 }
 
-export const STATIC_ASSETS = ['feed.xsl', 'search.js', 'graph.js', 'comments.js', 'favicon.ico', '0ec7c152-58f4-4e25-a2b7-491de367b64b.txt'] as const;
+export const STATIC_ASSETS = ['og-default.png', 'feed.xsl', 'search.js', 'graph.js', 'comments.js', 'favicon.ico', '0ec7c152-58f4-4e25-a2b7-491de367b64b.txt'] as const;
 export const HTML_ALIAS_FILES = [
   { source: 'about.html', alias: 'about/index.html' },
   { source: 'feed.xml', alias: 'rss.xml' },
 ] as const;
 
 export async function renderSite(opts: RenderOptions): Promise<void> {
+  const languages = Object.values(opts.config.i18n?.locales ?? {}).map((locale) => locale.html_lang);
+  await loadDictionaries(languages.length ? languages : [opts.config.site.language ?? 'zh-CN']);
   const repo = new NoteRepo(opts.db);
   const all = repo.listAll();
-  const docsFolder = docsFolderOf(opts.config);
-  const isDoc = (n: NoteRow): boolean => isDocSourcePath(n.source_path, docsFolder);
+  const tags = opts.db.prepare<unknown[], { slug: string; tag: string }>('SELECT slug, tag FROM tags').all();
+  const catalog = alternateCatalog(opts.config, all, tags);
+  const fullCss = composeStyles(await readObsidianCss());
+  setStylesVersion(createHash('sha1').update(fullCss).digest('hex').slice(0, 12));
+  setScriptsVersion(await computeScriptsVersion());
+  const sitemap: string[] = [];
+  const locales = opts.config.i18n
+    ? Object.keys(opts.config.i18n.locales).filter((key) => !opts.config.i18n!.locales[key]!.external_origin)
+    : [''];
+  for (const key of locales) {
+    const config = key ? forLocale(opts.config, key) : opts.config;
+    const locale = activeLocale(config);
+    const out = join(opts.out, locale?.path_prefix ?? '');
+    const notes = locale ? all.filter((note) => note.lang === locale.content_lang) : all;
+    const games = opts.platformGamesByLocale?.[key] ?? (key === '' || key === opts.config.i18n?.default_locale ? opts.platformGames : undefined) ?? [];
+    const entries = await withLocale({ config, games, alternates: (path) => catalog(key, path) },
+      () => renderLocale({ ...opts, config, out }, repo, notes, tags));
+    sitemap.push(entries);
+  }
+  await copyStaticAssets(opts.out);
+  await writeFile(join(opts.out, 'i18n.js'), browserI18n());
+  const prefixes = locales.map((key) => opts.config.i18n?.locales[key]?.path_prefix ?? '').filter(Boolean);
+  await retireLocales(opts.out, prefixes);
+  const enabled = opts.config.seo?.sitemap !== false;
+  if (enabled) await writeFile(join(opts.out, 'sitemap.xml'), sitemapDocument(sitemap.join('')));
+  else await unlinkIfPresent(join(opts.out, 'sitemap.xml'));
+  await writeFile(join(opts.out, 'robots.txt'), renderRobotsTxt(opts.config, { sitemap: enabled }));
+  await writeFile(join(opts.out, 'styles.css'), fullCss);
+  await writeFile(join(opts.out, 'obsidian-runtime.js'), `${CANVAS_RUNTIME_JS}\n${HTML_EMBED_RUNTIME_JS}`);
+}
 
+/** Remember only published prefixes, never unlisted slugs. A removed or moved
+ * locale must not keep serving its previous articles or machine-readable files. */
+async function retireLocales(out: string, prefixes: string[]): Promise<void> {
+  const manifest = join(out, '.opennote-locales.json');
+  let previous: string[] = [];
+  try { previous = JSON.parse(await readFile(manifest, 'utf8')); }
+  catch (error) { if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error; }
+
+  for (const prefix of previous) {
+    if (!/^(?:\/[a-zA-Z0-9_-]+)+$/.test(prefix) || prefixes.includes(prefix)) continue;
+    const dir = join(out, prefix);
+    // The marker also protects custom content if an operator repurposes this prefix.
+    const home = await readFile(join(dir, 'index.html'), 'utf8').catch(() => '');
+    if (!home.includes('data-prefix="' + prefix + '"')) continue;
+    for (const section of ['docs', 'posts', 'tags', 'folders']) {
+      await removeStaleHtmlFiles(join(dir, section), new Set(), ['.html', '.md']);
+    }
+    for (const file of ['index.html', 'about.html', '404.html', 'feed.xml', 'rss.xml', 'llms.txt', 'llms-full.txt',
+      ...['about', 'articles', 'columns', 'cli', 'search', 'newsletter', 'graph', 'feed'].map((s) => s + '/index.html')]) {
+      await unlinkIfPresent(join(dir, file));
+    }
+  }
+  if (prefixes.length || previous.length) {
+    await writeFile(manifest + '.tmp', JSON.stringify(prefixes));
+    await rename(manifest + '.tmp', manifest);
+  }
+}
+
+async function unlinkIfPresent(path: string): Promise<void> {
+  try { await unlink(path); }
+  catch (error) { if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error; }
+}
+
+async function renderLocale(opts: RenderOptions, repo: NoteRepo, rows: NoteRow[], tagRows: {slug: string; tag: string}[]): Promise<string> {
+  const docsFolder = docsFolderOf(opts.config);
+  const isDoc = (n: NoteRow) => isDocSourcePath(n.source_path, docsFolder);
+  const visible = rows.filter((note) => note.visibility !== 'private');
+  const byKey = new Map(visible.map((note) => [note.slug, notePath(note, opts.config)]));
+  const bySource = new Map(visible.map((note) => [note.source_path, note]));
+  function resolveRelativeLink(source: string, href: string, markdown = false): string {
+    if (!opts.config.i18n || /^(?:\/|[\w+.-]+:)/.test(href)) return href;
+    const match = /^([^?#]+\.(?:md|markdown))([?#].*)?$/i.exec(href);
+    if (!match) return href;
+    let path: string;
+    try { path = posix.join(posix.dirname(source), decodeURIComponent(match[1]!)); }
+    catch { return href; }
+    const note = bySource.get(path);
+    if (!note) return href;
+    const target = notePath(note, opts.config);
+    const hasMarkdown = note.visibility === 'public' && note.seo_indexable !== 0 && isMarkdownNote(note);
+    return (markdown && hasMarkdown ? target.replace(/\.html$/, '.md') : target) + (match[2] ?? '');
+  }
+  // Stored wikilinks use DB keys. Relative Markdown links use vault filenames.
+  // Resolve both against this language before templates apply the public prefix.
+  const all = rows.map((note) => ({ ...note, body_html: note.body_html.replace(
+    /(<a\b[^>]*?\bhref=["'])([^"']+)(["'])/gi,
+    (original, attr: string, href: string, quote: string) => {
+      const [, path, suffix] = /^([^?#]*)(.*)$/.exec(href)!;
+      let target: string | undefined;
+      try {
+        const wiki = /^\/posts\/([^/]+)\.html$/.exec(path!);
+        if (wiki) target = byKey.get(decodeURIComponent(wiki[1]!));
+
+      } catch { return original; }
+      return attr + (target ? target + suffix : resolveRelativeLink(note.source_path, href)) + quote;
+    }) }));
+  const folderOf = (n: NoteRow) => {
+    const source = localeSourcePath(n.source_path, opts.config);
+    return source.includes('/') ? source.split('/')[0]! : '';
+  };
   const publicNotes = all.filter((n) => n.visibility === 'public');
   const blogNotes = publicNotes.filter((n) => !isDoc(n));
   const docNotes = sortDocNotes(await hydrateDocNotes(publicNotes.filter(isDoc), opts.config.paths.vault));
@@ -98,11 +202,11 @@ export async function renderSite(opts: RenderOptions): Promise<void> {
 
   await removeStaleHtmlFiles(
     join(opts.out, 'posts'),
-    new Set(directBlogNotes.map((n) => `${n.slug}.html`)),
+    new Set(directBlogNotes.map((n) => staticHtmlFilename(publicSlug(n)))),
   );
   await removeStaleHtmlFiles(
     join(opts.out, 'docs'),
-    new Set(['index.html', ...directDocNotes.map((n) => `${n.slug}.html`)]),
+    new Set(['index.html', ...directDocNotes.map((n) => staticHtmlFilename(publicSlug(n)))]),
   );
 
   // 标签 → notes(从 tags 表 join,只保留 public):
@@ -110,9 +214,6 @@ export async function renderSite(opts: RenderOptions): Promise<void> {
   // - blogByTag: 仅博客文章,供首页、/articles/、/columns/、博客文章相关推荐与 RSS 使用
   const allByTag = new Map<string, NoteRow[]>();
   const blogByTag = new Map<string, NoteRow[]>();
-  const tagRows = opts.db
-    .prepare<unknown[], { slug: string; tag: string }>('SELECT slug, tag FROM tags')
-    .all();
   const publicBySlug = new Map(publicNotes.map((n) => [n.slug, n]));
   const blogBySlug = new Map(blogNotes.map((n) => [n.slug, n]));
   for (const t of tagRows) {
@@ -142,26 +243,14 @@ export async function renderSite(opts: RenderOptions): Promise<void> {
   // 从 source_path 提取顶层文件夹(只统计博客文章;Doc/ 已有独立 /docs/ 命名空间)
   const folderCountMap = new Map<string, number>();
   for (const n of blogNotes) {
-    const slash = n.source_path.indexOf('/');
-    if (slash > 0) {
-      const folder = n.source_path.slice(0, slash);
+    const folder = folderOf(n);
+    if (folder) {
       folderCountMap.set(folder, (folderCountMap.get(folder) ?? 0) + 1);
     }
   }
   const folders = [...folderCountMap.entries()]
     .sort((a, b) => b[1] - a[1])
     .map(([name, count]) => ({ name, count }));
-
-  // 先算出最终 styles.css(含 obsidian.css)的内容 hash,作为缓存版本号。
-  // 必须在渲染任何页面之前设置,这样所有页面引用的 styles.css?v= 都带上当前 hash,
-  // CSS 内容一变 URL 就变,浏览器/CDN 缓存自动失效。
-  const obsidianCss = await readObsidianCss();
-  const fullCss = composeStyles(obsidianCss);
-  setStylesVersion(createHash('sha1').update(fullCss).digest('hex').slice(0, 12));
-  // 页面脚本同理:地址带内容 hash,脚本改了地址就变,避免新页面配到被缓存的旧脚本
-  setScriptsVersion(await computeScriptsVersion());
-  // 平台游戏推荐(文章页左栏、首页、手机悬浮条共用);未开启时为空,各模块直接不出
-  setPlatformGames(opts.platformGames);
 
   await writeFile(
     join(opts.out, 'index.html'),
@@ -199,13 +288,14 @@ export async function renderSite(opts: RenderOptions): Promise<void> {
   );
   for (const doc of directDocNotes) {
     await writeFile(
-      join(opts.out, 'docs', `${doc.slug}.html`),
+      join(opts.out, 'docs', staticHtmlFilename(publicSlug(doc))),
       renderDocPage(doc, docNotes, opts.config, { byTag: allByTag }),
       'utf-8',
     );
   }
 
   // posts — 仅博客文章,每篇渲染时计算同主标签下的 series + 1-hop 邻居图
+  const blogUrls = new Map(directBlogNotes.map((n) => [n.slug, encodedSlug(n)]));
   const visibleBlogSlugSet = new Set(directBlogNotes.map((n) => n.slug));
   for (const n of directBlogNotes) {
     const primaryTag = primaryTagOf(blogByTag, n.slug);
@@ -216,15 +306,15 @@ export async function renderSite(opts: RenderOptions): Promise<void> {
     const backlinksRaw = repo.backlinks(n.slug);
     const outlinksRaw = repo.outlinks(n.slug);
     const neighborhood = buildNeighborhood({
-      slug: n.slug,
+      slug: encodedSlug(n),
       title: n.title,
-      backlinks: backlinksRaw.filter((b) => visibleBlogSlugSet.has(b.src_slug)),
+      backlinks: backlinksRaw.filter((b) => visibleBlogSlugSet.has(b.src_slug)).map((b) => ({ ...b, src_slug: blogUrls.get(b.src_slug)! })),
       outlinks: outlinksRaw
         .filter((o) => o.dst_slug && visibleBlogSlugSet.has(o.dst_slug))
-        .map((o) => ({ dst_slug: o.dst_slug, title: o.title })),
+        .map((o) => ({ dst_slug: blogUrls.get(o.dst_slug!)!, title: o.title })),
     });
     await writeFile(
-      join(opts.out, 'posts', `${n.slug}.html`),
+      join(opts.out, 'posts', staticHtmlFilename(publicSlug(n))),
       renderPost({ note: n, byTag: blogByTag, series, neighborhood }, opts.config),
       'utf-8',
     );
@@ -260,10 +350,7 @@ export async function renderSite(opts: RenderOptions): Promise<void> {
     new Set(['index.html', ...folders.map((f) => staticHtmlFilename(f.name))]),
   );
   for (const f of folders) {
-    const items = blogNotes.filter((n) => {
-      const slash = n.source_path.indexOf('/');
-      return slash > 0 && n.source_path.slice(0, slash) === f.name;
-    });
+    const items = blogNotes.filter((n) => folderOf(n) === f.name);
     await writeFile(
       join(opts.out, 'folders', staticHtmlFilename(f.name)),
       renderFolderPage(f.name, items, folders, opts.config),
@@ -288,7 +375,7 @@ export async function renderSite(opts: RenderOptions): Promise<void> {
       renderGraph(opts.config),
       'utf-8',
     );
-  }
+  } else await unlinkIfPresent(join(opts.out, 'graph', 'index.html'));
   if (opts.config.features?.newsletter !== false) {
     await mkdir(join(opts.out, 'newsletter'), { recursive: true });
     await writeFile(
@@ -296,7 +383,7 @@ export async function renderSite(opts: RenderOptions): Promise<void> {
       renderNewsletter(opts.config),
       'utf-8',
     );
-  }
+  } else await unlinkIfPresent(join(opts.out, 'newsletter', 'index.html'));
 
   // CLI docs (WS-H) — /cli/index.html
   await mkdir(join(opts.out, 'cli'), { recursive: true });
@@ -320,24 +407,6 @@ export async function renderSite(opts: RenderOptions): Promise<void> {
   await writeFile(join(opts.out, 'feed.xml'), renderFeed(rssNotes, opts.config, blogByTag), 'utf-8');
   await copyHtmlAliases(opts.out);
 
-  // 复制 public/feed.xsl(WS-C — 浏览器直接打开 feed.xml 时美化渲染)
-  await copyStaticAssets(opts.out);
-
-  // sitemap 可被后台设置整体关掉;关掉时 robots.txt 也不再广告 Sitemap 行。
-  const sitemapEnabled = opts.config.seo?.sitemap !== false;
-  if (sitemapEnabled) {
-    await writeFile(
-      join(opts.out, 'sitemap.xml'),
-      renderSitemap(blogSeoNotes, allByTag, opts.config, docSeoNotes),
-      'utf-8',
-    );
-  }
-  await writeFile(
-    join(opts.out, 'robots.txt'),
-    renderRobotsTxt(opts.config, { sitemap: sitemapEnabled }),
-    'utf-8',
-  );
-
   // GEO 产物 — llms.txt 索引 / llms-full.txt 全文 / docs/<slug>.md + posts/<slug>.md 原始 markdown。
   // 数据源与 sitemap 一致(docSeoNotes + blogSeoNotes),不索引的笔记不进任何 agent 端点。
   await writeFile(
@@ -352,28 +421,30 @@ export async function renderSite(opts: RenderOptions): Promise<void> {
   // 分别清理 docs/ 和 posts/ 下的孤儿 .md。
   await removeStaleHtmlFiles(
     join(opts.out, 'docs'),
-    new Set(docMarkdownNotes.map((n) => `${n.slug}.md`)),
+    new Set(docMarkdownNotes.map((n) => staticFilename(publicSlug(n), '.md'))),
     ['.md'],
   );
   await removeStaleHtmlFiles(
     join(opts.out, 'posts'),
-    new Set(blogMarkdownNotes.map((n) => `${n.slug}.md`)),
+    new Set(blogMarkdownNotes.map((n) => staticFilename(publicSlug(n), '.md'))),
     ['.md'],
   );
 
   const markdownDocs: string[] = [];
   for (const n of docMarkdownNotes) {
     const raw = await readNoteMarkdown(n, opts.config.paths.vault);
-    if (!raw) continue;
-    const docMd = renderPostMarkdown(n, opts.config, raw, tagsOf(allByTag, n.slug), '/docs');
-    await writeFile(join(opts.out, 'docs', `${n.slug}.md`), docMd, 'utf-8');
+    if (!raw && !opts.config.i18n) continue;
+    const docMd = renderPostMarkdown(n, opts.config, raw, tagsOf(allByTag, n.slug), '/docs',
+      (url) => resolveRelativeLink(n.source_path, url, true));
+    await writeFile(join(opts.out, 'docs', staticFilename(publicSlug(n), '.md')), docMd, 'utf-8');
     markdownDocs.push(docMd);
   }
   for (const n of blogMarkdownNotes) {
     const raw = await readNoteMarkdown(n, opts.config.paths.vault);
-    if (!raw) continue;
-    const postMd = renderPostMarkdown(n, opts.config, raw, tagsOf(blogByTag, n.slug), '/posts');
-    await writeFile(join(opts.out, 'posts', `${n.slug}.md`), postMd, 'utf-8');
+    if (!raw && !opts.config.i18n) continue;
+    const postMd = renderPostMarkdown(n, opts.config, raw, tagsOf(blogByTag, n.slug), '/posts',
+      (url) => resolveRelativeLink(n.source_path, url, true));
+    await writeFile(join(opts.out, 'posts', staticFilename(publicSlug(n), '.md')), postMd, 'utf-8');
     markdownDocs.push(postMd);
   }
   await writeFile(
@@ -390,15 +461,7 @@ export async function renderSite(opts: RenderOptions): Promise<void> {
     'utf-8',
   );
 
-  // CSS = ui token + 站点 CSS + obsidian.css(已在前面读取并算好 hash,这里直接写出)
-  await writeFile(join(opts.out, 'styles.css'), fullCss, 'utf-8');
-
-  // 注入 obsidian 客户端运行时(canvas panzoom + html-embed iframe 自适应)
-  await writeFile(
-    join(opts.out, 'obsidian-runtime.js'),
-    `${CANVAS_RUNTIME_JS}\n${HTML_EMBED_RUNTIME_JS}`,
-    'utf-8',
-  );
+  return sitemapItems(blogSeoNotes, allByTag, opts.config, docSeoNotes, folders.map((f) => f.name));
 }
 
 async function copyHtmlAliases(out: string): Promise<void> {
@@ -420,7 +483,11 @@ async function copyHtmlAliases(out: string): Promise<void> {
  *   既与 `serveStatic` 查找路径一致,又防止嵌套标签(如 `rendering/realtime`)或 `..` 逃逸目录。
  */
 export function staticHtmlFilename(segment: string): string {
-  return `${decodeURI(encodeURIComponent(segment))}.html`;
+  return staticFilename(segment, '.html');
+}
+
+function staticFilename(segment: string, extension: string): string {
+  return decodeURI(encodeURIComponent(segment)).replaceAll('\\', '%5C') + extension;
 }
 
 export async function removeStaleHtmlFiles(
@@ -467,19 +534,11 @@ async function readObsidianCss(): Promise<string> {
   return '';
 }
 
-/**
- * 复制 public/ 下的静态资源:
- *  - feed.xsl    (WS-C)
- *  - search.js   (WS-B)
- *  - graph.js    (WS-B)
- *  - comments.js (WS-B)
- *
- * 容忍 dev 环境下 public/ 不存在(silent skip)。
- */
 /** 所有页面脚本(public/*.js + obsidian 运行时)内容的 hash,作为脚本地址的版本号。 */
 async function computeScriptsVersion(): Promise<string> {
   const here = dirname(fileURLToPath(import.meta.url));
   const hash = createHash('sha1');
+  hash.update(browserI18n());
   hash.update(`${CANVAS_RUNTIME_JS}\n${HTML_EMBED_RUNTIME_JS}`);
   for (const name of STATIC_ASSETS) {
     if (!name.endsWith('.js')) continue;
@@ -496,25 +555,8 @@ async function computeScriptsVersion(): Promise<string> {
 }
 
 async function copyStaticAssets(out: string): Promise<void> {
-  // 这个文件位于 src/ 或 dist/。public/ 是包根的兄弟目录。
-  // import.meta.url -> .../packages/web-public/src/render-site.ts (开发) 或 .../dist/render-site.js (build)
-  const here = dirname(fileURLToPath(import.meta.url));
-  for (const name of STATIC_ASSETS) {
-    const candidates = [
-      join(here, '..', 'public', name),         // src/  -> ../public
-      join(here, '..', '..', 'public', name),   // dist/ -> ../../public
-    ];
-    for (const src of candidates) {
-      try {
-        await access(src);
-        await copyFile(src, join(out, name));
-        break;
-      } catch {
-        // try next candidate
-      }
-    }
-    // 没找到 → silent skip(build 仍然能跑通)
-  }
+  const directory = fileURLToPath(new URL('../public/', import.meta.url));
+  for (const name of STATIC_ASSETS) await copyFile(join(directory, name), join(out, name));
 }
 
 function primaryTagOf(byTag: Map<string, NoteRow[]>, slug: string): string | null {

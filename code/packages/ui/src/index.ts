@@ -58,3 +58,5 @@ export {
 
 // CSS — supplied as TS export so admin/public can write to disk
 export { TOKENS_CSS, PRIMITIVES_CSS, ALL_CSS } from './tokens.css.js';
+
+export { translator, type Messages, type MessageKey } from './i18n.js';

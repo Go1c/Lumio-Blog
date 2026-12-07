@@ -1,11 +1,11 @@
 import chokidar from 'chokidar';
 import { resolve } from 'node:path';
-import { syncAll, syncOne, syncRemove, type SyncOptions } from './pipeline.js';
+import { syncAll, syncOne, type SyncOptions } from './pipeline.js';
 
 /**
  * v0.6 watcher：单文件事件 → 单文件处理。
  * - 初次 ready 时跑一次 syncAll 兜底（捕捉 watcher 启动前的离线变更）
- * - 之后 add/change → syncOne, unlink → syncRemove
+ * - 之后 add/change → syncOne, unlink → syncAll (rebuild inbound links)
  * - 同一文件 200ms 内连续事件合并（chokidar awaitWriteFinish 已经做了，再加一层节流防抖）
  * - 串行队列：单文件处理也走 worker 队列，避免并发写库
  */
@@ -17,8 +17,7 @@ export interface WatcherOptions extends SyncOptions {
 export function startWatcher(opts: WatcherOptions): { stop: () => Promise<void> } {
   type Job =
     | { kind: 'all'; forceAll?: boolean }
-    | { kind: 'one'; abs: string }
-    | { kind: 'remove'; abs: string };
+    | { kind: 'one'; abs: string };
 
   const queue: Job[] = [];
   // 同路径合并：已排队的 one/remove 可被覆盖
@@ -58,10 +57,8 @@ export function startWatcher(opts: WatcherOptions): { stop: () => Promise<void> 
         try {
           if (job.kind === 'all') {
             await syncAll(job.forceAll ? { ...opts, forceAll: true } : opts);
-          } else if (job.kind === 'one') {
-            await syncOne(job.abs, opts);
           } else {
-            syncRemove(job.abs, opts);
+            await syncOne(job.abs, opts);
           }
         } catch (e) {
           opts.onLog?.('error', 'sync.job.failed', {
@@ -90,7 +87,7 @@ export function startWatcher(opts: WatcherOptions): { stop: () => Promise<void> 
   // 大多数改动是笔记本身,频次不高,代价低。
   function isNote(p: string): boolean {
     const lc = p.toLowerCase();
-    return lc.endsWith('.md') || lc.endsWith('.canvas') || lc.endsWith('.html') || lc.endsWith('.htm');
+    return lc.endsWith('.md') || lc.endsWith('.markdown') || lc.endsWith('.canvas') || lc.endsWith('.html') || lc.endsWith('.htm');
   }
 
   watcher.on('ready', () => {
@@ -105,7 +102,7 @@ export function startWatcher(opts: WatcherOptions): { stop: () => Promise<void> 
     else enqueue({ kind: 'all', forceAll: true });
   });
   watcher.on('unlink', (p) => {
-    if (isNote(p)) enqueue({ kind: 'remove', abs: p });
+    if (isNote(p)) enqueue({ kind: 'all' });
     else enqueue({ kind: 'all', forceAll: true });
   });
 

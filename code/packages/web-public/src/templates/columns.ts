@@ -1,4 +1,5 @@
-import type { HfAdSettings, NoteRow, SiteConfig } from '@opennote/core';
+import { msg, prefix } from '../locale-render.js';
+import { localeSourcePath, type HfAdSettings, type NoteRow, type SiteConfig } from '@opennote/core';
 import { layout, esc } from './layout.js';
 import { collectionEntities } from '../partials/jsonld.js';
 import { renderEmptyState, renderPageHead } from './lumio-design.js';
@@ -23,25 +24,25 @@ export function renderColumns(
 ): string {
   const head = renderPageHead(
     'Columns',
-    '技术专栏',
-    '成体系的系列文章,跟随专栏由浅入深,系统掌握一个领域。',
+    msg('series'),
+    msg('seriesDesc'),
   );
   const ads = renderColumnAds(config);
-  const columns = groupByTopFolder(posts);
+  const columns = groupByTopFolder(posts, config);
 
   let main: string;
   if (posts.length === 0) {
     main = renderEmptyState(
-      '暂无公开专栏',
-      '当前没有设为公开的笔记。把后台笔记可见性切回公开后,这里会重新显示专栏。',
+      msg('noSeries'),
+      msg('publishSeries'),
     );
   } else if (columns.length === 0) {
     main = renderEmptyState(
-      '还没有专栏',
-      '专栏来自 Obsidian vault 一级目录。把文章放进某个一级子目录(如 Rendering/、AI/),这里就会自动生成对应专栏。',
+      msg('noFoldersSeries'),
+      msg('seriesHelp'),
     );
   } else {
-    const meta = `<div class="cols__meta">${columns.length} 个真实专栏</div>`;
+    const meta = `<div class="cols__meta">${msg('seriesCount', columns.length)}</div>`;
     const cards = columns.map((column, i) => renderColumnCard(column, TONES[i % TONES.length]!)).join('');
     main = `${meta}<div class="cols">${cards}</div>`;
   }
@@ -54,9 +55,9 @@ export function renderColumns(
     </main>`;
 
   const COLUMNS_PATH = '/columns/index.html';
-  const COLUMNS_DESC = '成体系的系列文章,跟随专栏由浅入深,系统掌握一个领域。';
+  const COLUMNS_DESC = msg('seriesDesc');
   return layout({
-    title: `专栏 · ${config.site.title}`,
+    title: `${msg('columns')} · ${config.site.title}`,
     description: COLUMNS_DESC,
     config,
     body,
@@ -65,7 +66,7 @@ export function renderColumns(
     jsonLd: collectionEntities({
       config,
       path: COLUMNS_PATH,
-      name: `专栏 · ${config.site.title}`,
+      name: `${msg('columns')} · ${config.site.title}`,
       description: COLUMNS_DESC,
       items: columns.map((column) => ({
         title: column.name,
@@ -76,10 +77,10 @@ export function renderColumns(
 }
 
 /** 按 source_path 一级目录分组;根目录文件(无 `/`)不构成专栏。 */
-function groupByTopFolder(posts: NoteRow[]): Column[] {
+function groupByTopFolder(posts: NoteRow[], config: SiteConfig): Column[] {
   const groups = new Map<string, NoteRow[]>();
   for (const post of posts) {
-    const segs = (post.source_path ?? '').split('/');
+    const segs = localeSourcePath(post.source_path, config).split('/');
     if (segs.length < 2) continue;
     const folder = segs[0]?.trim();
     if (!folder) continue;
@@ -100,7 +101,7 @@ function renderColumnCard(column: Column, tone: string): string {
     .map((n) => `<li>${esc(n.title)}</li>`)
     .join('');
   return `
-    <a class="col-card" href="/articles/index.html?cat=${encodeURIComponent(column.name)}">
+    <a class="col-card" href="${prefix()}/folders/${encodeURIComponent(column.name)}.html">
       <div class="col-card__cover thumb ${esc(tone)}">
         <div class="thumb__grid" aria-hidden="true"></div>
         <div class="thumb__art" aria-hidden="true">${COLUMN_ART}</div>
@@ -111,9 +112,9 @@ function renderColumnCard(column: Column, tone: string): string {
         <div class="col-card__foot">
           <span class="col-card__count">
             <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M3 3h10v10H3z"></path><path d="M3 6.5h10M6.5 6.5V13"></path></svg>
-            ${column.notes.length} 篇文章
+            ${msg('articleCount', column.notes.length)}
           </span>
-          <span class="btn-ghost">进入专栏</span>
+          <span class="btn-ghost">${msg('openSeries')}</span>
         </div>
       </div>
     </a>`;
@@ -131,12 +132,12 @@ function renderColumnAds(config: SiteConfig): string {
       const href = ad.cta_href && /^https?:\/\//i.test(ad.cta_href) ? ad.cta_href : '#';
       return `
       <a class="col-ad t-${esc(tone)}" data-ad-slot="column" href="${esc(href)}" target="_blank" rel="noopener sponsored">
-        <span class="ad__label">赞助 · Sponsored</span>
+        <span class="ad__label">${msg('sponsored')}</span>
         <span class="col-ad__title">${esc(ad.title)}</span>
         ${ad.body ? `<span class="col-ad__body">${esc(ad.body)}</span>` : ''}
         ${ad.cta_label ? `<span class="col-ad__cta">${esc(ad.cta_label)}</span>` : ''}
       </a>`;
     })
     .join('');
-  return `<div class="col-ads" aria-label="赞助广告">${cards}</div>`;
+  return `<div class="col-ads" aria-label="${msg('ad')}">${cards}</div>`;
 }

@@ -1,7 +1,7 @@
 import type { Hono } from 'hono';
 import type { Database } from 'better-sqlite3';
 import { NoteRepo } from '@opennote/db';
-import { docsFolderOf, isDocSourcePath, type SiteConfig } from '@opennote/core';
+import { activeLocale, docsFolderOf, isDocSourcePath, localeForPath, localeSourcePath, type SiteConfig } from '@opennote/core';
 
 export interface PublicRedirectOptions {
   /** 可选 SQLite 数据库,动态反查 Doc/ 命名空间下的笔记 slug(零迁移) */
@@ -21,39 +21,27 @@ export interface PublicRedirectOptions {
  * - /posts/<doc-slug>.md → /docs/<doc-slug>.md
  */
 export function registerPublicRedirects(app: Hono, opts: PublicRedirectOptions = {}): void {
-  app.get('/home', (c) => c.redirect('/', 301));
-  app.get('/home/', (c) => c.redirect('/', 301));
-
-  app.get('/docs', (c) => c.redirect('/docs/index.html', 301));
-  app.get('/docs/', (c) => c.redirect('/docs/index.html', 301));
-
-  app.get('/folders/:file', async (c, next) => {
-    const file = c.req.param('file');
-    if (file && file.endsWith('.html')) {
-      const folder = safeDecode(file.slice(0, -'.html'.length));
-      if (folder === docsFolderOf(opts.config)) {
-        return c.redirect('/docs/index.html', 301);
+  const repo = opts.db ? new NoteRepo(opts.db) : null;
+  app.use('*', async (c, next) => {
+    if (c.req.method !== 'GET' && c.req.method !== 'HEAD') return next();
+    const config = opts.config && localeForPath(opts.config, c.req.path);
+    const prefix = activeLocale(config)?.path_prefix ?? '';
+    const path = c.req.path.slice(prefix.length);
+    const docs = prefix + '/docs/index.html';
+    if (path === '/home' || path === '/home/') return c.redirect(prefix + '/', 301);
+    if (path === '/docs' || path === '/docs/') return c.redirect(docs, 301);
+    const folder = /^\/folders\/(.+)\.html$/.exec(path)?.[1];
+    if (folder && safeDecode(folder) === localeSourcePath(docsFolderOf(config), config)) return c.redirect(docs, 301);
+    const post = /^\/posts\/([^/]+)\.(html|md)$/i.exec(path);
+    if (post?.[1]) {
+      const slug = safeDecode(post[1]);
+      const ext = post[2]!.toLowerCase() as 'html' | 'md';
+      if (isRedirectableDoc(slug, ext, repo, opts, config)) {
+        return c.redirect(prefix + '/docs/' + encodeURIComponent(slug) + '.' + ext, 301);
       }
     }
-    await next();
+    return next();
   });
-
-  if (opts.isDocSlug || opts.db) {
-    const noteRepo = opts.db ? new NoteRepo(opts.db) : null;
-
-    app.get('/posts/:file', async (c, next) => {
-      const file = c.req.param('file');
-      const match = /^(.+)\.(html|md)$/i.exec(file);
-      if (match?.[1] && match[2]) {
-        const slug = safeDecode(match[1]);
-        const ext = match[2].toLowerCase() as 'html' | 'md';
-        if (isRedirectableDoc(slug, ext, noteRepo, opts)) {
-          return c.redirect(`/docs/${encodeURIComponent(slug)}.${ext}`, 301);
-        }
-      }
-      await next();
-    });
-  }
 }
 
 function isRedirectableDoc(
@@ -61,11 +49,13 @@ function isRedirectableDoc(
   ext: 'html' | 'md',
   noteRepo: NoteRepo | null,
   opts: PublicRedirectOptions,
+  config?: SiteConfig,
 ): boolean {
   if (opts.isDocSlug) return opts.isDocSlug(slug, ext);
   if (!noteRepo) return false;
-  const row = noteRepo.getBySlug(slug);
-  if (!row || !isDocSourcePath(row.source_path, docsFolderOf(opts.config))) return false;
+  const locale = activeLocale(config);
+  const row = locale ? noteRepo.getByPublicSlug(slug, locale.content_lang) : noteRepo.getBySlug(slug);
+  if (!row || !isDocSourcePath(row.source_path, docsFolderOf(config))) return false;
   if (ext === 'md') {
     return (
       row.visibility === 'public' &&

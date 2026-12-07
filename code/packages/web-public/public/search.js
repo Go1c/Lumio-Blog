@@ -5,6 +5,7 @@
  */
 (function () {
   'use strict';
+  var msg = window.lumioI18n.t;
 
   var root = document.querySelector('[data-component="search"]');
   if (!root) return;
@@ -35,7 +36,7 @@
   var clearBtn = document.createElement('button');
   clearBtn.className = 'search__clear';
   clearBtn.type = 'button';
-  clearBtn.setAttribute('aria-label', '清除');
+  clearBtn.setAttribute('aria-label', msg('clear'));
   clearBtn.innerHTML = '<svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"></path></svg>';
   navSearch.appendChild(clearBtn);
 
@@ -65,7 +66,7 @@
     }
 
     var seq = ++suggestSeq;
-    fetch('/api/search/suggest?q=' + encodeURIComponent(q), { headers: { accept: 'application/json' } })
+    fetch('/api/search/suggest?' + window.lumioI18n.params() + '&q=' + encodeURIComponent(q), { headers: { accept: 'application/json' } })
       .then(function (r) { return r.ok ? r.json() : []; })
       .then(function (items) {
         if (seq !== suggestSeq) return;
@@ -108,15 +109,15 @@
       resultsList.hidden = true;
       resultsList.innerHTML = '';
       emptyEl.hidden = false;
-      setEmptyText('输入关键词开始搜索');
-      statusEl.textContent = '输入关键词开始搜索';
+      setEmptyText(msg('startSearch'));
+      statusEl.textContent = msg('startSearch');
       writeUrlState('');
       return;
     }
 
     emptyEl.hidden = true;
     resultsPanel.setAttribute('aria-busy', 'true');
-    statusEl.textContent = '搜索中...';
+    statusEl.textContent = msg('searching');
 
     var seq = ++searchSeq;
     var started = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
@@ -131,8 +132,8 @@
         if (seq !== searchSeq) return;
         resultsList.hidden = true;
         emptyEl.hidden = false;
-        setEmptyText('搜索失败,请重试');
-        statusEl.textContent = '搜索失败,请重试';
+        setEmptyText(msg('searchFailed'));
+        statusEl.textContent = msg('searchFailed');
       })
       .then(function () {
         resultsPanel.setAttribute('aria-busy', 'false');
@@ -158,7 +159,7 @@
   }
 
   function buildSearchUrl(q) {
-    var params = new URLSearchParams();
+    var params = window.lumioI18n.params();
     var filters = readFilters();
     params.set('q', q);
     if (filters.type) params.set('type', filters.type);
@@ -199,13 +200,13 @@
   function renderResults(data, elapsed) {
     var hits = data && Array.isArray(data.hits) ? data.hits : [];
     var total = data && typeof data.total === 'number' ? data.total : hits.length;
-    statusEl.innerHTML = '找到 <b>' + total + '</b> 条相关结果 · ' + esc(elapsed) + 's';
+    statusEl.innerHTML = msg('resultCount', '<b>' + total + '</b>') + ' · ' + esc(elapsed) + 's';
 
     if (!hits.length) {
       resultsList.hidden = true;
       resultsList.innerHTML = '';
       emptyEl.hidden = false;
-      setEmptyText('没有匹配的内容');
+      setEmptyText(msg('noMatches'));
       return;
     }
 
@@ -215,28 +216,28 @@
 
   function renderResult(hit, index) {
     var type = hit && hit.type ? hit.type : 'post';
-    var typeLabel = type === 'tag' ? '标签' : type === 'note' ? '笔记' : '文章';
+    var typeLabel = type === 'tag' ? msg('tags') : type === 'note' ? msg('notes') : msg('articles');
     var slug = hit && hit.slug ? hit.slug : '';
     var href = hit && hit.url
       ? hit.url
       : type === 'tag'
-        ? '/tags/' + encodeURIComponent(slug) + '.html'
-        : '/posts/' + encodeURIComponent(slug) + '.html';
+        ? window.lumioI18n.prefix + '/tags/' + encodeURIComponent(slug) + '.html'
+        : window.lumioI18n.prefix + '/posts/' + encodeURIComponent(slug) + '.html';
     var date = (hit && (hit.date || hit.published_at || hit.updated_at) || '').slice(0, 10);
-    var title = safeMarked(hit && (hit.title_html || hit.title) || '未命名', !!(hit && hit.title_html));
+    var title = safeMarked(hit && (hit.title_html || hit.title) || msg('untitled'), !!(hit && hit.title_html));
     var rawExcerpt = hit && (hit.excerpt_html || hit.excerpt || hit.summary)
       ? (hit.excerpt_html || hit.excerpt || hit.summary)
       : Array.isArray(hit && hit.snippets) ? hit.snippets.join(' ') : '';
     var excerpt = safeMarked(rawExcerpt, !!(hit && hit.excerpt_html) || Array.isArray(hit && hit.snippets));
     var category = (hit && hit.tags && hit.tags[0]) || typeLabel;
     var tone = toneByIndex(index);
-    var mins = hit && hit.reading_minutes ? hit.reading_minutes + ' 分钟' : '';
+    var mins = hit && hit.reading_minutes ? hit.reading_minutes + ` ${msg('minutes')}` : '';
     var views = hit && typeof hit.views === 'number'
       ? Math.max(0, Math.trunc(hit.views))
       : null;
     var viewMeta = views === null
       ? ''
-      : '<span>' + eyeIcon() + esc(formatViews(views)) + ' 阅读</span>';
+      : '<span>' + eyeIcon() + esc(formatViews(views)) + ` ${msg('views')}</span>`;
 
     return ''
       + '<a class="arow" href="' + escAttr(href) + '">'
@@ -249,7 +250,7 @@
       +       '<span class="arow__title">' + title + '</span>'
       +       '<span class="tag-inline' + tagTone(tone) + '">' + esc(category) + '</span>'
       +     '</span>'
-      +     (excerpt ? '<span class="arow__dek">' + excerpt + '</span>' : '<span class="arow__dek">搜索结果来自真实文章索引。</span>')
+      +     (excerpt ? '<span class="arow__dek">' + excerpt + '</span>' : `<span class="arow__dek">${msg('resultIndex')}</span>`)
       +     '<span class="arow__meta">'
       +       '<span class="arow__author">' + userIcon() + 'Lumio</span>'
       +       (date ? '<span>' + calendarIcon() + esc(date) + '</span>' : '')
@@ -262,7 +263,7 @@
 
   function setQueryTitle(value) {
     if (!queryTitle) return;
-    queryTitle.textContent = value || '输入关键词';
+    queryTitle.textContent = value || msg('keywords');
   }
 
   function setEmptyText(value) {

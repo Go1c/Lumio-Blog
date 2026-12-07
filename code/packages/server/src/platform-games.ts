@@ -1,6 +1,6 @@
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
-import { platformGamesSchema, type PlatformGamesSettings, type PromoGame } from '@opennote/core';
+import { forLocale, platformLinks, platformGamesSchema, type PlatformGamesSettings, type PromoGame, type SiteConfig } from '@opennote/core';
 
 /**
  * 平台游戏推荐数据源 — 从 lumiogames.cn 公开接口拉榜单,合并置顶/屏蔽后给静态渲染用。
@@ -13,6 +13,17 @@ import { platformGamesSchema, type PlatformGamesSettings, type PromoGame } from 
  *
  * 约定:get() 永不抛错。拉取失败沿用上一次成功结果(内存 → 磁盘),从未成功过返回 []。
  */
+
+export function platformGamesForLocale(config: SiteConfig, key: string): PlatformGamesSettings | undefined {
+  if (!config.i18n) return config.platform_games;
+  const locale = config.i18n.locales[key];
+  if (!locale || locale.external_origin || !config.platform_games) return undefined;
+  return {
+    ...config.platform_games,
+    locale: locale.platform_games_locale ?? locale.html_lang,
+    base_url: locale.platform_url ?? config.site.platform_url ?? config.platform_games.base_url ?? platformLinks(forLocale(config, key)).platform,
+  };
+}
 
 export type ResolvedPlatformGamesSettings = ReturnType<typeof platformGamesSchema.parse>;
 
@@ -176,7 +187,9 @@ export function mergePromoGames(
       gameKey: g.gameKey,
       title: g.title,
       oneLiner: g.oneLiner,
-      coverUrl: g.coverUrl,
+      coverUrl: g.coverUrl && !new URL(settings.base_url).hostname.endsWith('.cn')
+        ? g.coverUrl.replace(/^https:\/\/lumiogames\.cn(?=\/media\/)/i, settings.base_url.replace(/\/+$/, ''))
+        : g.coverUrl,
       authorName: g.authorName,
       authorHandle: g.authorHandle,
       plays: g.plays,

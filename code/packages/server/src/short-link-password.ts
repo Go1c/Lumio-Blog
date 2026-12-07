@@ -97,40 +97,4 @@ export function setUnlockCookie(
   });
 }
 
-export function passwordChallengeHtml(opts: {
-  shortId: string;
-  error?: string;
-}): string {
-  const safeId = opts.shortId.replace(/[^a-zA-Z0-9_-]/g, '');
-  const errBlock = opts.error
-    ? `<p role="alert" style="color:#c0392b;margin:0 0 12px 0">${escapeHtml(opts.error)}</p>`
-    : '';
-  return `<!doctype html><meta charset=utf-8>
-<title>需要密码 · ${safeId}</title>
-<meta name="robots" content="noindex,nofollow">
-<style>
-  body { font: 16px/1.6 system-ui; max-width: 420px; margin: 80px auto; padding: 24px; color: #1a1a1a; }
-  h1 { margin: 0 0 8px; font-size: 22px; }
-  p { color: #555; }
-  form { margin-top: 16px; display: flex; gap: 8px; flex-direction: column; }
-  input[type=password] { padding: 10px 12px; font-size: 15px; border: 1px solid #ccc; border-radius: 6px; }
-  button { padding: 10px 14px; font-size: 15px; background: #2563eb; color: #fff; border: 0; border-radius: 6px; cursor: pointer; }
-  button:hover { background: #1d4ed8; }
-</style>
-<h1>需要密码</h1>
-<p>这条短链 <code>/n/${safeId}</code> 受密码保护。请输入访问密码:</p>
-${errBlock}
-<form method="POST" action="/n/${safeId}">
-  <input type="password" name="password" autocomplete="current-password" autofocus required aria-label="访问密码" />
-  <button type="submit">解锁</button>
-</form>`;
-}
-
-function escapeHtml(s: string): string {
-  return s
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
-}
+export { passwordChallengeHtml } from '@opennote/web-public';

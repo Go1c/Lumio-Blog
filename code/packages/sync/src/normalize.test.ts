@@ -93,3 +93,11 @@ describe('normalize', () => {
     expect(note.title).toBe('From H1');
   });
 });
+
+it('prefers explicit frontmatter over the vault folder and separates the public slug from its DB key', () => {
+  const input = { source_path: 'ja/Doc/例.md', body: 'Body', hash: 'digest',
+    frontmatter: { lang: 'ko', title: '시작', slug: 'old-slug', url_slug: 'ko--guide', translation_key: 'series-1' } };
+  expect(normalize(input).note).toMatchObject({ lang: 'ko', url_slug: 'guide', slug: 'ko--guide', translation_key: 'series-1' });
+  expect(normalize({ ...input, source_path: 'Posts/根.md', frontmatter: { title: '中文' } }).note)
+    .toMatchObject({ slug: '中文', lang: 'zh-CN', url_slug: '中文', translation_key: '中文' });
+});

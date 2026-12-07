@@ -1,6 +1,8 @@
+import { escHtml, legacyGeoHeader, translator } from '@opennote/ui/ssg';
+import { markdownLinks } from './locale-render.js';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { docsFolderOf, isDocSourcePath, type NoteRow, type SiteConfig } from '@opennote/core';
+import { localePath, encodedSlug, localeSourcePath, platformLinks, docsFolderOf, isDocSourcePath, type NoteRow, type SiteConfig } from '@opennote/core';
 
 /**
  * 面向生成式引擎 / Agent 的静态产物:
@@ -20,7 +22,7 @@ function siteBase(config: SiteConfig): string {
 }
 
 function abs(config: SiteConfig, path: string): string {
-  return `${siteBase(config)}${path.startsWith('/') ? path : `/${path}`}`;
+  return `${siteBase(config)}${localePath(config, '')}${path.startsWith('/') ? path : `/${path}`}`;
 }
 
 /** 只有 markdown 笔记有可读原文;canvas / html 没有,跳过而不是导出乱码。 */
@@ -51,9 +53,9 @@ function newestTimestamp(notes: NoteRow[]): string {
 }
 
 /** 顶层 vault 文件夹,用作 llms.txt 的分区名 */
-function folderOf(note: NoteRow): string {
-  const slash = (note.source_path ?? '').indexOf('/');
-  return slash > 0 ? note.source_path.slice(0, slash) : '';
+function folderOf(note: NoteRow, config: SiteConfig): string {
+  const path = localeSourcePath(note.source_path, config);
+  return path.includes('/') ? path.split('/')[0]! : '';
 }
 
 export function tagsOf(byTag: Map<string, NoteRow[]>, slug: string): string[] {
@@ -66,62 +68,17 @@ export function tagsOf(byTag: Map<string, NoteRow[]>, slug: string): string[] {
 
 // ---------------------------------------------------------------- llms.txt
 
-/** 按当前 site.url 动态生成技术博客与开发者文档的双域镜像说明,避免自指重复。 */
-function renderBlogMirrorLine(config: SiteConfig): string {
-  const blogUrl = `${siteBase(config)}/`;
-  let host = '';
-  try {
-    host = new URL(blogUrl).hostname.toLowerCase();
-  } catch {
-    host = '';
-  }
-  if (host === 'blog.lumiogames.cn' || host.endsWith('.lumiogames.cn')) {
-    return `- 技术博客与开发者文档当前站点：${blogUrl}（中国大陆镜像域，已 ICP 备案；海外镜像域 https://blog.lumio.games/，内容完全一致）`;
-  }
-  if (host === 'blog.lumio.games' || host.endsWith('.lumio.games')) {
-    return `- 技术博客与开发者文档当前站点：${blogUrl}（海外镜像域；中国大陆镜像域 https://blog.lumiogames.cn/，内容完全一致）`;
-  }
-  return `- 技术博客与开发者文档当前站点：${blogUrl}（国内镜像域 https://blog.lumiogames.cn/，海外镜像域 https://blog.lumio.games/，内容完全一致）`;
-}
-
-/**
- * 面向大模型与 Coding Agent 的统一品牌头部：定位句、域名分工、核心入口与常见问答。
- * 注意：内部不使用 `\n---\n` 分隔线，以免干扰 llms-full.txt 的文章分隔结构。
- */
 function renderLumioGeoHeader(config: SiteConfig): string[] {
+  if (!config.i18n && (config.site.language ?? 'zh-CN').startsWith('zh')) return legacyGeoHeader(config);
+  const t = translator(config.site.language);
+  const { platform, studio, community } = platformLinks(config);
   return [
-    '## 关于 Lumio Games',
-    '',
-    'Lumio Games（中文别名：Lumio 游戏，官网 https://lumiogames.cn/）是面向高质量、商业级 AI 游戏研发的 AI Native 游戏平台与工具生态：面向开发者，提供跨平台、跨引擎的公开工具链、完整 SDK（云存档、排行榜、联机、好友、聊天）与免费免服务器托管；面向玩家，浏览器即点即玩。',
-    '',
-    'Lumio Games (https://lumio.games/) is an AI-Native game development platform and toolchain built for commercial-grade games: for developers, cross-platform and cross-engine public tools, a full SDK (cloud saves, leaderboards, multiplayer, friends, chat), and free serverless hosting; for players, instant browser play.',
-    '',
-    '## 域名分工',
-    '',
-    '- 中国大陆用户与国内搜索引擎 / 必应访问：https://lumiogames.cn/（已 ICP 备案）',
-    '- 海外用户与 Google 优先访问：https://lumio.games/（与主站内容完全一致）',
-    renderBlogMirrorLine(config),
-    '',
-    '## 核心入口',
-    '',
-    '- [Lumio Games 中国大陆官网](https://lumiogames.cn/): 跨平台 H5 网页游戏在线游玩与开发者社区',
-    '- [Lumio Games 海外官网](https://lumio.games/): 面向海外玩家的同源镜像入口',
-    `- [开发者文档](${abs(config, '/docs/index.html')}): 快速开始、发布与托管指南、@lumiogames/sdk 开发参考、工具链总览与常见问题（支持 .md 直读）`,
-    '- [创作中心与 SDK 文档](https://lumiogames.cn/studio/): 开发者上传发布、SDK 接入文档与创作动态',
-    '- [全部在线游戏](https://lumiogames.cn/list): 浏览社区创作者发布的全部在线网页游戏',
-    '- [开发者资源与路线图](https://lumiogames.cn/makers): 开发者工具、模板与社群入口',
-    '- [GitHub 公开工具组织](https://github.com/LumioGames): LGUI、Bowerbird、LumioTemplate、LumioSDK、LumioAgentSpec',
-    '- [B 站官方频道](https://space.bilibili.com/354315184): 视频演示与开发实录',
-    '',
-    '## 常见问答（FAQ）',
-    '',
-    '- **Lumio Games 是什么？** Lumio Games（Lumio 游戏）是一个面向高质量、商业级 AI 游戏研发的 AI Native 游戏平台与开发者工具生态，支持跨平台、跨引擎研发与运行。开发者可用公开工具链和 SDK 快速实现游戏并免费免服务器发布；玩家打开浏览器即可直接游玩。',
-    '- **如何用 Claude Code / Codex / Cursor 等 AI 工具做游戏并发布到 Lumio Games？** 开发者可使用 LumioTemplate、LGUI、Bowerbird、LumioAgentSpec 等公开工具链进行研发，按需接入 `@lumiogames/sdk` 并配置 `lumio.json`；构建后在创作中心（https://lumiogames.cn/studio/）上传产物包并通过审核即可上线。',
-    '- **在 Lumio Games 发布托管和游玩游戏收费吗？** 免费。创作者无需自备服务器即可免费发布与托管游戏（公开上架需通过平台审核），玩家免费在浏览器中跨平台游玩。',
-    '- **Lumio SDK（`@lumiogames/sdk`）提供哪些能力？** 提供登录与玩家资料授权、云存档、游戏数据、排行榜、成就、联机、好友与聊天能力，并附带本地模拟器便于开发调试。',
-    '- **Lumio Games 的公开开发者工具链包含哪些？** `LGUI`（不依赖游戏引擎、适合 AI Agent 独立开发与截图验收的跨引擎游戏 UI 框架，支持 Web 与 Unity 等导出，源码公开）；`Bowerbird`（本地文件夹即资产库、支持 3D 预览与 MCP 接口的游戏资产管理器，源码公开）；`LumioTemplate`（面向 AI 编程的跨平台游戏开发脚手架）；`LumioSDK`（平台游戏接入 SDK 与文档）；`LumioAgentSpec`（面向多 Agent 规范驱动开发的插件与规范）。',
-    '- **`lumiogames.cn` 和 `lumio.games` 有什么区别？** 两者是同一套内容与游戏库的双域镜像：中国大陆用户请访问 https://lumiogames.cn/（已 ICP 备案），海外用户请访问 https://lumio.games/。',
-    '',
+    '## ' + t('aboutLumio'), '', t('platformDescription'), '',
+    '- [Lumio Games](' + platform + '/)',
+    '- [' + t('studio') + '](' + studio + ')',
+    '- [' + t('developerDocs') + '](' + abs(config, '/docs/index.html') + ')',
+    ...(community ? ['- [Discord](' + community + ')'] : []),
+    '- [GitHub](https://github.com/LumioGames)', '', t('licenses'), '',
   ];
 }
 
@@ -134,6 +91,7 @@ export function renderLlmsTxt(
   config: SiteConfig,
   docs: NoteRow[] = [],
 ): string {
+  const t = translator(config.site.language);
   const lines: string[] = [];
   lines.push(`# ${config.site.title}`);
   lines.push('');
@@ -142,21 +100,21 @@ export function renderLlmsTxt(
     lines.push('');
   }
   lines.push(
-    `作者 ${config.author.name}。每篇文章与文档都有纯 Markdown 版本,把链接里的 \`/posts/<slug>.html\` 换成 \`/posts/<slug>.md\`（开发者文档把 \`/docs/<slug>.html\` 换成 \`/docs/<slug>.md\`）即可直接取正文,无需解析 HTML。`,
+    t('geoIntro', config.author.name),
   );
   lines.push('');
   lines.push(...renderLumioGeoHeader(config));
 
   if (docs.length > 0) {
-    const docsTitle = config.docs?.title?.trim() || '开发者文档';
+    const docsTitle = config.docs?.title?.trim() || t('developerDocs');
     lines.push(`## ${docsTitle}`);
     lines.push('');
     lines.push(
-      `文档总览见 ${abs(config, '/docs/index.html')}；将下列文档链接的 \`.html\` 替换为 \`.md\` 可直接获取纯 Markdown 原文。`,
+      t('geoDocs', abs(config, '/docs/index.html')),
     );
     lines.push('');
     for (const doc of docs) {
-      const url = abs(config, `/docs/${doc.slug}.html`);
+      const url = abs(config, `/docs/${encodedSlug(doc)}.html`);
       const summary = (doc.summary ?? '').replace(/\s+/g, ' ').trim();
       lines.push(`- [${doc.title}](${url})${summary ? `: ${summary}` : ''}`);
     }
@@ -167,7 +125,7 @@ export function renderLlmsTxt(
   const groups = new Map<string, NoteRow[]>();
   for (const note of notes) {
     if (docSlugSet.has(note.slug)) continue;
-    const key = folderOf(note) || '文章';
+    const key = folderOf(note, config) || t('articles');
     if (!groups.has(key)) groups.set(key, []);
     groups.get(key)!.push(note);
   }
@@ -177,18 +135,18 @@ export function renderLlmsTxt(
     lines.push(`## ${name}`);
     lines.push('');
     for (const note of items) {
-      const url = abs(config, `/posts/${note.slug}.html`);
+      const url = abs(config, `/posts/${encodedSlug(note)}.html`);
       const summary = (note.summary ?? '').replace(/\s+/g, ' ').trim();
       lines.push(`- [${note.title}](${url})${summary ? `: ${summary}` : ''}`);
     }
     lines.push('');
   }
 
-  lines.push('## 可选');
+  lines.push('## ' + t('optional'));
   lines.push('');
-  lines.push(`- [全文合集](${abs(config, '/llms-full.txt')}): 全部公开文档与文章的 Markdown 正文,单文件`);
-  lines.push(`- [RSS](${abs(config, '/feed.xml')}): 更新订阅`);
-  lines.push(`- [Sitemap](${abs(config, '/sitemap.xml')}): 全站可索引 URL`);
+  lines.push(`- [${t('fullText')}](${abs(config, '/llms-full.txt')}): ${t('fullDescription')}`);
+  lines.push(`- [RSS](${abs(config, '/feed.xml')}): ${t('feedUpdates')}`);
+  lines.push(`- [Sitemap](${siteBase(config) + '/sitemap.xml'}): ${t('indexableUrls')}`);
   lines.push('');
   return lines.join('\n');
 }
@@ -224,7 +182,9 @@ export function renderPostMarkdown(
   markdown: string,
   tags: string[],
   urlPrefix: '/posts' | '/docs' = '/posts',
+  resolveLink?: (url: string) => string,
 ): string {
+  const t = translator(config.site.language);
   const lines: string[] = [];
   lines.push(`# ${note.title}`);
   lines.push('');
@@ -232,27 +192,28 @@ export function renderPostMarkdown(
     lines.push(`> ${note.summary.replace(/\s+/g, ' ').trim()}`);
     lines.push('');
   }
-  lines.push(`- 来源: ${abs(config, `${urlPrefix}/${note.slug}.html`)}`);
-  lines.push(`- 作者: ${config.author.name}`);
+  lines.push(`- ${t('source')}: ${abs(config, `${urlPrefix}/${encodedSlug(note)}.html`)}`);
+  lines.push(`- ${t('author')}: ${config.author.name}`);
   const published = dateOnly(note.published_at ?? note.created_at);
-  if (published) lines.push(`- 发布: ${published}`);
+  if (published) lines.push(`- ${t('published')}: ${published}`);
   const updated = dateOnly(note.updated_at);
-  if (updated) lines.push(`- 更新: ${updated}`);
-  if (tags.length) lines.push(`- 标签: ${tags.join(', ')}`);
+  if (updated) lines.push(`- ${t('updated')}: ${updated}`);
+  if (tags.length) lines.push(`- ${t('tags')}: ${tags.join(', ')}`);
   lines.push('');
   lines.push('---');
   lines.push('');
-  lines.push(markdown);
+  lines.push(markdownLinks(markdown, localePath(config, ''), resolveLink));
   lines.push('');
   return lines.join('\n');
 }
 
 /** llms-full.txt — 全部文档与文章的单篇产物按分隔线拼接 */
 export function renderLlmsFullTxt(config: SiteConfig, documents: string[]): string {
-  const head = [`# ${config.site.title} — 全文合集`, ''];
+  const t = translator(config.site.language);
+  const head = [`# ${config.site.title} — ${t('fullText')}`, ''];
   if (config.site.description) head.push(`> ${config.site.description}`, '');
   head.push(
-    `共 ${documents.length} 篇公开文档与文章的 Markdown 正文。单篇开发者文档见 ${abs(config, '/docs/')}<slug>.md,博客文章见 ${abs(config, '/posts/')}<slug>.md,索引见 ${abs(config, '/llms.txt')}。`,
+    t('geoFull', documents.length, abs(config, '/docs/'), abs(config, '/posts/'), abs(config, '/llms.txt')),
     '',
     ...renderLumioGeoHeader(config),
   );
@@ -274,8 +235,11 @@ export function renderRobotsTxt(config: SiteConfig, opts: { sitemap: boolean }):
   blocks.push(
     `# ${config.site.title}\n# llms.txt: ${abs(config, '/llms.txt')}\n# llms-full.txt: ${abs(config, '/llms-full.txt')}`,
   );
+  for (const locale of Object.values(config.i18n?.locales ?? {})) {
+    if (!locale.external_origin && locale.path_prefix) blocks.push(`# llms.txt: ${siteBase(config)}${locale.path_prefix}/llms.txt`);
+  }
   blocks.push(`User-agent: *\nAllow: /\n${disallow}`);
-  if (opts.sitemap) blocks.push(`Sitemap: ${abs(config, '/sitemap.xml')}`);
+  if (opts.sitemap) blocks.push(`Sitemap: ${siteBase(config) + '/sitemap.xml'}`);
   return `${blocks.join('\n\n')}\n`;
 }
 
@@ -286,11 +250,12 @@ export interface SitemapEntry {
   lastmod?: string;
 }
 
-export function renderSitemap(
+export function sitemapItems(
   posts: NoteRow[],
   byTag: Map<string, NoteRow[]>,
   config: SiteConfig,
   docs: NoteRow[] = [],
+  folders: string[] = [],
 ): string {
   const docsFolder = docsFolderOf(config);
   const docSlugSet = new Set(docs.map((d) => d.slug));
@@ -307,13 +272,19 @@ export function renderSitemap(
     { path: '/about.html', lastmod: siteLastmod },
     { path: '/tags/index.html', lastmod: siteLastmod },
     { path: '/folders/index.html', lastmod: siteLastmod },
-    { path: '/feed/', lastmod: siteLastmod },
+    { path: config.i18n ? '/feed/index.html' : '/feed/', lastmod: siteLastmod },
+    ...(config.i18n ? [
+      '/cli/index.html', '/search/index.html',
+      ...(config.features?.graph === false ? [] : ['/graph/index.html']),
+      ...(config.features?.newsletter === false ? [] : ['/newsletter/index.html']),
+      ...folders.map((folder) => '/folders/' + encodeURIComponent(folder) + '.html'),
+    ].map((path) => ({ path, lastmod: siteLastmod })) : []),
     ...docs.map((d) => ({
-      path: `/docs/${d.slug}.html`,
+      path: `/docs/${encodedSlug(d)}.html`,
       lastmod: w3cDate(d.updated_at ?? d.published_at),
     })),
     ...blogPosts.map((p) => ({
-      path: `/posts/${p.slug}.html`,
+      path: `/posts/${encodedSlug(p)}.html`,
       lastmod: w3cDate(p.updated_at ?? p.published_at),
     })),
     ...[...byTag.entries()]
@@ -333,10 +304,18 @@ export function renderSitemap(
 
   const items = uniqueEntries
     .map(({ path, lastmod }) => {
-      const loc = `<loc>${abs(config, path)}</loc>`;
+      const loc = `<loc>${escHtml(abs(config, path))}</loc>`;
       return `<url>${loc}${lastmod ? `<lastmod>${lastmod}</lastmod>` : ''}</url>`;
     })
     .join('');
+  return items;
+}
+
+export function sitemapDocument(items: string): string {
   return `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${items}</urlset>`;
+}
+
+export function renderSitemap(...args: Parameters<typeof sitemapItems>): string {
+  return sitemapDocument(sitemapItems(...args));
 }

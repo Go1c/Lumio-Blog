@@ -10,6 +10,9 @@ export type NoteKind = 'markdown' | 'canvas' | 'html';
 
 /** 一篇笔记在 SQLite 里的形态 */
 export interface NoteRow {
+  lang?: string;
+  url_slug?: string;
+  translation_key?: string;
   slug: string;            // 唯一主键，一般从标题自动生成
   title: string;
   summary: string | null;
@@ -43,6 +46,9 @@ export interface NoteRow {
 
 /** frontmatter（原 .md 顶部的 YAML） */
 export interface Frontmatter {
+  lang?: string;
+  url_slug?: string;
+  translation_key?: string;
   title?: string;
   slug?: string;
   summary?: string;
@@ -74,6 +80,9 @@ export interface ParsedNote {
 }
 
 export interface NormalizedNote extends ParsedNote {
+  lang?: string;
+  url_slug?: string;
+  translation_key?: string;
   slug: string;
   title: string;
   /** markdown / canvas / html(可选,缺省 markdown) */
@@ -168,8 +177,43 @@ export interface LinkEdge {
 }
 
 /** 站点配置（config.yaml） */
+export type PlatformLinks = {
+  platform_url?: string;
+  studio_url?: string;
+  community_url?: string;
+  default_og_image?: string;
+};
+
+export interface LocaleConfig extends PlatformLinks {
+  label: string;
+  html_lang: string;
+  og_locale: string;
+  hreflang?: string;
+  path_prefix: string;
+  content_lang: string;
+  vault_prefix?: string;
+  docs_folder?: string;
+  external_origin?: string;
+  x_default?: boolean;
+  site_title?: string;
+  site_description?: string;
+  author_bio?: string;
+  docs_title?: string;
+  docs_description?: string;
+  platform_games_locale?: string;
+}
+
+export interface I18nConfig {
+  default_locale: string;
+  browser_redirect?: 'auto' | 'banner' | 'off';
+  locales: Record<string, LocaleConfig>;
+}
+
 export interface SiteConfig {
-  site: {
+  i18n?: I18nConfig;
+  /** Selected by the renderer for this locale. Never persisted to YAML. */
+  activeLocale?: string;
+  site: PlatformLinks & {
     title: string;
     url: string;
     description?: string;
@@ -401,6 +445,7 @@ export type AdminSettingsPatch = Partial<Omit<AdminSettings, 'fns'>> & {
 export type SearchType = 'post' | 'note' | 'tag' | 'media';
 
 export interface SearchHit {
+  url?: string;
   type: SearchType;
   slug: string;
   title: string;
@@ -426,6 +471,7 @@ export interface SearchResponse {
 // ---- Graph ----
 
 export interface GraphNode {
+  url?: string;
   /** slug */
   id: string;
   title: string;

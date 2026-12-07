@@ -9,6 +9,7 @@
  */
 (function () {
   'use strict';
+  var msg = window.lumioI18n.t;
 
   var root = document.querySelector('[data-cmt]');
   if (!root) return;
@@ -29,29 +30,8 @@
   var apiBase = '/api/posts/' + encodeURIComponent(slug) + '/comments';
   var NAME_KEY = 'lumio-comment-name';
 
-  var PAINS = {
-    '客户端': ['打包等了一小时的', '写完代码没人测的', '真机上又闪退的', '被说「这很简单」的', 'UI 又改了一版的'],
-    '服务端': ['凌晨被报警叫醒的', '合服合了一整夜的', '改 Bug 改出新 Bug 的', '被说「服务器又卡了」的'],
-    '策划': ['改了第 8 版需求的', '需求评审又没过的', '被要求「参考原神」的', '写的文档没人看的', '方案 B 也被否了的'],
-    '数值策划': ['表格又被改崩的', '被玩家骂太肝的', '平衡调了一个通宵的', '公式写了三屏的'],
-    '关卡策划': ['地图第 5 次推倒重来的', '自己都通不了关的', '被说「不好玩」的', '摆了一天怪的'],
-    '美术': ['返工第 9 版的', '被要「五彩斑斓的黑」的', '改到最后用了第一版的', '被说「再大气一点」的'],
-    '动画': ['一个动作 K 了一周的', '被说「打击感不够」的', '骨骼又被改了的'],
-    'TA': ['帧率又掉了的', 'Shader 编译了一上午的', '被美术和程序两头夹的'],
-    'QA': ['Bug 被说「无法复现」的', '上线前测了通宵的', '提的 Bug 被标「不修」的'],
-    '运营': ['半夜回玩家消息的', '活动配置又出错的', '替服务器背锅的', '周报写了三小时的'],
-    '制作人': ['开了一天会的', '被拉进 37 个群的', '等版号的', '版本又延期的']
-  };
-  var ROLES = Object.keys(PAINS);
-  // 判断名字以哪个职能结尾时,长的先比(「数值策划」要先于「策划」)
-  var ROLES_BY_LEN = ROLES.slice().sort(function (a, b) { return b.length - a.length; });
-
-  function pick(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
-  // 先随机职能,再从该职能的苦逼瞬间里随机一条,拼成完整名字
-  function randomName() {
-    var role = pick(ROLES);
-    return pick(PAINS[role]) + role;
-  }
+  var names = window.lumioI18n.names;
+  function randomName() { return names[Math.floor(Math.random() * names.length)]; }
   function rollName() {
     var cur = nameEl.value.trim(), next = randomName();
     while (next === cur) next = randomName();
@@ -80,10 +60,6 @@
   // 名字以已知职能结尾就用职能第一个字,否则用名字第一个字
   function avatarFor(name) {
     var n = String(name || '');
-    for (var k = 0; k < ROLES_BY_LEN.length; k++) {
-      var r = ROLES_BY_LEN[k];
-      if (n.length > r.length && n.slice(-r.length) === r) return r.charAt(0);
-    }
     return n.charAt(0) || '?';
   }
 
@@ -91,16 +67,13 @@
     var t = Date.parse(iso || '');
     if (isNaN(t)) return '';
     var diff = Date.now() - t;
-    if (diff < 60000) return '刚刚';
-    if (diff < 3600000) return Math.floor(diff / 60000) + ' 分钟前';
-    if (diff < 86400000) return Math.floor(diff / 3600000) + ' 小时前';
-    var days = Math.floor(diff / 86400000);
-    if (days < 2) return '昨天';
-    if (days < 30) return days + ' 天前';
-    var d = new Date(t);
-    return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+    if (diff < 60000) return msg('now');
+    var relative = new Intl.RelativeTimeFormat(document.documentElement.lang, { numeric: 'auto' });
+    if (diff < 3600000) return relative.format(-Math.floor(diff / 60000), 'minute');
+    if (diff < 86400000) return relative.format(-Math.floor(diff / 3600000), 'hour');
+    if (diff < 30 * 86400000) return relative.format(-Math.floor(diff / 86400000), 'day');
+    return new Intl.DateTimeFormat(document.documentElement.lang).format(t);
   }
-  function pad(n) { return n < 10 ? '0' + n : String(n); }
 
   function el(tag, cls, text) {
     var node = document.createElement(tag);
@@ -118,7 +91,7 @@
     var time = el('time', '', relTime(c.created_at));
     if (c.created_at) time.setAttribute('datetime', c.created_at);
     meta.appendChild(time);
-    if (pending) meta.appendChild(el('em', '', '· 审核后公开'));
+    if (pending) meta.appendChild(el('em', '', msg('pending')));
     main.appendChild(meta);
     main.appendChild(el('p', '', c.body));
     li.appendChild(main);
@@ -149,7 +122,7 @@
     ev.preventDefault();
     if (busy) return;
     var body = bodyEl.value.trim();
-    if (!body) { showErr('写点内容再发'); bodyEl.focus(); return; }
+    if (!body) { showErr(msg('writeFirst')); bodyEl.focus(); return; }
     clearErr();
     // 名字被清空时兜底成随机一个
     if (!nameEl.value.trim()) { rollName(); syncAvatar(); }
@@ -168,7 +141,7 @@
       })
       .then(function (res) {
         if (!res.ok) {
-          showErr(res.status === 429 ? '发得太快了，稍后再试' : '发布失败，稍后再试');
+          showErr(res.status === 429 ? msg('tooFast') : msg('postFailed'));
           return;
         }
         var pending = !(res.j && res.j.status === 'approved');
@@ -177,7 +150,7 @@
         bodyEl.value = '';
         syncEmpty();
       }, function () {
-        showErr('网络出错，稍后再试');
+        showErr(msg('networkError'));
       })
       .then(function () {
         busy = false;

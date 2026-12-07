@@ -1,3 +1,4 @@
+import { msg, prefix } from '../locale-render.js';
 import type { NoteRow, SiteConfig } from '@opennote/core';
 import { esc, getPlatformGames, layout } from './layout.js';
 import { renderHubCard, renderHubPlay } from '../partials/hub.js';
@@ -36,7 +37,7 @@ export function renderHome(data: HomeData, config: SiteConfig): string {
 
   const body = `
     <div class="body">
-      <aside class="home-hub" aria-label="Lumio 平台">
+      <aside class="home-hub" aria-label="${msg('platform')}">
         <h1 class="home-hub__h1">${esc(config.site.title)}</h1>
         <div class="hub-rail home-hub__rail">
           ${renderHubCard('home_rail')}
@@ -46,8 +47,8 @@ export function renderHome(data: HomeData, config: SiteConfig): string {
 
       <main class="content">
         <div class="sec-head">
-          <h2 class="sec-title">最新文章</h2>
-          <a class="sec-more" href="/articles/index.html">查看全部
+          <h2 class="sec-title">${msg('latest')}</h2>
+          <a class="sec-more" href="${prefix()}/articles/index.html">${msg('viewAll')}
             <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8h9M8 4l4 4-4 4"></path></svg>
           </a>
         </div>
@@ -59,7 +60,7 @@ export function renderHome(data: HomeData, config: SiteConfig): string {
 
   return layout({
     title: config.site.title,
-    description: config.site.description ?? '游戏系统、AI 工作流，以及独立开发里踩过的坑。来自 Lumio。',
+    description: config.site.description ?? msg('homeDescription'),
     config,
     body,
     active: 'home',
@@ -85,9 +86,9 @@ export const HOME_MOBILE_CSS = `
 
 function renderHomeEmptyState(): string {
   return `
-        <section class="home-empty" aria-label="最新文章空态">
-          <h2>暂无公开文章</h2>
-          <p>当前没有设为公开的笔记。把后台笔记可见性切回公开后,首页会重新显示文章。</p>
+        <section class="home-empty" aria-label="${msg('emptyHome')}">
+          <h2>${msg('noArticles')}</h2>
+          <p>${msg('publishHome')}</p>
         </section>`;
 }
 

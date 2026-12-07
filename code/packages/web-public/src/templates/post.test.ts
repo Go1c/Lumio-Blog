@@ -204,7 +204,7 @@ describe('renderPost image lightbox', () => {
 
     expect(html).toContain("querySelector('.post-prose')");
     expect(html).toContain("className = 'img-lightbox'");
-    expect(html).toContain("aria-label', '查看大图'");
+    expect(html).toMatch(/setAttribute\('aria-label', (['"])查看大图\1\)/);
     expect(html).toContain('preventDefault');
     expect(html).toContain("ev.key === 'Escape'");
     expect(html).toContain('img-lightbox-open');

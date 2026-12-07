@@ -1,4 +1,5 @@
-import type { NoteRow } from '@opennote/core';
+import { msg, prefix } from '../locale-render.js';
+import { encodedSlug, type NoteRow } from '@opennote/core';
 import { esc } from '../templates/layout.js';
 
 /** ISO 日期 (YYYY-MM-DD) */
@@ -23,7 +24,7 @@ export function pickPrimaryTag(byTag: Map<string, NoteRow[]>, slug: string): str
 export function tagChip(tag: string, opts: { hot?: boolean; size?: 'sm' } = {}): string {
   const cls = `ui-tag${opts.hot ? ' ui-tag--accent' : ''}`;
   const style = opts.size === 'sm' ? ' style="font-size:11px"' : '';
-  return `<a class="${cls}" href="/tags/${esc(encodeURIComponent(tag))}.html"${style}>#${esc(tag)}</a>`;
+  return `<a class="${cls}" href="${prefix()}/tags/${esc(encodeURIComponent(tag))}.html"${style}>#${esc(tag)}</a>`;
 }
 
 /** 文章卡片 — 横排紧凑列表(home / tag 复用) */
@@ -33,13 +34,13 @@ export function compactArticleRow(n: NoteRow): string {
     <article class="wsa-row">
       <time datetime="${esc(iso)}" class="wsa-row__date hf-mono hf-tiny hf-faint">${esc(shortDate(iso))}</time>
       <div class="wsa-row__main">
-        <h3 class="wsa-row__title"><a href="/posts/${esc(n.slug)}.html">${esc(n.title)}</a></h3>
+        <h3 class="wsa-row__title"><a href="${prefix()}/posts/${esc(encodedSlug(n))}.html">${esc(n.title)}</a></h3>
         ${n.summary ? `<p class="wsa-row__sum">${esc(n.summary)}</p>` : ''}
       </div>
       <div class="wsa-row__meta hf-mono hf-tiny hf-faint" aria-hidden="true">
-        ${n.reading_minutes} min<br>${n.word_count} 字
+        ${n.reading_minutes} min<br>${n.word_count} ${msg('words')}
       </div>
-      <span class="sr-only">阅读时长 ${n.reading_minutes} 分钟,共 ${n.word_count} 字</span>
+      <span class="sr-only">${msg('readingTime')} ${n.reading_minutes} ${msg('minutes')}, ${n.word_count} ${msg('words')}</span>
     </article>`;
 }
 

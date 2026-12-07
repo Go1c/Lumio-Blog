@@ -1,3 +1,4 @@
+import { msg, prefix } from '../locale-render.js';
 import type { SiteConfig } from '@opennote/core';
 import { layout, esc, scriptUrl } from './layout.js';
 
@@ -14,8 +15,8 @@ export function renderGraph(config: SiteConfig): string {
     <div class="wsb-graph" data-component="graph">
       <noscript>
         <div class="wsb-graph__noscript">
-          <h1>知识图谱需要 JavaScript</h1>
-          <p>请启用 JavaScript,或直接访问<a href="/">文章列表</a>、<a href="/tags/index.html">标签索引</a>。</p>
+          <h1>${msg('graphJs')}</h1>
+          <p>${msg('enableJs')} <a href="${prefix()}/">${msg('articleList')}</a> · <a href="${prefix()}/tags/index.html">${msg('tagIndex')}</a></p>
         </div>
       </noscript>
 
@@ -27,7 +28,7 @@ export function renderGraph(config: SiteConfig): string {
             class="wsb-graph__svg"
             id="wsb-graph-svg"
             role="img"
-            aria-label="知识图谱"
+            aria-label="${msg('graph')}"
             viewBox="0 0 800 600"
             preserveAspectRatio="xMidYMid meet"
           >
@@ -36,29 +37,29 @@ export function renderGraph(config: SiteConfig): string {
           </svg>
 
           <!-- legend / clusters -->
-          <div class="wsb-graph__legend" id="wsb-graph-legend" role="group" aria-label="图例">
-            <div class="hf-mono hf-tiny wsb-graph__legend-h">▸ 集群</div>
+          <div class="wsb-graph__legend" id="wsb-graph-legend" role="group" aria-label="${msg('legend')}">
+            <div class="hf-mono hf-tiny wsb-graph__legend-h">▸ ${msg('clusters')}</div>
             <div class="wsb-graph__legend-list" data-list></div>
           </div>
 
           <!-- zoom controls -->
-          <div class="wsb-graph__zoom" role="toolbar" aria-label="缩放控制">
-            <button type="button" class="ui-btn ui-btn--icon" data-zoom="in" aria-label="放大">+</button>
-            <button type="button" class="ui-btn ui-btn--icon" data-zoom="out" aria-label="缩小"><span aria-hidden="true">−</span></button>
-            <button type="button" class="ui-btn ui-btn--icon" data-zoom="reset" aria-label="重置视图"><span aria-hidden="true">⌖</span></button>
+          <div class="wsb-graph__zoom" role="toolbar" aria-label="${msg('zoom')}">
+            <button type="button" class="ui-btn ui-btn--icon" data-zoom="in" aria-label="${msg('zoomIn')}">+</button>
+            <button type="button" class="ui-btn ui-btn--icon" data-zoom="out" aria-label="${msg('zoomOut')}"><span aria-hidden="true">−</span></button>
+            <button type="button" class="ui-btn ui-btn--icon" data-zoom="reset" aria-label="${msg('resetView')}"><span aria-hidden="true">⌖</span></button>
           </div>
 
           <!-- empty / loading -->
           <div class="wsb-graph__overlay" id="wsb-graph-overlay" aria-live="polite">
-            <span class="hf-mono hf-tiny hf-muted">加载图谱…</span>
+            <span class="hf-mono hf-tiny hf-muted">${msg('loadingGraph')}</span>
           </div>
         </div>
 
         <!-- sidebar — selected node info -->
-        <aside class="wsb-graph__side" id="wsb-graph-side" aria-label="节点详情">
-          <div class="hf-mono hf-tiny wsb-graph__side-h">▸ 已选中</div>
+        <aside class="wsb-graph__side" id="wsb-graph-side" aria-label="${msg('nodeDetails')}">
+          <div class="hf-mono hf-tiny wsb-graph__side-h">▸ ${msg('selected')}</div>
           <div class="wsb-graph__side-empty" data-empty>
-            <p class="hf-muted hf-sm">点击节点查看详情</p>
+            <p class="hf-muted hf-sm">${msg('selectNode')}</p>
           </div>
           <div class="wsb-graph__side-detail" data-detail hidden>
             <div class="wsb-graph__side-title-row">
@@ -68,10 +69,10 @@ export function renderGraph(config: SiteConfig): string {
             <div class="hf-mono hf-tiny hf-muted wsb-graph__side-meta" data-meta></div>
             <p class="hf-sm wsb-graph__side-desc" data-desc></p>
             <div class="wsb-graph__side-actions">
-              <a class="ui-btn ui-btn--sm ui-btn--primary" data-open href="#">打开</a>
-              <button type="button" class="ui-btn ui-btn--sm" data-focus>↗ 仅看相关</button>
+              <a class="ui-btn ui-btn--sm ui-btn--primary" data-open href="#">${msg('open')}</a>
+              <button type="button" class="ui-btn ui-btn--sm" data-focus>↗ ${msg('focus')}</button>
             </div>
-            <div class="hf-mono hf-tiny wsb-graph__side-h">▸ 直接关联 <span data-degree></span></div>
+            <div class="hf-mono hf-tiny wsb-graph__side-h">▸ ${msg('neighbors')} <span data-degree></span></div>
             <ol class="wsb-graph__neighbors" data-neighbors></ol>
           </div>
         </aside>
@@ -80,8 +81,8 @@ export function renderGraph(config: SiteConfig): string {
     <script type="module" src="${esc(scriptUrl('graph.js'))}"></script>`;
 
   return layout({
-    title: `知识图谱 · ${esc(config.site.title)}`,
-    description: '全部笔记的知识图谱(力导向)',
+    title: `${msg('graph')} · ${esc(config.site.title)}`,
+    description: msg('graphDesc'),
     config,
     body,
     active: '',

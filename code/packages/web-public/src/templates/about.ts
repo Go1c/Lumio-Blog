@@ -1,3 +1,4 @@
+import { msg, prefix } from '../locale-render.js';
 import type { SiteConfig } from '@opennote/core';
 import { layout, esc } from './layout.js';
 import { authorEntity } from '../partials/jsonld.js';
@@ -11,75 +12,75 @@ export interface AboutStats {
 }
 
 export function renderAbout(config: SiteConfig, stats?: AboutStats): string {
-  const description = config.author.bio ?? `${config.site.title} 的技术分享阵地`;
+  const description = config.author.bio ?? `${msg('techBlog', config.site.title)}`;
   const authorName = config.author.name || 'Lumio';
   const authorInitial = authorName.charAt(0).toUpperCase();
   const bio = config.author.bio
-    ?? '热爱游戏开发与图形学,专注于渲染与性能优化方向的研究与实践。在这里记录技术成长的点滴,也希望能帮到走在同一条路上的你。';
+    ?? msg('bio');
   const avatar = renderAuthorAvatar(config.author.avatar, authorInitial);
   const socialLinks = renderSocialLinks(config);
   const statItems = stats
     ? [
-        { value: formatStat(stats.articles), label: '文章' },
-        { value: formatStat(stats.columns), label: '专栏' },
-        { value: formatStat(stats.tags), label: '标签' },
-        { value: `${Math.max(1, stats.years)}年`, label: '持续创作' },
+        { value: formatStat(stats.articles), label: msg('articles') },
+        { value: formatStat(stats.columns), label: msg('columns') },
+        { value: formatStat(stats.tags), label: msg('tags') },
+        { value: `${Math.max(1, stats.years)}${msg('years')}`, label: msg('writing') },
       ]
     : [
-        { value: '128+', label: '文章' },
-        { value: '24+', label: '专栏' },
-        { value: '15k+', label: '读者' },
-        { value: '3年+', label: '持续创作' },
+        { value: '128+', label: msg('articles') },
+        { value: '24+', label: msg('columns') },
+        { value: '15k+', label: msg('readers') },
+        { value: `3${msg('years')}+`, label: msg('writing') },
       ];
   const statsHtml = statItems
     .map((item) => `<div class="stat"><div class="stat__n">${esc(item.value)}</div><div class="stat__l">${esc(item.label)}</div></div>`)
     .join('');
   const body = `
-    ${renderPageHead('About', '关于 Lumio Games', '致力于分享游戏开发领域的技术经验与实践,涵盖渲染、性能、架构、工具链等方向。')}
+    ${renderPageHead('About', msg('aboutLumio'), msg('aboutDesc'))}
     <main class="page">
       <p class="about-lead">
-        Lumio Game Tech Blog 是 <b>Lumio.games</b> 的技术分享阵地。我们相信,把踩过的坑、想明白的原理、打磨过的工具<b>公开地写下来</b>,既能帮到同行,也能让自己走得更稳更远。
+        ${msg('aboutLead')}
       </p>
 
       <div class="feat-row">
         <div class="feat">
           <div class="feat__icon i-blue" aria-hidden="true">${uploadIcon()}</div>
-          <div class="feat__title">技术分享</div>
-          <p class="feat__txt">分享深度技术文章与实战经验,沉淀可复用的工程知识。</p>
+          <div class="feat__title">${msg('knowledge')}</div>
+          <p class="feat__txt">${msg('knowledgeDesc')}</p>
         </div>
         <div class="feat">
           <div class="feat__icon i-mint" aria-hidden="true">${shieldIcon()}</div>
-          <div class="feat__title">实战导向</div>
-          <p class="feat__txt">注重实践落地与项目经验,每篇内容都可复现、能落地。</p>
+          <div class="feat__title">${msg('practice')}</div>
+          <p class="feat__txt">${msg('practiceDesc')}</p>
         </div>
         <div class="feat">
           <div class="feat__icon i-amber" aria-hidden="true">${usersIcon()}</div>
-          <div class="feat__title">社区交流</div>
-          <p class="feat__txt">与开发者共同学习与成长,在讨论中碰撞出更好的方案。</p>
+          <div class="feat__title">${msg('discussion')}</div>
+          <p class="feat__txt">${msg('discussionDesc')}</p>
         </div>
         <div class="feat">
           <div class="feat__icon i-violet" aria-hidden="true">${refreshIcon()}</div>
-          <div class="feat__title">持续更新</div>
-          <p class="feat__txt">定期更新优质内容,紧跟引擎与硬件演进,保持前瞻性。</p>
+          <div class="feat__title">${msg('updates')}</div>
+          <p class="feat__txt">${msg('updatesDesc')}</p>
         </div>
       </div>
 
       <div class="about-grid">
-        <section class="author-card" aria-label="作者信息">
+        <section class="author-card" aria-label="${msg('authorInfo')}">
           <div class="author-card__top">
             <div class="author-card__face" aria-hidden="true">${avatar}</div>
             <div>
               <div class="author-card__name">${esc(authorName)}</div>
-              <div class="author-card__role">独立开发者<span class="pip" aria-hidden="true"></span>技术博主</div>
+              <div class="author-card__role">${msg('indie')}<span class="pip" aria-hidden="true"></span>${msg('writer')}</div>
             </div>
           </div>
           <p class="author-card__bio">${esc(bio)}</p>
-          <div class="social" aria-label="社交链接">
+          <div class="social" aria-label="${msg('social')}">
             ${socialLinks}
           </div>
         </section>
 
-        <section class="stats" aria-label="站点统计">
+        <section class="stats" aria-label="${msg('siteStats')}">
           ${statsHtml}
         </section>
       </div>
@@ -87,7 +88,7 @@ export function renderAbout(config: SiteConfig, stats?: AboutStats): string {
     </main>`;
 
   return layout({
-    title: `关于 · ${config.site.title}`,
+    title: `${msg('about')} · ${config.site.title}`,
     description,
     config,
     body,
@@ -119,12 +120,12 @@ function renderSocialLinks(config: SiteConfig): string {
     .map((link) => socialAnchor(link.platform, link.url));
 
   const email = config.author.email?.trim();
-  if (email) configured.push(`<a href="mailto:${escAttr(email)}" aria-label="邮箱">${mailIcon()}</a>`);
+  if (email) configured.push(`<a href="mailto:${escAttr(email)}" aria-label="${msg('email')}">${mailIcon()}</a>`);
   if (configured.length > 0) return configured.join('');
 
   return [
-    `<a href="${escAttr(config.site.url)}" aria-label="博客">${docIcon()}</a>`,
-    `<a href="/feed.xml" aria-label="RSS">${rssIcon()}</a>`,
+    `<a href="${escAttr(prefix() ? config.site.url.replace(/\/$/, '') + prefix() + '/' : config.site.url)}" aria-label="${msg('blog')}">${docIcon()}</a>`,
+    `<a href="${prefix()}/feed.xml" aria-label="RSS">${rssIcon()}</a>`,
   ].join('');
 }
 

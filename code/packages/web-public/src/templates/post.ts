@@ -1,4 +1,6 @@
-import type { NoteRow, SiteConfig } from '@opennote/core';
+import { scriptValue } from '@opennote/ui/ssg';
+import { jsMessage, msg, prefix, contentLinks } from '../locale-render.js';
+import { encodedSlug, type NoteRow, type SiteConfig } from '@opennote/core';
 import { layout, esc, getPlatformGames } from './layout.js';
 import { renderHubRail, renderPostMedia } from '../partials/hub.js';
 import { isoDate, tagsForSlug, truncateDescription } from '../partials/shared.js';
@@ -30,7 +32,7 @@ export function renderPost(data: PostData, config: SiteConfig): string {
   const visibilityLabel = labelOf(note.visibility);
   const visibilityBadge =
     note.visibility !== 'public'
-      ? `<span class="ui-badge ${visBadgeClass(note.visibility)}" aria-label="可见性:${esc(visibilityLabel)}">${esc(visibilityLabel)}</span>`
+      ? `<span class="ui-badge ${visBadgeClass(note.visibility)}" aria-label="${msg('visibility')}:${esc(visibilityLabel)}">${esc(visibilityLabel)}</span>`
       : '';
 
   // 大纲 — 从 body_html 中正则抽 <h2> / <h3>
@@ -53,16 +55,16 @@ export function renderPost(data: PostData, config: SiteConfig): string {
   const tagLinks = tags
     .map(
       (t, i) =>
-        `<a class="tag-inline${i === 1 ? ' s-mint' : ''}" href="/tags/${esc(encodeURIComponent(t))}.html">${esc(t)}</a>`,
+        `<a class="tag-inline${i === 1 ? ' s-mint' : ''}" href="${prefix()}/tags/${esc(encodeURIComponent(t))}.html">${esc(t)}</a>`,
     )
     .join('');
 
-  const primaryTag = tags[0] ?? '文章';
+  const primaryTag = tags[0] ?? msg('articles');
   const tagCrumb = tags[0]
     ? `<span class="crumb__sep">/</span>
-          <a href="/tags/${esc(encodeURIComponent(tags[0]))}.html">${esc(tags[0])}</a>`
+          <a href="${prefix()}/tags/${esc(encodeURIComponent(tags[0]))}.html">${esc(tags[0])}</a>`
     : '';
-  const postBody = renderPostBody(note);
+  const postBody = contentLinks(renderPostBody(note));
 
   // 阅读进度条 + analytics view ping
   const progressScript = `<script>
@@ -82,8 +84,8 @@ export function renderPost(data: PostData, config: SiteConfig): string {
       update();
     })();
     (function(){
-      // analytics: 上报 view + 离开时 dwell/scroll
-      var slug = ${JSON.stringify(note.slug)};
+
+      var slug = ${scriptValue(note.slug)};
       var startMs = Date.now();
       var maxScrollPct = 0;
       function snapshot(){
@@ -123,21 +125,21 @@ export function renderPost(data: PostData, config: SiteConfig): string {
 
   const commentsHtml = config.features?.comments === false
     ? ''
-    : `<section class="post-panel post-comments" id="comments" aria-label="评论">
+    : `<section class="post-panel post-comments" id="comments" aria-label="${msg('comments')}">
         ${renderArticleComments({ slug: note.slug }, config)}
       </section>`;
 
   const body = `
     <div class="wsa-post lumio-post">
-      <div class="wsa-progress lumio-post__progress" role="progressbar" aria-label="阅读进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+      <div class="wsa-progress lumio-post__progress" role="progressbar" aria-label="${msg('progress')}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
         <div class="wsa-progress__bar" id="wsa-progress-bar" aria-hidden="true"></div>
       </div>
 
       <main class="page post-page">
-        <nav class="crumb" aria-label="面包屑">
-          <a href="/">首页</a>
+        <nav class="crumb" aria-label="${msg('breadcrumbs')}">
+          <a href="${prefix()}/">${msg('home')}</a>
           <span class="crumb__sep">/</span>
-          <a href="/articles/index.html">文章</a>
+          <a href="${prefix()}/articles/index.html">${msg('articles')}</a>
           ${tagCrumb}
           <span class="crumb__sep">/</span>
           <span class="crumb__cur">${esc(note.title)}</span>
@@ -157,7 +159,7 @@ export function renderPost(data: PostData, config: SiteConfig): string {
                 <span class="post-meta__name">${esc(author.name)}</span>
               </span>
               <span class="m">${calendarIcon()}<time datetime="${esc(iso)}">${esc(iso)}</time></span>
-              <span class="m">${clockIcon()}${note.reading_minutes} 分钟</span>
+              <span class="m">${clockIcon()}${note.reading_minutes} ${msg('minutes')}</span>
             </div>
 
             ${renderPostMedia(note)}
@@ -166,11 +168,11 @@ export function renderPost(data: PostData, config: SiteConfig): string {
             ${commentsHtml}
           </article>
 
-          <aside class="post-rail" aria-label="文章信息">
+          <aside class="post-rail" aria-label="${msg('articleInfo')}">
             ${
               outlineHtml
                 ? `<section class="side-card toc">
-                    <div class="side-card__title">文章目录</div>
+                    <div class="side-card__title">${msg('contents')}</div>
                     <nav class="toc__list" id="toc">${outlineHtml}</nav>
                   </section>`
                 : ''
@@ -178,7 +180,7 @@ export function renderPost(data: PostData, config: SiteConfig): string {
             ${
               seriesItems
                 ? `<section class="side-card">
-                    <div class="side-card__title">相关文章</div>
+                    <div class="side-card__title">${msg('relatedArticles')}</div>
                     <div class="related">${seriesItems}</div>
                   </section>`
                 : ''
@@ -187,11 +189,11 @@ export function renderPost(data: PostData, config: SiteConfig): string {
         </div>
       </main>
 
-      <div class="wsc-pill" role="toolbar" aria-label="文章操作">
-        <button type="button" class="wsc-pill__btn" id="wsc-pill-link" aria-label="复制链接">
+      <div class="wsc-pill" role="toolbar" aria-label="${msg('articleActions')}">
+        <button type="button" class="wsc-pill__btn" id="wsc-pill-link" aria-label="${msg('copyLink')}">
           <svg width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6.8 9.2a2.2 2.2 0 0 0 3.1 0l2.1-2.1A2.2 2.2 0 0 0 8.9 4L7.8 5.1"></path><path d="M9.2 6.8a2.2 2.2 0 0 0-3.1 0L4 8.9A2.2 2.2 0 0 0 7.1 12l1.1-1.1"></path></svg>
         </button>
-        <button type="button" class="wsc-pill__btn" id="wsc-pill-share" aria-label="分享">
+        <button type="button" class="wsc-pill__btn" id="wsc-pill-share" aria-label="${msg('share')}">
           <svg width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5V2H9"></path><path d="M7 9 12 4"></path><path d="M13 8.5v3A1.5 1.5 0 0 1 11.5 13h-7A1.5 1.5 0 0 1 3 11.5v-7A1.5 1.5 0 0 1 4.5 3h3"></path></svg>
         </button>
       </div>
@@ -201,14 +203,14 @@ export function renderPost(data: PostData, config: SiteConfig): string {
       (function(){
         var lk = document.getElementById('wsc-pill-link');
         if (lk) lk.addEventListener('click', function(){
-          try { navigator.clipboard.writeText(location.href); lk.setAttribute('aria-label','已复制链接'); } catch (e) {}
+          try { navigator.clipboard.writeText(location.href); lk.setAttribute('aria-label',${jsMessage('copiedLink')}); } catch (e) {}
         });
         var sh = document.getElementById('wsc-pill-share');
         if (sh) sh.addEventListener('click', function(){
           if (navigator.share) {
             navigator.share({ title: document.title, url: location.href }).catch(function(){});
           } else if (navigator.clipboard) {
-            try { navigator.clipboard.writeText(location.href); sh.setAttribute('aria-label','已复制链接(浏览器不支持原生分享)'); } catch (e) {}
+            try { navigator.clipboard.writeText(location.href); sh.setAttribute('aria-label',${jsMessage('copiedInstead')}); } catch (e) {}
           }
         });
       })();
@@ -253,9 +255,9 @@ export function renderPost(data: PostData, config: SiteConfig): string {
           overlay.className = 'img-lightbox';
           overlay.setAttribute('role', 'dialog');
           overlay.setAttribute('aria-modal', 'true');
-          overlay.setAttribute('aria-label', '查看大图');
+          overlay.setAttribute('aria-label', ${jsMessage('zoomImage')});
           overlay.innerHTML =
-            '<button type="button" class="img-lightbox__close" aria-label="关闭"></button>' +
+            '<button type="button" class="img-lightbox__close" aria-label="${msg('dismiss')}"></button>' +
             '<img class="img-lightbox__img" alt="">';
           picture = overlay.querySelector('.img-lightbox__img');
           picture.draggable = false;
@@ -270,7 +272,7 @@ export function renderPost(data: PostData, config: SiteConfig): string {
           ensure();
           lastFocus = document.activeElement;
           picture.src = src;
-          picture.alt = alt || '文章图片';
+          picture.alt = alt || ${jsMessage('postImage')};
           overlay.classList.add('is-open');
           document.body.classList.add('img-lightbox-open');
           closer.focus();
@@ -300,17 +302,17 @@ export function renderPost(data: PostData, config: SiteConfig): string {
       })();
     </script>`;
 
-  const path = `/posts/${note.slug}.html`;
+  const path = `/posts/${encodedSlug(note)}.html`;
   const noindex = note.visibility !== 'public' || (note.seo_indexable ?? 1) === 0;
   // 没有自定义 cover 时回退到 /og/<slug>.png 生成器,保证每篇都有分享图
-  const image = note.cover ? String(note.cover) : `/og/${note.slug}.png`;
+  const image = note.cover ? String(note.cover) : config.site.default_og_image ?? (config.i18n ? '/og-default.png' : `/og/${note.slug}.png`);
   const datePublished = isoDateTime(note.published_at ?? note.created_at ?? note.updated_at);
   const dateModified = isoDateTime(note.updated_at ?? datePublished);
 
   // 面包屑 JSON-LD 必须与上面 <nav class="crumb"> 的可见层级一致
   const crumbs: CrumbItem[] = [
-    { name: '首页', path: '/' },
-    { name: '文章', path: '/articles/index.html' },
+    { name: msg('home'), path: '/' },
+    { name: msg('articles'), path: '/articles/index.html' },
     ...(tags[0] ? [{ name: tags[0], path: `/tags/${encodeURIComponent(tags[0])}.html` }] : []),
     { name: note.title },
   ];
@@ -323,7 +325,7 @@ export function renderPost(data: PostData, config: SiteConfig): string {
 
   // 原始 markdown 端点只对 markdown 笔记生成(canvas / html 没有可读原文)
   const markdownAlternate = isMarkdownNote(note)
-    ? `<link rel="alternate" type="text/markdown" href="/posts/${esc(note.slug)}.md" title="${esc(note.title)} (Markdown)">`
+    ? `<link rel="alternate" type="text/markdown" href="${prefix()}/posts/${esc(encodedSlug(note))}.md" title="${esc(note.title)} (Markdown)">`
     : '';
 
   return layout({
@@ -355,9 +357,9 @@ function isoDateTime(raw: string | null | undefined): string {
 }
 
 function labelOf(v: string): string {
-  if (v === 'public') return '公开';
-  if (v === 'unlisted' || v === 'link-only') return '仅链接';
-  if (v === 'private') return '私有';
+  if (v === 'public') return msg('public');
+  if (v === 'unlisted' || v === 'link-only') return msg('unlisted');
+  if (v === 'private') return msg('private');
   return v;
 }
 
@@ -378,7 +380,7 @@ function renderPostBody(note: NoteRow): string {
 function renderRelatedItem(note: NoteRow, byTag: Map<string, NoteRow[]>, index: number): string {
   const article = buildLumioArticles([note], byTag)[0];
   return `
-    <a class="related__item" href="/posts/${esc(note.slug)}.html">
+    <a class="related__item" href="${prefix()}/posts/${esc(encodedSlug(note))}.html">
       <span class="related__thumb thumb ${esc(article?.tone ?? 't-blue')}">
         ${
           article?.cover

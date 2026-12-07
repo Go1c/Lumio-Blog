@@ -1,3 +1,4 @@
+import { msg } from '../locale-render.js';
 import type { SiteConfig } from '@opennote/core';
 import { esc, scriptUrl } from '../templates/layout.js';
 
@@ -29,21 +30,21 @@ const DICE_ICON =
 export function renderArticleComments(opts: CommentsConfig, _config: SiteConfig): string {
   return `
     <div class="cmt" data-cmt data-component="comments" data-slug="${esc(opts.slug)}">
-      <h2 class="cmt__title">评论 <span data-cmt-count aria-label="评论数">0</span></h2>
-      <form class="cmt__form" data-cmt-form aria-label="发表评论" novalidate>
+      <h2 class="cmt__title">${msg('comments')} <span data-cmt-count aria-label="${msg('commentCount')}">0</span></h2>
+      <form class="cmt__form" data-cmt-form aria-label="${msg('postComment')}" novalidate>
         <div class="cmt__who">
-          <span class="cmt__avatar" data-cmt-avatar aria-hidden="true">路</span>
-          <input class="cmt__name" data-cmt-name type="text" maxlength="40" placeholder="打包等了一小时的客户端" aria-label="你的名字" autocomplete="off">
-          <button type="button" class="cmt__dice" data-cmt-dice title="随机换一个名字" aria-label="随机换一个名字">${DICE_ICON}</button>
+          <span class="cmt__avatar" data-cmt-avatar aria-hidden="true">${msg('visitorInitial')}</span>
+          <input class="cmt__name" data-cmt-name type="text" maxlength="40" placeholder="${msg('nickname')}" aria-label="${msg('yourName')}" autocomplete="off">
+          <button type="button" class="cmt__dice" data-cmt-dice title="${msg('rollName')}" aria-label="${msg('rollName')}">${DICE_ICON}</button>
         </div>
-        <textarea class="cmt__body" data-cmt-body rows="3" maxlength="4000" placeholder="说点什么…" aria-label="评论内容"></textarea>
+        <textarea class="cmt__body" data-cmt-body rows="3" maxlength="4000" placeholder="${msg('commentHint')}" aria-label="${msg('commentBody')}"></textarea>
         <div class="cmt__actions">
           <span class="cmt__err" data-cmt-err role="alert" aria-live="assertive"></span>
-          <button type="submit" class="cmt__send" data-cmt-send>发布</button>
+          <button type="submit" class="cmt__send" data-cmt-send>${msg('publish')}</button>
         </div>
       </form>
-      <ol class="cmt__list" data-cmt-list aria-label="评论列表" aria-live="polite"></ol>
-      <p class="cmt__empty" data-cmt-empty hidden>还没有人留言，来当第一个</p>
+      <ol class="cmt__list" data-cmt-list aria-label="${msg('commentList')}" aria-live="polite"></ol>
+      <p class="cmt__empty" data-cmt-empty hidden>${msg('firstComment')}</p>
     </div>
 
     <script src="${esc(scriptUrl('comments.js'))}" defer></script>`;

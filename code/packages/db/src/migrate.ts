@@ -1,3 +1,4 @@
+import { migration014NoteI18n } from './migrations/014_note_i18n.js';
 import type { Database } from 'better-sqlite3';
 import { settingsAuditMigration } from './migrations/004_settings_audit.js';
 import { migration005 } from './migrations/005_search_fts.js';
@@ -144,6 +145,7 @@ const MIGRATIONS: Migration[] = [
   migration011NoteKind,
   migration012AdminCredentials,
   migration013NoteMedia,
+  migration014NoteI18n,
 ];
 
 export function runMigrations(db: Database): void {

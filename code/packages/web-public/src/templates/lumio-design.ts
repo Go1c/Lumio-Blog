@@ -1,4 +1,5 @@
-import { docsFolderOf, isDocSourcePath, type HfAdSettings, type NoteRow, type SiteConfig } from '@opennote/core';
+import { msg, prefix, renderContext } from '../locale-render.js';
+import { encodedSlug, docsFolderOf, isDocSourcePath, type HfAdSettings, type NoteRow, type SiteConfig } from '@opennote/core';
 import { isoDate, tagsForSlug } from '../partials/shared.js';
 import { esc } from './layout.js';
 
@@ -35,106 +36,26 @@ function thumbInner(article: LumioArticle, art: string, tag: 'div' | 'span' = 'd
 
 export interface LumioRowOptions {
   author?: string;
-  kind?: '文章' | '专栏';
+  kind?: string;
   highlight?: boolean;
 }
 
-const CATEGORY_ORDER = ['渲染', '性能', '图形学', '架构', '网络', '工具'];
+const categoryOrder = () => [msg('rendering'), msg('performance'), msg('graphics'), msg('architecture'), msg('network'), msg('tools')];
 
-const TONE_BY_CATEGORY = new Map<string, string>([
-  ['渲染', 't-blue'],
-  ['性能', 't-mint'],
-  ['图形学', 't-amber'],
-  ['架构', 't-violet'],
-  ['网络', 't-sky'],
-  ['工具', 't-rose'],
+const categoryTones = () => new Map<string, string>([
+  [msg('rendering'), 't-blue'],
+  [msg('performance'), 't-mint'],
+  [msg('graphics'), 't-amber'],
+  [msg('architecture'), 't-violet'],
+  [msg('network'), 't-sky'],
+  [msg('tools'), 't-rose'],
 ]);
 
-export const LUMIO_ARTICLE_TOTAL = 28;
-
-export const LUMIO_CATEGORY_COUNTS: Array<{ name: string; count: number }> = [
-  { name: '渲染', count: 6 },
-  { name: '性能', count: 5 },
-  { name: '图形学', count: 4 },
-  { name: '架构', count: 5 },
-  { name: '网络', count: 3 },
-  { name: '工具', count: 5 },
-];
-
-export const LUMIO_DESIGN_ARTICLES: LumioArticle[] = [
-  articleFallback('渲染优化实战', '从原理到实战,深入剖析渲染优化的关键技术与方法。', '渲染', '2026-05-28', 12, 0),
-  articleFallback('Unity 性能调优', '系统化的性能分析与优化策略,打造流畅稳定的游戏体验。', '性能', '2026-05-25', 15, 1),
-  articleFallback('Shader 入门指南', '从基础概念到实战案例,快速上手 Shader 编写与调试。', '图形学', '2026-05-22', 10, 2),
-  articleFallback('架构设计笔记', '分享可扩展、可维护的游戏架构设计思路与最佳实践。', '架构', '2026-05-20', 14, 3),
-  articleFallback('网络同步方案', '对比主流同步方案,详解实现细节与优化技巧。', '网络', '2026-05-18', 13, 4),
-  articleFallback('工具链提效', '精选工具与自动化流程,全面提升开发效率与协作体验。', '工具', '2026-05-15', 11, 5),
-  articleFallback('光照与阴影系统', '实时光照、阴影贴图与全局光照的实现取舍与性能平衡。', '图形学', '2026-05-12', 16, 6),
-  articleFallback('内存管理与 GC 优化', '定位内存峰值、降低 GC 抖动,稳住帧率的实战手册。', '性能', '2026-05-09', 13, 7),
-  articleFallback('ECS 架构落地实践', '数据驱动设计如何在真实项目中提升性能与可维护性。', '架构', '2026-05-06', 15, 8),
-];
-
-export const LUMIO_FEATURED_ARTICLE: LumioArticle = {
-  ...articleFallback(
-    '深入 GPU 渲染管线:从顶点到像素的全流程优化',
-    '拆解现代渲染管线的每个阶段,结合实际项目讲透 Draw Call 合批、Overdraw 控制与带宽优化的关键决策。',
-    '渲染',
-    '2026-05-30',
-    18,
-    0,
-  ),
-  views: '3.2k',
-};
-
-export const LUMIO_TAGS: Array<{ name: string; count: number; size?: 'is-big' | 'is-mid'; tone?: string }> = [
-  { name: '渲染', count: 6, size: 'is-big' },
-  { name: '性能优化', count: 5, size: 'is-big', tone: 's-mint' },
-  { name: 'Shader', count: 4, size: 'is-mid', tone: 's-amber' },
-  { name: '架构设计', count: 5, size: 'is-mid', tone: 's-violet' },
-  { name: '网络同步', count: 3, size: 'is-mid', tone: 's-sky' },
-  { name: '工具链', count: 5, tone: 's-rose' },
-  { name: 'Unity', count: 8, size: 'is-mid' },
-  { name: '内存管理', count: 3, tone: 's-mint' },
-  { name: 'ECS', count: 2, tone: 's-violet' },
-  { name: '光照', count: 4, size: 'is-mid', tone: 's-amber' },
-  { name: '物理', count: 2, tone: 's-sky' },
-  { name: '动画', count: 3 },
-  { name: 'UI', count: 3, tone: 's-rose' },
-  { name: '音频', count: 1 },
-  { name: '移动端', count: 4, size: 'is-mid', tone: 's-mint' },
-];
-
-export const LUMIO_RENDER_TAG_ARTICLES: LumioArticle[] = [
-  articleFallback('渲染优化实战', '从原理到实战,深入剖析渲染优化的关键技术与方法。', '渲染', '2026-05-28', 12, 0),
-  {
-    ...articleFallback('延迟渲染详解', '理解 G-Buffer 与延迟着色,在大量光源场景下保持高性能。', '渲染', '2026-05-21', 16, 1),
-    art: '<div class="cube c-mint float" style="--s:34px; left:46%; top:44%;"><i class="f-t"></i><i class="f-l"></i><i class="f-r"></i></div>',
-  },
-  {
-    ...articleFallback('透明物体排序', '解决半透明渲染顺序与混合的常见难题与工程化方案。', '渲染', '2026-05-14', 9, 2),
-    art: '<div class="cube float" style="--s:30px; left:36%; top:40%;"><i class="f-t"></i><i class="f-l"></i><i class="f-r"></i></div><div class="cube c-amber float" style="--s:24px; left:56%; top:56%; animation-delay:-1.2s;"><i class="f-t"></i><i class="f-l"></i><i class="f-r"></i></div>',
-  },
-];
-
-function articleFallback(
-  title: string,
-  description: string,
-  category: string,
-  date: string,
-  minutes: number,
-  index: number,
-): LumioArticle {
-  const tone = TONE_BY_CATEGORY.get(category) ?? 't-blue';
-  return {
-    title,
-    description,
-    category,
-    tone,
-    date,
-    minutes,
-    views: `${(2.4 + index * 0.2).toFixed(1)}k`,
-    href: `/articles/index.html?cat=${encodeURIComponent(category)}`,
-    art: artForTone(tone, index),
-  };
+export interface TagPill {
+  name: string;
+  count: number;
+  size?: 'is-big' | 'is-mid';
+  tone?: string;
 }
 
 export function buildLumioArticles(
@@ -142,22 +63,22 @@ export function buildLumioArticles(
   byTag: Map<string, NoteRow[]>,
   config?: SiteConfig,
 ): LumioArticle[] {
-  const docsFolder = docsFolderOf(config);
+  const docsFolder = docsFolderOf(config ?? renderContext()?.config);
   return posts.map((post, index) => {
     const tags = tagsForSlug(byTag, post.slug);
     const category = pickCategory(tags);
-    const tone = TONE_BY_CATEGORY.get(category) ?? toneByIndex(index);
+    const tone = categoryTones().get(category) ?? toneByIndex(index);
     const bodyExcerpt = post.body_text.trim().slice(0, 96);
     const urlPrefix = isDocSourcePath(post.source_path, docsFolder) ? '/docs' : '/posts';
     return {
       title: post.title,
-      description: post.summary?.trim() || bodyExcerpt || '这篇文章记录了游戏开发过程中的关键实践与技术取舍。',
+      description: post.summary?.trim() || bodyExcerpt || msg('articleFallback'),
       category,
       tone,
       date: isoDate(post),
       minutes: post.reading_minutes || Math.max(1, Math.round((post.word_count || 400) / 400)),
       views: `${Math.max(1.2, (post.word_count || 1200) / 780).toFixed(1)}k`,
-      href: `${urlPrefix}/${post.slug}.html`,
+      href: `${urlPrefix}/${encodedSlug(post)}.html`,
       art: artForTone(tone, index),
       cover: safeCover(post.cover),
     };
@@ -167,8 +88,8 @@ export function buildLumioArticles(
 export function categoryCounts(articles: LumioArticle[]): Array<{ name: string; count: number }> {
   const counts = new Map<string, number>();
   for (const article of articles) counts.set(article.category, (counts.get(article.category) ?? 0) + 1);
-  const ordered = CATEGORY_ORDER.filter((name) => counts.has(name));
-  const extras = [...counts.keys()].filter((name) => !CATEGORY_ORDER.includes(name)).sort((a, b) => a.localeCompare(b, 'zh-Hans-CN'));
+  const ordered = categoryOrder().filter((name) => counts.has(name));
+  const extras = [...counts.keys()].filter((name) => !categoryOrder().includes(name)).sort((a, b) => a.localeCompare(b, 'zh-Hans-CN'));
   return [...ordered, ...extras].map((name) => ({ name, count: counts.get(name) ?? 0 }));
 }
 
@@ -183,11 +104,11 @@ export function renderPageHead(eyebrow: string, title: string, sub: string): str
 }
 
 export function renderEmptyState(
-  title = '暂无公开文章',
-  body = '当前没有设为公开的笔记。把后台笔记可见性切回公开后,这里会重新显示内容。',
+  title = msg('noArticles'),
+  body = msg('publishEmpty'),
 ): string {
   return `
-        <section class="home-empty" aria-label="空态">
+        <section class="home-empty" aria-label="${msg('emptyState')}">
           <h2>${esc(title)}</h2>
           <p>${esc(body)}</p>
         </section>`;
@@ -195,10 +116,10 @@ export function renderEmptyState(
 
 export function renderArticleCard(article: LumioArticle, attrs = '', opts: { pinned?: boolean } = {}): string {
   const data = attrs ? ` ${attrs}` : '';
-  const pin = opts.pinned ? '<span class="badge badge--pin">置顶</span>' : '';
+  const pin = opts.pinned ? `<span class="badge badge--pin">${msg('pinned')}</span>` : '';
   return `
     <article class="card"${data}>
-      <a class="card__link" href="${esc(article.href)}">
+      <a class="card__link" href="${prefix()}${esc(article.href)}">
         <div class="thumb ${esc(article.tone)}">
           ${thumbInner(article, article.art)}
           <span class="badge">${esc(article.category)}</span>
@@ -216,11 +137,11 @@ export function renderArticleCard(article: LumioArticle, attrs = '', opts: { pin
 export function renderArticleRow(article: LumioArticle, opts: LumioRowOptions = {}): string {
   const tagTone = tagToneForArticle(article);
   const author = opts.author ?? 'Lumio';
-  const kind = opts.kind ?? '文章';
+  const kind = opts.kind ?? msg('articles');
   const title = opts.highlight ? highlightArticleText(article.title) : esc(article.title);
   const description = opts.highlight ? highlightArticleText(article.description) : esc(article.description);
   return `
-    <a class="arow" href="${esc(article.href)}" data-cat="${esc(article.category)}" data-date="${esc(article.date)}" data-views="${esc(article.views)}" data-kind="${esc(kind)}">
+    <a class="arow" href="${prefix()}${esc(article.href)}" data-cat="${esc(article.category)}" data-date="${esc(article.date)}" data-views="${esc(article.views)}" data-kind="${esc(kind)}">
       <span class="arow__thumb thumb ${esc(article.tone)}">
         ${thumbInner(article, article.art, 'span')}
       </span>
@@ -233,7 +154,7 @@ export function renderArticleRow(article: LumioArticle, opts: LumioRowOptions = 
         <span class="arow__meta">
           <span class="arow__author">${userIcon()}${esc(author)}</span>
           <span>${calendarIcon()}${esc(article.date)}</span>
-          ${article.minutes > 0 ? `<span>${clockIcon()}${article.minutes} 分钟</span>` : ''}
+          ${article.minutes > 0 ? `<span>${clockIcon()}${article.minutes} ${msg('minutes')}</span>` : ''}
         </span>
       </span>
     </a>`;
@@ -242,11 +163,11 @@ export function renderArticleRow(article: LumioArticle, opts: LumioRowOptions = 
 export function renderFeatureArticle(article: LumioArticle): string {
   return `
     <article class="feature">
-      <a class="feature__link" href="${esc(article.href)}">
+      <a class="feature__link" href="${prefix()}${esc(article.href)}">
         <div class="feature__art thumb ${esc(article.tone)}">
           ${thumbInner(article, `${article.art}
             <div class="cube c-amber float" style="--s:28px; left:30%; top:58%; animation-delay:-2.2s;"><i class="f-t"></i><i class="f-l"></i><i class="f-r"></i></div>`)}
-          <span class="badge">置顶</span>
+          <span class="badge">${msg('pinned')}</span>
         </div>
         <div class="feature__body">
           <span class="chip is-active">${esc(article.category)}</span>
@@ -264,13 +185,11 @@ export function renderHotTags(
   fallback: 'design' | 'empty' = 'design',
 ): string {
   if (!tags.length && fallback === 'empty') {
-    return '<p class="rank__empty">暂无标签</p>';
+    return `<p class="rank__empty">${msg('noTags')}</p>`;
   }
-  const source = tags.length
-    ? tags
-    : LUMIO_TAGS.map((tag) => ({ name: tag.name, count: tag.count }));
+  const source = tags;
   return source.slice(0, limit).map((tag, index) => `
-    <a class="rank__item" href="/tags/${esc(encodeURIComponent(tag.name))}.html">
+    <a class="rank__item" href="${prefix()}/tags/${esc(encodeURIComponent(tag.name))}.html">
       <span class="rank__idx">${index + 1}</span>
       <span class="rank__name">${esc(tag.name)}</span>
       <span class="rank__n">${tag.count}</span>
@@ -278,20 +197,20 @@ export function renderHotTags(
 }
 
 export function renderRecentArticles(articles: LumioArticle[], limit = 4): string {
-  if (!articles.length) return '<p class="rank__empty">暂无公开文章</p>';
+  if (!articles.length) return `<p class="rank__empty">${msg('noArticles')}</p>`;
   return articles.slice(0, limit).map((article) => `
-    <a class="recent__item" href="${esc(article.href)}">
+    <a class="recent__item" href="${prefix()}${esc(article.href)}">
       <span class="recent__t">${esc(article.title)}</span>
       <span class="recent__d">${esc(article.date)}</span>
     </a>`).join('');
 }
 
 export function renderTagCloudPills(tags: Array<{ name: string; count: number; size?: 'is-big' | 'is-mid'; tone?: string }>): string {
-  const source = tags.length ? tags : LUMIO_TAGS;
+  const source = tags;
   return source.map((tag) => {
     const size = tag.size ? ` ${tag.size}` : '';
     const tone = tag.tone ? ` ${tag.tone}` : '';
-    return `<a class="tag-pill${size}${tone}" href="/tags/${esc(encodeURIComponent(tag.name))}.html">${esc(tag.name)}<span class="tag-pill__n">${tag.count}</span></a>`;
+    return `<a class="tag-pill${size}${tone}" href="${prefix()}/tags/${esc(encodeURIComponent(tag.name))}.html">${esc(tag.name)}<span class="tag-pill__n">${tag.count}</span></a>`;
   }).join('');
 }
 
@@ -331,13 +250,13 @@ export function renderAdSlot(config: SiteConfig): string {
   if (slides.length === 0) return '';
   const nav = slides.length > 1
     ? `
-      <button class="adcar__nav adcar__nav--prev" type="button" data-adcar-prev aria-label="上一条">${chevronLeftIcon()}</button>
-      <button class="adcar__nav adcar__nav--next" type="button" data-adcar-next aria-label="下一条">${chevronRightIcon()}</button>
+      <button class="adcar__nav adcar__nav--prev" type="button" data-adcar-prev aria-label="${msg('previousSlide')}">${chevronLeftIcon()}</button>
+      <button class="adcar__nav adcar__nav--next" type="button" data-adcar-next aria-label="${msg('nextSlide')}">${chevronRightIcon()}</button>
       <div class="adcar__dots" data-adcar-dots></div>`
     : '';
   return `
-    <div class="adcar" data-adcar aria-label="赞助广告">
-      <span class="ad__label">赞助 · Sponsored</span>
+    <div class="adcar" data-adcar aria-label="${msg('ad')}">
+      <span class="ad__label">${msg('sponsored')}</span>
       <div class="adcar__track" data-adcar-track>${slides.join('')}</div>
       ${nav}
     </div>
@@ -366,10 +285,10 @@ function renderHomeAdSlide(ad: HfAdSettings): string {
   const href = homeAdHref(ad.cta_href);
   if (!href) return '';
   const tone = ad.tone ?? toneFromAccent(ad.accent);
-  const title = ad.title || ad.name || '广告位 · 首页横幅';
+  const title = ad.title || ad.name || msg('adSlot');
   const desc = ad.body && !/^https?:\/\/\S+\.(?:png|jpe?g|webp|gif|avif)(?:[?#].*)?$/i.test(ad.body)
     ? ad.body
-    : '投放到「首页」位置的广告会在这里自动轮播。';
+    : msg('adHelp');
   return `
     <a class="adcar__slide t-${esc(tone)}" href="${esc(href)}" target="_blank" rel="noopener sponsored">
       <span class="adcar__mark" aria-hidden="true">${adIcon(tone)}</span>
@@ -377,7 +296,7 @@ function renderHomeAdSlide(ad: HfAdSettings): string {
         <span class="adcar__t">${esc(title)}</span>
         <span class="adcar__d">${esc(desc)}</span>
       </span>
-      <span class="adcar__cta">${esc(ad.cta_label || '了解更多')}</span>
+      <span class="adcar__cta">${esc(ad.cta_label || msg('more'))}</span>
     </a>`;
 }
 
@@ -426,7 +345,7 @@ function renderAdCarouselScript(): string {
       var dot = document.createElement('button');
       dot.type = 'button';
       dot.className = 'adcar__dot' + (n === 0 ? ' is-active' : '');
-      dot.setAttribute('aria-label', '第 ' + (n + 1) + ' 条');
+      dot.setAttribute('aria-label', '${msg('slide', '%n')}'.replace('%n', n + 1));
       dot.addEventListener('click', function () { go(n); reset(); });
       dotsBox.appendChild(dot);
     });
@@ -455,24 +374,24 @@ function renderMeta(article: LumioArticle): string {
   return `
     <div class="card__meta">
       <span>${calendarIcon()}${esc(article.date)}</span>
-      <span>${clockIcon()}${article.minutes} 分钟</span>
+      <span>${clockIcon()}${article.minutes} ${msg('minutes')}</span>
     </div>`;
 }
 
 function pickCategory(tags: string[]): string {
-  if (!tags.length) return '文章';
+  if (!tags.length) return msg('articles');
   const normalized = tags.join(' ').toLowerCase();
-  if (/渲染|render|gpu|draw|光栅/.test(normalized)) return '渲染';
-  if (/性能|perf|优化|内存|gc|profile/.test(normalized)) return '性能';
-  if (/shader|图形|lighting|光照|阴影/.test(normalized)) return '图形学';
-  if (/架构|ecs|engine|系统|模块/.test(normalized)) return '架构';
-  if (/网络|同步|net|server|socket/.test(normalized)) return '网络';
-  if (/工具|tool|workflow|自动化|cli/.test(normalized)) return '工具';
-  return tags[0] ?? '文章';
+  if (/渲染|render|gpu|draw|光栅/.test(normalized)) return msg('rendering');
+  if (/性能|perf|优化|内存|gc|profile/.test(normalized)) return msg('performance');
+  if (/shader|图形|lighting|光照|阴影/.test(normalized)) return msg('graphics');
+  if (/架构|ecs|engine|系统|模块/.test(normalized)) return msg('architecture');
+  if (/网络|同步|net|server|socket/.test(normalized)) return msg('network');
+  if (/工具|tool|workflow|自动化|cli/.test(normalized)) return msg('tools');
+  return tags[0] ?? msg('articles');
 }
 
 function toneByIndex(index: number): string {
-  return TONE_BY_CATEGORY.get(CATEGORY_ORDER[index % CATEGORY_ORDER.length]!) ?? 't-blue';
+  return ['t-blue', 't-mint', 't-amber', 't-violet', 't-sky', 't-rose'][index % 6] ?? 't-blue';
 }
 
 function artForTone(tone: string, index: number): string {
@@ -2215,6 +2134,19 @@ mark.hl { background: #FFEFC9; color: #B26B16; border-radius: 3px; padding: 0 2p
 `;
 
 export const LUMIO_POST_FINAL_CSS = `
+.nav:has(.language-menu) { flex-wrap:wrap; column-gap:clamp(8px,1.3vw,18px) }
+.nav:has(.language-menu[open]) { z-index:30 }
+.language-menu { position:relative; flex:none; color:var(--ink); font-size:.88rem }
+.language-menu summary { cursor:pointer; max-width:min(28vw,10rem); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; padding:.4rem .6rem; border:1px solid var(--line); border-radius:.5rem }
+.language-menu ul { position:absolute; right:0; top:100%; z-index:40; list-style:none; padding:.35rem; margin:4px 0; min-width:9rem; max-height:65vh; overflow-y:auto; background:var(--card); border:1px solid var(--line); border-radius:.5rem }
+.language-menu a { display:block; padding:.4rem .65rem; color:inherit }
+.language-menu [aria-current], .language-menu a:hover { background:var(--accent-soft) }
+.language-banner:not([hidden]) { display:flex; justify-content:center; gap:1rem; align-items:center; padding:.5rem }
+.language-banner button { cursor:pointer; background:transparent; color:inherit; border:0; font:inherit }
+:lang(ja) body.lumio-public { --font:'Inter','Noto Sans JP',sans-serif; --font-zh:var(--font) }
+:lang(ko) body.lumio-public { --font:'Inter','Noto Sans KR',sans-serif; --font-zh:var(--font) }
+:lang(en) body.lumio-public { --font:'Inter',sans-serif; --font-zh:var(--font) }
+
 body.ui-public.lumio-public .post-head,
 body.ui-public.lumio-public .post-head__title,
 body.ui-public.lumio-public .post-head__sub,

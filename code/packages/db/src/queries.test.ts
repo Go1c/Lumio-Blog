@@ -1,14 +1,7 @@
-/**
- * NoteRepo 测试 — 重点覆盖 WS-G2 新增的 searchFTS / searchSuggest / getGraph。
- *
- * 测试用 in-memory DB,跑现有 migrations + migration 005(因为主入口
- * 还没集成到 migrate.ts 的 MIGRATIONS 数组)。
- */
 import { beforeEach, describe, expect, it } from 'vitest';
 import Database from 'better-sqlite3';
 import type { Database as DB } from 'better-sqlite3';
 import { runMigrations } from './migrate.js';
-import { migration005 } from './migrations/005_search_fts.js';
 import { NoteRepo } from './queries.js';
 import type { NoteRow, LinkEdge } from '@opennote/core';
 
@@ -16,14 +9,6 @@ function freshDb(): DB {
   const db = new Database(':memory:');
   db.pragma('foreign_keys = ON');
   runMigrations(db);
-  // 手动应用 005 (主入口的 migrate.ts 集成尚未完成)
-  const tx = db.transaction(() => {
-    db.exec(migration005.up);
-    db.prepare(
-      'INSERT INTO schema_migrations (version, name, applied_at) VALUES (?, ?, ?)',
-    ).run(migration005.version, migration005.name, new Date().toISOString());
-  });
-  tx();
   return db;
 }
 

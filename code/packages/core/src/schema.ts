@@ -12,10 +12,68 @@ export const hreflangMirrorsSchema = z.record(
 
 export const visibilitySchema = z.enum(['public', 'unlisted', 'link-only', 'private']);
 
+const languageTag = z.string().refine((tag) => {
+  try { return Intl.getCanonicalLocales(tag).length === 1; } catch { return false; }
+}, 'Expected a BCP-47 language tag');
+const webUrl = z.string().url().regex(/^https?:\/\//i);
+const platformLinks = {
+  platform_url: webUrl.optional(),
+  studio_url: webUrl.optional(),
+  community_url: webUrl.optional(),
+  default_og_image: z.string().min(1).optional(),
+};
+const vaultFolder = z.string().regex(/^(?:[^./\\][^/\\]*(?:\/[^./\\][^/\\]*)*)?$/);
+const localeSchema = z.object({
+  ...platformLinks,
+  label: z.string().min(1), html_lang: languageTag, og_locale: z.string().min(1),
+  hreflang: languageTag.optional(), content_lang: languageTag,
+  path_prefix: z.string().regex(/^(?:\/[a-zA-Z0-9_-]+)*$/),
+  vault_prefix: vaultFolder.optional(), docs_folder: vaultFolder.optional(),
+  external_origin: webUrl.refine((s) => {
+    try { return new URL(s).origin === s.replace(/\/$/, ''); } catch { return false; }
+  }, 'Expected an origin').optional(),
+  x_default: z.boolean().optional(), platform_games_locale: languageTag.optional(),
+  site_title: z.string().optional(), site_description: z.string().optional(),
+  author_bio: z.string().optional(), docs_title: z.string().optional(), docs_description: z.string().optional(),
+});
+export const i18nSchema = z.object({
+  default_locale: languageTag,
+  browser_redirect: z.enum(['auto', 'banner', 'off']).optional(),
+  locales: z.record(languageTag, localeSchema),
+}).superRefine((cfg, ctx) => {
+  const root = cfg.locales[cfg.default_locale];
+  if (!root || root.external_origin || root.path_prefix !== '') {
+    ctx.addIssue({ code: 'custom', message: 'default_locale must be a local locale at the root' });
+  }
+  const seen = new Set<string>();
+  const hreflangs = new Set<string>();
+  const pages = /^(?:posts|docs|articles|columns|tags|folders|about|feed|search|graph|newsletter|cli|home|api|admin|n|static|og|_attachments)(?:\/|$)/;
+  const entries = Object.entries(cfg.locales);
+  for (const [key, locale] of entries) {
+    const tag = (locale.hreflang ?? key).toLowerCase();
+    if (hreflangs.has(tag)) ctx.addIssue({ code: 'custom', message: 'Duplicate hreflang ' + tag });
+    hreflangs.add(tag);
+    // Indexes and APIs already own these paths below every local root.
+    for (const [, other] of entries) {
+      if (other === locale || (locale.external_origin ?? '').replace(/\/$/, '') !== (other.external_origin ?? '').replace(/\/$/, '')) continue;
+      const parent = other.path_prefix + '/';
+      if (locale.path_prefix.startsWith(parent) && pages.test(locale.path_prefix.slice(parent.length))) {
+        ctx.addIssue({ code: 'custom', message: 'Locale path conflicts with a site route: ' + locale.path_prefix });
+      }
+    }
+    const address = (locale.external_origin ?? '').replace(/\/$/, '') + locale.path_prefix;
+    if (seen.has(address)) ctx.addIssue({ code: 'custom', message: 'Duplicate locale address ' + address });
+    seen.add(address);
+  }
+});
+
 export const frontmatterSchema = z
   .object({
     title: z.string().optional(),
     slug: z.string().optional(),
+    lang: languageTag.optional(),
+    url_slug: z.string().min(1).regex(/^[^/\\?#\x00]+$/).optional(),
+    translation_key: z.string().min(1).optional(),
     summary: z.string().optional(),
     visibility: visibilitySchema.optional(),
     searchable: z.boolean().optional(),
@@ -77,7 +135,9 @@ export const docsConfigSchema = z
   .passthrough();
 
 export const siteConfigSchema = z.object({
+  i18n: i18nSchema.optional(),
   site: z.object({
+    ...platformLinks,
     title: z.string(),
     url: z.string().url(),
     description: z.string().optional(),
@@ -178,6 +238,7 @@ export const socialLinkSchema = z
   .refine((s) => s.url || s.handle, { message: 'url or handle required' });
 
 export const siteSectionSchema = z.object({
+  ...platformLinks,
   title: z.string().min(1),
   url: z.string().url(),
   description: z.string().optional(),
@@ -296,7 +357,11 @@ export const adminSettingsPatchSchema = z
     theme: themeSectionSchema.partial().optional(),
     seo: seoSectionSchema.partial().optional(),
     home: homeSectionSchema.partial().optional(),
-    features: featuresSchema.partial().optional(),
+    features: featuresSchema.extend({
+      content: featuresSchema.shape.content.partial(),
+      admin: featuresSchema.shape.admin.partial(),
+      workflow: featuresSchema.shape.workflow.partial(),
+    }).partial().optional(),
     fns: fnsSettingsSchema.partial().optional(),
   })
   .strict();

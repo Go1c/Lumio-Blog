@@ -13,3 +13,8 @@ export {
 
 export { TOKENS_CSS, PRIMITIVES_CSS, ALL_CSS } from './tokens.css.js';
 export { THEME_BOOT_SCRIPT, type ThemeMode } from './theme-boot.js';
+
+export { translator, dictionaries, scriptValue, type MessageKey } from './i18n.js';
+export { legacyGeoHeader } from './locales/legacy-geo-zh.js';
+export { commentNames } from './locales/comment-names.js';
+export { loadDictionaries } from './load-dictionaries.js';

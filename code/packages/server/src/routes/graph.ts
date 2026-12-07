@@ -1,3 +1,4 @@
+import { queryLocale, type SiteConfig } from '@opennote/core';
 /**
  * WS-G2 — Graph API
  *
@@ -13,13 +14,16 @@ import type { GraphData } from '@opennote/core';
 
 export interface GraphDeps {
   db: Database;
+  config?: SiteConfig;
 }
 
 export function register(app: Hono, deps: GraphDeps): void {
   const repo = new NoteRepo(deps.db);
 
   app.get('/api/graph', (c) => {
-    const data: GraphData = repo.getGraph();
+    const locale = queryLocale(deps.config, c.req.query('lang'), c.req.query('prefix'));
+    if (!locale) return c.json({ error: { code: 'unknown_locale' } }, 400);
+    const data: GraphData = repo.getGraph(locale.lang, locale.config);
     return c.json(data);
   });
 }

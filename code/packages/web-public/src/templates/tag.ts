@@ -1,11 +1,12 @@
-import { docsFolderOf, isDocSourcePath, type NoteRow, type SiteConfig } from '@opennote/core';
+import { msg, prefix } from '../locale-render.js';
+import { encodedSlug, docsFolderOf, isDocSourcePath, type NoteRow, type SiteConfig } from '@opennote/core';
 import { layout, esc } from './layout.js';
 import { isoDate } from '../partials/shared.js';
 import { collectionEntities } from '../partials/jsonld.js';
 import { MIN_INDEXABLE_TAG_POSTS } from '../geo-outputs.js';
 import {
   buildLumioArticles,
-  LUMIO_TAGS,
+  type TagPill,
   renderArticleCard,
   renderArticleRow,
   renderEmptyState,
@@ -19,11 +20,11 @@ import {
 export function renderTagIndex(byTag: Map<string, NoteRow[]>, config: SiteConfig): string {
   const tags = buildTagCloud(byTag);
   const TAG_INDEX_PATH = '/tags/index.html';
-  const TAG_INDEX_DESC = '按主题快速找到你关心的内容,标签越大代表文章越多。';
+  const TAG_INDEX_DESC = msg('tagsDesc');
   const jsonLd = collectionEntities({
     config,
     path: TAG_INDEX_PATH,
-    name: `标签 · ${config.site.title}`,
+    name: `${msg('tags')} · ${config.site.title}`,
     description: TAG_INDEX_DESC,
     items: tags.map((t) => ({
       title: t.name,
@@ -33,12 +34,12 @@ export function renderTagIndex(byTag: Map<string, NoteRow[]>, config: SiteConfig
 
   if (tags.length === 0) {
     const body = `
-    ${renderPageHead('Tags', '标签', '按主题快速找到你关心的内容,标签越大代表文章越多。')}
+    ${renderPageHead('Tags', msg('tags'), msg('tagsDesc'))}
     <main class="page">
-      ${renderEmptyState('暂无公开标签', '当前没有设为公开的笔记。把后台笔记可见性切回公开后,这里会重新显示标签。')}
+      ${renderEmptyState(msg('noPublicTags'), msg('publishTags'))}
     </main>`;
     return layout({
-      title: `标签 · ${config.site.title}`,
+      title: `${msg('tags')} · ${config.site.title}`,
       description: TAG_INDEX_DESC,
       config,
       body,
@@ -57,16 +58,16 @@ export function renderTagIndex(byTag: Map<string, NoteRow[]>, config: SiteConfig
   const topArticles = buildLumioArticles(sortTagNotes(topTagNotes), byTag, config).slice(0, 3);
   const cards = topArticles.map((article) => renderArticleCard(article)).join('');
   const body = `
-    ${renderPageHead('Tags', '标签', '按主题快速找到你关心的内容,标签越大代表文章越多。')}
+    ${renderPageHead('Tags', msg('tags'), msg('tagsDesc'))}
     <main class="page">
-      <h2 class="section-title">热门标签</h2>
-      <div class="tagcloud" aria-label="所有标签">${tagItems}</div>
+      <h2 class="section-title">${msg('hotTags')}</h2>
+      <div class="tagcloud" aria-label="${msg('allTags')}">${tagItems}</div>
 
-      <h2 class="section-title" style="margin-top:34px;">#${esc(topTagTitle)} 下的文章</h2>
+      <h2 class="section-title" style="margin-top:34px;">${msg('taggedArticles', esc(topTagTitle))}</h2>
       <div class="grid-4">${cards}</div>
     </main>`;
   return layout({
-    title: `标签 · ${config.site.title}`,
+    title: `${msg('tags')} · ${config.site.title}`,
     description: TAG_INDEX_DESC,
     config,
     body,
@@ -76,7 +77,7 @@ export function renderTagIndex(byTag: Map<string, NoteRow[]>, config: SiteConfig
   });
 }
 
-function buildTagCloud(byTag: Map<string, NoteRow[]>): typeof LUMIO_TAGS {
+function buildTagCloud(byTag: Map<string, NoteRow[]>): TagPill[] {
   const entries = [...byTag.entries()]
     .filter(([, notes]) => notes.length > 0)
     .sort((a, b) => {
@@ -88,7 +89,7 @@ function buildTagCloud(byTag: Map<string, NoteRow[]>): typeof LUMIO_TAGS {
 
   const tones = ['', 's-mint', 's-amber', 's-violet', 's-sky', 's-rose'];
   return entries.map(([name, notes], index) => {
-    const tag: (typeof LUMIO_TAGS)[number] = { name, count: notes.length };
+    const tag: TagPill = { name, count: notes.length };
     if (index < 2) tag.size = 'is-big';
     else if (index < 6) tag.size = 'is-mid';
     const tone = tones[index % tones.length];
@@ -97,10 +98,10 @@ function buildTagCloud(byTag: Map<string, NoteRow[]>): typeof LUMIO_TAGS {
   });
 }
 
-function renderTagPill(tag: (typeof LUMIO_TAGS)[number]): string {
+function renderTagPill(tag: TagPill): string {
   const size = tag.size ? ` ${tag.size}` : '';
   const tone = tag.tone ? ` ${tag.tone}` : '';
-  return `<a class="tag-pill${size}${tone}" href="/tags/${esc(encodeURIComponent(tag.name))}.html">${esc(tag.name)}<span class="tag-pill__n">${tag.count}</span></a>`;
+  return `<a class="tag-pill${size}${tone}" href="${prefix()}/tags/${esc(encodeURIComponent(tag.name))}.html">${esc(tag.name)}<span class="tag-pill__n">${tag.count}</span></a>`;
 }
 
 function sortTagNotes(notes: NoteRow[]): NoteRow[] {
@@ -130,16 +131,16 @@ export function renderTagPage(
   const sorted = sortTagNotes(notes);
   const docsFolder = docsFolderOf(config);
   const articles = buildLumioArticles(sorted, byTag, config);
-  const rows = articles.map((article) => renderArticleRow(article, { kind: '文章' })).join('');
+  const rows = articles.map((article) => renderArticleRow(article, { kind: msg('articles') })).join('');
   const tagCloud = renderTagCloudPills(buildTagCloud(byTag));
-  const description = `与 ${tag} 相关的技术文章、工具与实践经验,共 ${notes.length} 篇。`;
+  const description = `${msg('tagDescription', tag, notes.length)}`;
 
   const body = `
     <main class="page">
-      <nav class="crumb" aria-label="面包屑">
-        <a href="/">首页</a>
+      <nav class="crumb" aria-label="${msg('breadcrumbs')}">
+        <a href="${prefix()}/">${msg('home')}</a>
         <span class="crumb__sep">/</span>
-        <a href="/tags/index.html">标签</a>
+        <a href="${prefix()}/tags/index.html">${msg('tags')}</a>
         <span class="crumb__sep">/</span>
         <span class="crumb__cur">${esc(tag)}</span>
       </nav>
@@ -147,20 +148,20 @@ export function renderTagPage(
       <div class="layout">
         <div>
           <div class="tag-detail-head">
-            <h1>标签:<em>${esc(tag)}</em></h1>
+            <h1>${msg('tags')}:<em>${esc(tag)}</em></h1>
             <p>${esc(description)}</p>
           </div>
-          <div class="tabs" role="tablist" aria-label="内容类型">
-            <button class="tab is-active" type="button" data-kind="全部">全部</button>
-            <button class="tab" type="button" data-kind="文章">文章</button>
-            <button class="tab" type="button" data-kind="专栏">专栏</button>
+          <div class="tabs" role="tablist" aria-label="${msg('contentType')}">
+            <button class="tab is-active" type="button" data-kind="${msg('all')}">${msg('all')}</button>
+            <button class="tab" type="button" data-kind="${msg('articles')}">${msg('articles')}</button>
+            <button class="tab" type="button" data-kind="${msg('columns')}">${msg('columns')}</button>
           </div>
-          <div class="alist" id="tag-list">${rows || '<p class="lumio-empty">暂无内容</p>'}</div>
-          <p class="lumio-empty" id="tag-empty" hidden>暂无内容</p>
+          <div class="alist" id="tag-list">${rows || `<p class="lumio-empty">${msg('noContent')}</p>`}</div>
+          <p class="lumio-empty" id="tag-empty" hidden>${msg('noContent')}</p>
         </div>
         <aside>
           <div class="side-card">
-            <div class="side-card__title">标签云</div>
+            <div class="side-card__title">${msg('tagCloud')}</div>
             <div class="tagcloud">${tagCloud}</div>
           </div>
         </aside>
@@ -175,15 +176,15 @@ export function renderTagPage(
           var visible = 0;
           tabs.forEach(function(tab){ tab.classList.toggle('is-active', tab.getAttribute('data-kind') === kind); });
           rows.forEach(function(row){
-            var rowKind = row.getAttribute('data-kind') || '文章';
-            var show = kind === '全部' || rowKind === kind;
+            var rowKind = row.getAttribute('data-kind') || '${msg('articles')}';
+            var show = kind === '${msg('all')}' || rowKind === kind;
             row.classList.toggle('is-filtered-out', !show);
             if (show) visible += 1;
           });
           if (empty) empty.hidden = visible !== 0;
         }
         tabs.forEach(function(tab){
-          tab.addEventListener('click', function(){ apply(tab.getAttribute('data-kind') || '全部'); });
+          tab.addEventListener('click', function(){ apply(tab.getAttribute('data-kind') || '${msg('all')}'); });
         });
       })();
     </script>`;
@@ -203,11 +204,11 @@ export function renderTagPage(
       : collectionEntities({
           config,
           path,
-          name: `标签:${tag}`,
+          name: `${msg('tags')}:${tag}`,
           description,
           items: sorted.map((n) => ({
             title: n.title,
-            path: `${isDocSourcePath(n.source_path, docsFolder) ? '/docs' : '/posts'}/${n.slug}.html`,
+            path: `${isDocSourcePath(n.source_path, docsFolder) ? '/docs' : '/posts'}/${encodedSlug(n)}.html`,
           })),
         }),
   });

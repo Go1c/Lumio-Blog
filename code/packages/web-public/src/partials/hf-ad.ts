@@ -1,3 +1,4 @@
+import { msg } from '../locale-render.js';
 import { esc } from '../templates/layout.js';
 
 /**
@@ -68,8 +69,8 @@ export function renderHfAdHero(ad: HfAdConfig | null | undefined): string {
     : '';
 
   return `
-    <section class="wsa-ad-hero"${accentStyle} aria-label="自家广告">
-      <span class="wsa-ad-hero__tag hf-mono hf-tiny" aria-label="赞助">SPONSOR</span>
+    <section class="wsa-ad-hero"${accentStyle} aria-label="${msg('houseAd')}">
+      <span class="wsa-ad-hero__tag hf-mono hf-tiny" aria-label="${msg('sponsor')}">SPONSOR</span>
       <div class="wsa-ad-hero__glow" aria-hidden="true"></div>
       <div class="wsa-ad-hero__inner">
         ${emoji}
@@ -102,7 +103,7 @@ export function renderHfAdNative(ad: HfAdConfig | null | undefined): string {
     : '';
 
   return `
-    <aside class="wsa-ad-native"${accentStyle} aria-label="自家广告">
+    <aside class="wsa-ad-native"${accentStyle} aria-label="${msg('houseAd')}">
       <span class="wsa-ad-native__tag hf-mono hf-tiny">SPONSOR</span>
       ${emoji}
       <div class="wsa-ad-native__main">

@@ -1,3 +1,4 @@
+import { msg } from '../locale-render.js';
 import type { SiteConfig } from '@opennote/core';
 import { layout, esc } from './layout.js';
 
@@ -20,13 +21,13 @@ interface CommandRow {
   kind: 'read' | 'write' | 'agent';
 }
 
-const COMMANDS: CommandRow[] = [
-  { cmd: 'blog new "标题"',                         desc: '创建一篇新笔记(交互式选标签 + 模板)', kind: 'write' },
-  { cmd: 'blog visibility note.md unlisted',        desc: '改可见性:public / unlisted / link-only / private', kind: 'write' },
-  { cmd: 'blog publish --schedule "2d"',            desc: '立即或定时发布草稿',                  kind: 'write' },
-  { cmd: 'blog query "tag:游戏 AI && month:2025-04"', desc: '按 tag / 月份 / 状态过滤笔记',        kind: 'read'  },
-  { cmd: 'blog stats note.md',                      desc: '查单篇 views / read-thru / 反向链接', kind: 'read'  },
-  { cmd: 'blog short-link list',                    desc: '管理短链 lmg.sh/xxxxx',                kind: 'read'  },
+const commands = (): CommandRow[] => [
+  { cmd: `blog new "${msg('noteTitle')}"`,                         desc: msg('cliNew'), kind: 'write' },
+  { cmd: 'blog visibility note.md unlisted',        desc: msg('cliVisibility'), kind: 'write' },
+  { cmd: 'blog publish --schedule "2d"',            desc: msg('cliPublish'),                  kind: 'write' },
+  { cmd: `blog query "tag:${msg('gameAi')} && month:2025-04"`, desc: msg('cliFilter'),        kind: 'read'  },
+  { cmd: 'blog stats note.md',                      desc: msg('cliStats'), kind: 'read'  },
+  { cmd: 'blog short-link list',                    desc: msg('cliShort'),                kind: 'read'  },
 ];
 
 interface McpTool {
@@ -34,11 +35,11 @@ interface McpTool {
   desc: string;
 }
 
-const MCP_TOOLS: McpTool[] = [
-  { name: 'blog_search',     desc: '搜索文章 / 笔记' },
-  { name: 'blog_read',       desc: '读取单篇全文' },
-  { name: 'blog_write',      desc: '创建或更新(写权限谨慎开)' },
-  { name: 'blog_patch_meta', desc: '改 visibility / tag / 短链' },
+const mcpTools = (): McpTool[] => [
+  { name: 'blog_search',     desc: msg('cliSearch') },
+  { name: 'blog_read',       desc: msg('cliRead') },
+  { name: 'blog_write',      desc: msg('cliWrite') },
+  { name: 'blog_patch_meta', desc: msg('cliMeta') },
 ];
 
 interface AgentRecipe {
@@ -46,41 +47,41 @@ interface AgentRecipe {
   steps: string[];
 }
 
-const AGENT_RECIPES: AgentRecipe[] = [
+const agentRecipes = (): AgentRecipe[] => [
   {
-    prompt: '把所有 30 天没动的草稿列出来,标题相似的合并候选,给我一份 markdown 报告。',
+    prompt: msg('cliDrafts'),
     steps: [
       'blog_search(visibility=draft, untouched=30d)',
-      'blog_read × N(批量取草稿)',
-      '计算标题 embedding 相似度 → 给出合并候选',
-      '写入 ~/draft-cleanup.md',
+      msg('cliBatch'),
+      msg('cliSimilar'),
+      msg('cliSave'),
     ],
   },
   {
-    prompt: '把上周阅读量 top 3 的文章贴到 #blog-stats 频道,并附 7 天趋势。',
+    prompt: msg('cliWeekly'),
     steps: [
       'blog_search(visibility=public, sort=views_7d, limit=3)',
-      'blog_search 拿每篇的 7 天 views 序列',
-      '调 Slack webhook 发卡片',
+      msg('cliViews'),
+      msg('cliSlack'),
     ],
   },
   {
-    prompt: '把这篇笔记的可见性改成 public,定时下周一 09:00 发,并通知 RSS。',
+    prompt: msg('cliSchedule'),
     steps: [
       'blog_patch_meta(slug, visibility=public, scheduled_at=...)',
-      '后端 cron 到点 unfurl draft → RSS / sitemap 自动更新',
+      msg('cliCron'),
     ],
   },
 ];
 
 export function renderCliDocs(config: SiteConfig): string {
-  const cmdRows = COMMANDS
+  const cmdRows = commands()
     .map((row) => {
       const tone =
         row.kind === 'read' ? 'var(--ok-text)'
         : row.kind === 'write' ? 'var(--accent)'
         : 'var(--warn-text)';
-      const tag = row.kind === 'read' ? '只读' : row.kind === 'write' ? '写入' : 'agent';
+      const tag = row.kind === 'read' ? msg('readOnly') : row.kind === 'write' ? msg('write') : 'agent';
       return `
         <div class="wsh-cli__cmd-row">
           <code class="wsh-cli__cmd">${esc(row.cmd)}</code>
@@ -90,7 +91,7 @@ export function renderCliDocs(config: SiteConfig): string {
     })
     .join('');
 
-  const mcpToolsHtml = MCP_TOOLS
+  const mcpToolsHtml = mcpTools()
     .map(
       (t) => `
         <li class="wsh-cli__tool-row">
@@ -100,7 +101,7 @@ export function renderCliDocs(config: SiteConfig): string {
     )
     .join('');
 
-  const recipesHtml = AGENT_RECIPES
+  const recipesHtml = agentRecipes()
     .map((r) => {
       const stepsHtml = r.steps.map((s) => `<li><code>${esc(s)}</code></li>`).join('');
       return `
@@ -109,7 +110,7 @@ export function renderCliDocs(config: SiteConfig): string {
             <span class="wsh-cli__recipe-bullet" aria-hidden="true">💬</span>
             <span class="wsh-cli__recipe-prompt">${esc(r.prompt)}</span>
           </div>
-          <div class="wsh-cli__recipe-steps-h hf-mono hf-tiny">▸ Agent 自动执行</div>
+          <div class="wsh-cli__recipe-steps-h hf-mono hf-tiny">▸ ${msg('agentSteps')}</div>
           <ol class="wsh-cli__recipe-steps">${stepsHtml}</ol>
         </div>`;
     })
@@ -320,7 +321,7 @@ export function renderCliDocs(config: SiteConfig): string {
         <div>
           <div class="hf-mono hf-tiny hf-muted">Blog CLI</div>
           <h1 class="wsh-cli__title">
-            <code>blog</code> · 让 Agent 直接操作笔记
+            <code>blog</code> · ${msg('cliTitle')}
           </h1>
         </div>
         <div class="hf-grow"></div>
@@ -329,12 +330,12 @@ export function renderCliDocs(config: SiteConfig): string {
       </header>
 
       <p class="wsh-cli__intro">
-        一个无状态、流水线友好的 CLI——读 / 写 / 改 / 发 笔记,全部从命令行。
-        支持 <code>--json</code> 输出,可作为 MCP server 直接挂到 Claude Code / Cursor / Aider 给 agent 用。
+        ${msg('cliIntro')}
+        ${msg('cliJson')}
       </p>
 
       <!-- Quick start: install -->
-      <h2 class="wsh-cli__sec-h">▸ Quick start · 安装</h2>
+      <h2 class="wsh-cli__sec-h">▸ Quick start · ${msg('install')}</h2>
       <div class="wsh-cli__install-grid">
         <div class="wsh-cli__install-card">
           <div class="wsh-cli__install-name">npm</div>
@@ -351,7 +352,7 @@ export function renderCliDocs(config: SiteConfig): string {
       </div>
 
       <!-- Quick start: first command -->
-      <h2 class="wsh-cli__sec-h">▸ Quick start · 第一条命令</h2>
+      <h2 class="wsh-cli__sec-h">▸ Quick start · ${msg('firstCommand')}</h2>
       <div class="wsh-cli__term">
         <div class="wsh-cli__term-chrome">
           <span class="wsh-cli__term-dot wsh-cli__term-dot--r" aria-hidden="true"></span>
@@ -362,10 +363,10 @@ export function renderCliDocs(config: SiteConfig): string {
         <pre class="wsh-cli__term-body"><span class="t-prompt-user">agent@${esc(hostname(config))}</span><span class="t-dim">:</span><span class="t-prompt-host">~/blog</span><span class="t-dim">$ </span>blog <span class="t-cmd">auth login</span> <span class="t-flag">--token</span> <span class="t-dim">$BLOG_TOKEN</span>
 <span class="t-ok">✓</span> <span class="t-dim">authenticated · scope: notes:write</span>
 
-<span class="t-prompt-user">agent@${esc(hostname(config))}</span><span class="t-dim">:</span><span class="t-prompt-host">~/blog</span><span class="t-dim">$ </span>blog <span class="t-cmd">new</span> <span class="t-str">"用 MCTS + LLM 给 RTS 做战术决策"</span>
+<span class="t-prompt-user">agent@${esc(hostname(config))}</span><span class="t-dim">:</span><span class="t-prompt-host">~/blog</span><span class="t-dim">$ </span>blog <span class="t-cmd">new</span> <span class="t-str">"${msg('rtsTitle')}"</span>
 <span class="t-ok">✓</span> created <span class="t-cmd">posts/mcts-llm-rts.md</span> <span class="t-dim">·</span> visibility=draft
 
-<span class="t-prompt-user">agent@${esc(hostname(config))}</span><span class="t-dim">:</span><span class="t-prompt-host">~/blog</span><span class="t-dim">$ </span>blog <span class="t-cmd">query</span> <span class="t-str">"tag:游戏 AI &amp;&amp; month:2025-04"</span> <span class="t-flag">--json</span>
+<span class="t-prompt-user">agent@${esc(hostname(config))}</span><span class="t-dim">:</span><span class="t-prompt-host">~/blog</span><span class="t-dim">$ </span>blog <span class="t-cmd">query</span> <span class="t-str">"tag:${msg('gameAi')} &amp;&amp; month:2025-04"</span> <span class="t-flag">--json</span>
 <span class="t-dim">[</span>
   <span class="t-dim">{</span> <span class="t-key">"slug"</span>: <span class="t-str">"mcts-llm-rts"</span>, <span class="t-key">"vis"</span>: <span class="t-str">"public"</span>, <span class="t-key">"views"</span>: <span class="t-num">1247</span> <span class="t-dim">},</span>
   <span class="t-dim">{</span> <span class="t-key">"slug"</span>: <span class="t-str">"goap-vs-mcts"</span>, <span class="t-key">"vis"</span>: <span class="t-str">"public"</span>, <span class="t-key">"views"</span>: <span class="t-num">523</span> <span class="t-dim">}</span>
@@ -373,13 +374,13 @@ export function renderCliDocs(config: SiteConfig): string {
       </div>
 
       <!-- Command reference -->
-      <h2 class="wsh-cli__sec-h">▸ 命令参考</h2>
-      <div class="wsh-cli__cmd-table" role="table" aria-label="CLI 命令参考">
+      <h2 class="wsh-cli__sec-h">▸ ${msg('commandRef')}</h2>
+      <div class="wsh-cli__cmd-table" role="table" aria-label="CLI ${msg('commandRef')}">
         ${cmdRows}
       </div>
 
       <!-- MCP integration -->
-      <h2 class="wsh-cli__sec-h">▸ 接入 Agent (MCP)</h2>
+      <h2 class="wsh-cli__sec-h">▸ ${msg('connectAgent')}</h2>
       <div class="wsh-cli__mcp-grid">
         <div class="wsh-cli__mcp-card">
           <div class="wsh-cli__mcp-card-h">
@@ -399,7 +400,7 @@ export function renderCliDocs(config: SiteConfig): string {
         <div class="wsh-cli__mcp-card">
           <div class="wsh-cli__mcp-card-h">
             <span aria-hidden="true">🔧</span>
-            <span>暴露的 tools</span>
+            <span>${msg('mcpTools')}</span>
           </div>
           <ul class="wsh-cli__tool-list" aria-label="MCP tools">
             ${mcpToolsHtml}
@@ -408,22 +409,22 @@ export function renderCliDocs(config: SiteConfig): string {
       </div>
 
       <!-- Agent recipes -->
-      <h2 class="wsh-cli__sec-h">▸ 实战示例 · agent prompt</h2>
+      <h2 class="wsh-cli__sec-h">▸ ${msg('agentExamples')}</h2>
       ${recipesHtml}
 
       <!-- Environment vars -->
-      <h2 class="wsh-cli__sec-h">▸ 环境变量</h2>
+      <h2 class="wsh-cli__sec-h">▸ ${msg('envVars')}</h2>
       <div class="wsh-cli__env-card">
         <span class="e-cmt"># ~/.zshrc</span><br>
         <span class="e-kw">export</span> BLOG_TOKEN=<span class="e-str">"opennote_pat_..."</span>  <span class="e-cmt"># notes:write</span><br>
         <span class="e-kw">export</span> BLOG_API=<span class="e-str">"${esc(config.site.url)}/api"</span><br>
-        <span class="e-kw">export</span> BLOG_FORMAT=<span class="e-str">"json"</span>  <span class="e-cmt"># 默认 agent 友好</span>
+        <span class="e-kw">export</span> BLOG_FORMAT=<span class="e-str">"json"</span>  <span class="e-cmt"># ${msg('agentFriendly')}</span>
       </div>
     </div>`;
 
   return layout({
     title: `Blog CLI · ${config.site.title}`,
-    description: 'CLI / MCP server — 让 agent 直接操作 blog,读写笔记 / 改可见性 / 拉数据。',
+    description: msg('cliDesc'),
     config,
     body,
     path: '/cli/index.html',

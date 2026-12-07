@@ -4,8 +4,9 @@ import {
   type ArticleMeta,
   type PublicLayoutOpts,
 } from '@opennote/ui/ssg';
+import { renderContext } from '../locale-render.js';
 import type { PromoGame, SiteConfig } from '@opennote/core';
-import { HUB_RUNTIME_JS, renderHubFloat } from '../partials/hub.js';
+import { hubRuntime, renderHubFloat } from '../partials/hub.js';
 
 export const esc = escFromUi;
 
@@ -36,16 +37,8 @@ export interface LayoutOpts {
 let stylesVersion = '20260604-lumio-contrast';
 
 // 平台游戏推荐:由 render-site 在每次渲染前设置,手机底部悬浮条在所有页面共用。
-let platformGames: PromoGame[] = [];
-
-/** 由 render-site 在渲染前调用,传入 server 拉好的平台游戏(未开启时为空数组)。 */
-export function setPlatformGames(games: PromoGame[] | undefined): void {
-  platformGames = games ?? [];
-}
-
-/** 当前这次渲染的平台游戏,供文章页左栏 / 首页使用。 */
 export function getPlatformGames(): PromoGame[] {
-  return platformGames;
+  return renderContext()?.games ?? [];
 }
 
 // 页面脚本(comments.js / search.js / graph.js / obsidian-runtime.js)的版本号:内容 hash。
@@ -107,7 +100,7 @@ export function layout(o: LayoutOpts): string {
     }
   </script>
   <script>
-    // callout 折叠 / 展开
+
     document.addEventListener('click', function (ev) {
       const head = ev.target instanceof Element ? ev.target.closest('.callout.is-foldable .callout__title') : null;
       if (!head) return;
@@ -121,11 +114,13 @@ export function layout(o: LayoutOpts): string {
     title: o.title,
     description: o.description,
     config: o.config,
+    verifiedUrls: renderContext()?.alternates(o.path ?? '/') ?? {},
     body: o.body,
     stylesHref: `/styles.css?v=${stylesVersion}`,
+    dictionaryHref: scriptUrl('i18n.js'),
     extraHead: `${LUMIO_CONTRAST_HEAD}${o.extraHead ?? ''}`,
     extraScripts,
-    afterShell: `${renderHubFloat(platformGames)}\n  ${HUB_RUNTIME_JS}`,
+    afterShell: `${renderHubFloat(getPlatformGames())}\n  ${hubRuntime()}`,
   };
   if (o.noindex) opts.noindex = true;
   if (o.robots) opts.robots = o.robots;

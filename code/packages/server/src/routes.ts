@@ -1,9 +1,10 @@
+import { unavailableShortLink } from '@opennote/web-public';
 import { Hono, type Context, type MiddlewareHandler, type Next } from 'hono';
 import { streamSSE } from 'hono/streaming';
 import type { Database } from 'better-sqlite3';
 import { resolve } from 'node:path';
 import { NoteRepo, ShortLinkRepo, SubscribersRepo } from '@opennote/db';
-import { docsFolderOf, generateUniqueShortId, isDocSourcePath } from '@opennote/core';
+import { forLocale, generateUniqueShortId, localePath, notePath, queryLocale } from '@opennote/core';
 import type { FnsSettings, SiteConfig, SyncEvent, Visibility } from '@opennote/core';
 import { AuthService, clearSessionCookie, setSessionCookie, getSessionToken } from './auth.js';
 import {
@@ -82,9 +83,12 @@ export function buildApp(deps: RouteDeps): Hono {
   app.get('/api/posts', (c) => {
     const limit = Math.min(Number(c.req.query('limit') ?? 50), 200);
     const offset = Number(c.req.query('offset') ?? 0);
-    const rows = noteRepo.listPublic(limit, offset);
+    const locale = queryLocale(deps.config, c.req.query('lang'), c.req.query('prefix'));
+    if (!locale) return c.json({ error: { code: 'unknown_locale' } }, 400);
+    const rows = noteRepo.listPublic(limit, offset, locale.lang);
     return c.json({
       posts: rows.map((r) => ({
+        url: localePath(locale.config, notePath(r, locale.config)),
         slug: r.slug,
         title: r.title,
         summary: r.summary,
@@ -114,7 +118,7 @@ export function buildApp(deps: RouteDeps): Hono {
     const sid = c.req.param('short_id');
     const link = shortRepo.getByShortId(sid);
     if (!link || link.tombstoned_at) {
-      return c.html(privateInterceptHtml('这条短链不可用', '它可能已被撤销，或从未存在。'), 404);
+      return c.html(unavailableShortLink(deps.config), 404);
     }
     if (!link.password_hash) {
       // No password — just behave like GET.
@@ -129,25 +133,34 @@ export function buildApp(deps: RouteDeps): Hono {
     }
     const ok = await verifyShortLinkPassword(password, link.password_hash);
     if (!ok) {
-      return c.html(passwordChallengeHtml({ shortId: sid, error: '密码错误,请重试。' }), 401);
+      return c.html(passwordChallengeHtml({ shortId: sid, language: shortLinkLocale(noteRepo.getByShortId(sid)?.lang)?.site.language ?? deps.config.site.language ?? 'zh-CN', invalid: true }), 401);
     }
     setUnlockCookie(c, sid, link.password_hash);
     return handleShortLinkVisit(c, sid);
   });
 
+  function shortLinkLocale(lang?: string): SiteConfig | undefined {
+    if (!deps.config.i18n) return deps.config;
+    const match = Object.entries(deps.config.i18n.locales)
+      .find(([, cfg]) => !cfg.external_origin && cfg.content_lang === lang);
+    return match ? forLocale(deps.config, match[0]) : undefined;
+  }
+
   async function handleShortLinkVisit(c: Context, sid: string): Promise<Response> {
     const link = shortRepo.getByShortId(sid);
     if (!link || link.tombstoned_at) {
-      return c.html(privateInterceptHtml('这条短链不可用', '它可能已被撤销，或从未存在。'), 404);
+      return c.html(unavailableShortLink(deps.config), 404);
     }
     const row = noteRepo.getByShortId(sid);
     if (!row) {
-      return c.html(privateInterceptHtml('这条短链不可用', '它可能已被撤销，或从未存在。'), 404);
+      return c.html(unavailableShortLink(deps.config), 404);
     }
+    const destination = shortLinkLocale(row.lang);
+    if (!destination) return c.notFound();
     if (link.password_hash) {
       if (!hasValidUnlockCookie(c, sid, link.password_hash)) {
         // Render challenge — do NOT count as access until unlocked.
-        return c.html(passwordChallengeHtml({ shortId: sid }), 401);
+        return c.html(passwordChallengeHtml({ shortId: sid, language: destination.site.language ?? 'zh-CN' }), 401);
       }
     }
     // Unlocked (or no password) → record hit and redirect.
@@ -156,8 +169,7 @@ export function buildApp(deps: RouteDeps): Hono {
     } catch {
       // counter is best-effort; don't block redirect.
     }
-    const targetPrefix = isDocSourcePath(row.source_path, docsFolderOf(deps.config)) ? '/docs' : '/posts';
-    return c.redirect(`${targetPrefix}/${encodeURIComponent(row.slug)}.html`, 302);
+    return c.redirect(localePath(destination, notePath(row, destination)), 302);
   }
 
   // ---------- Auth ----------
@@ -572,8 +584,8 @@ export function buildApp(deps: RouteDeps): Hono {
 
   // ---------- WS-G register (settings / search / graph / analytics / media / backup / og / newsletter) ----------
   registerSettings(app, deps);
-  registerSearch(app, { db: deps.db });
-  registerGraph(app, { db: deps.db });
+  registerSearch(app, deps);
+  registerGraph(app, deps);
   registerAnalytics(app, { db: deps.db });
 
   const dataDir = deps.dataDir ?? './data';
@@ -712,13 +724,6 @@ declare module 'hono' {
   interface ContextVariableMap {
     actor: string;
   }
-}
-
-function privateInterceptHtml(title: string, subtitle: string): string {
-  return `<!doctype html><meta charset=utf-8>
-<title>${title}</title>
-<style>body{font:16px/1.6 system-ui;max-width:480px;margin:80px auto;padding:24px;color:#1a1a1a}h1{margin:0 0 8px}p{color:#666}a{color:#2563eb}</style>
-<h1>${title}</h1><p>${subtitle}</p><p><a href="/">← 回首页</a></p>`;
 }
 
 function createStaticRefreshScheduler(deps: RouteDeps): (reason: string) => void {

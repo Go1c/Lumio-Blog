@@ -1,6 +1,6 @@
 import type { Features, SiteConfig } from '@opennote/core';
 
-function replaceOptional<K extends 'theme' | 'seo' | 'home' | 'auth' | 'platform_games' | 'docs'>(
+function replaceOptional<K extends 'theme' | 'seo' | 'home' | 'auth' | 'platform_games' | 'docs' | 'i18n'>(
   target: SiteConfig,
   source: SiteConfig,
   key: K,
@@ -31,6 +31,7 @@ export function applyRuntimeConfig(
   replaceOptional(target, fresh, 'auth');
   replaceOptional(target, fresh, 'platform_games');
   replaceOptional(target, fresh, 'docs');
+  replaceOptional(target, fresh, 'i18n');
 
   if (features) {
     target.features = {

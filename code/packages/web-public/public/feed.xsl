@@ -7,12 +7,15 @@
 <xsl:stylesheet
   version="1.0"
   xmlns:xsl="http://www.w3.org/1999/XSL/Transform"
-  xmlns:atom="http://www.w3.org/2005/Atom">
+  xmlns:atom="http://www.w3.org/2005/Atom"
+  xmlns:ui="urn:opennote:feed-ui"
+  exclude-result-prefixes="atom ui">
   <xsl:output method="html" indent="yes" encoding="UTF-8"
     doctype-system="about:legacy-compat"/>
 
   <xsl:template match="/">
-    <html lang="zh-CN">
+    <xsl:variable name="labels" select="rss/channel/ui:labels"/>
+    <html lang="{rss/channel/language}">
       <head>
         <meta charset="UTF-8"/>
         <meta name="viewport" content="width=device-width,initial-scale=1"/>
@@ -99,20 +102,13 @@
       <body>
         <div class="wrap">
           <div class="banner" role="note">
-            <b>这是一个 RSS feed。</b>
-            把这个 URL 粘进 RSS 阅读器以订阅。
-            还没有阅读器?
-            <a>
-              <xsl:attribute name="href">
-                <xsl:value-of select="rss/channel/link"/>
-                <xsl:text>/feed/index.html</xsl:text>
-              </xsl:attribute>
-              看看推荐工具
-            </a>。
+            <xsl:value-of select="$labels/ui:rssDesc"/>
+            <xsl:text> </xsl:text>
+            <a href="{concat(substring-before(rss/channel/atom:link[@rel='self']/@href, 'feed.xml'),'feed/index.html')}"><xsl:value-of select="$labels/ui:readersRss"/></a>
           </div>
 
           <header class="head">
-            <div class="head__pre">RSS · 订阅源</div>
+            <div class="head__pre"><xsl:value-of select="$labels/ui:rssTitle"/></div>
             <h1 class="head__title">
               <xsl:value-of select="rss/channel/title"/>
             </h1>
@@ -123,11 +119,11 @@
               <xsl:attribute name="href">
                 <xsl:value-of select="rss/channel/link"/>
               </xsl:attribute>
-              访问网站 →
+              <xsl:value-of select="$labels/ui:home"/><xsl:text> →</xsl:text>
             </a>
           </header>
 
-          <h2 class="sec-h">▸ 最新条目</h2>
+          <h2 class="sec-h"><xsl:value-of select="$labels/ui:latest"/></h2>
           <ul class="items">
             <xsl:choose>
               <xsl:when test="rss/channel/item">
@@ -153,7 +149,7 @@
                 </xsl:for-each>
               </xsl:when>
               <xsl:otherwise>
-                <li class="empty">还没有条目。</li>
+                <li class="empty"><xsl:value-of select="$labels/ui:noArticles"/></li>
               </xsl:otherwise>
             </xsl:choose>
           </ul>

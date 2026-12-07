@@ -1,0 +1,404 @@
+import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { runInNewContext, Script } from 'node:vm';
+import { Hono } from 'hono';
+import { beforeAll, afterAll, describe, expect, it } from 'vitest';
+import { type SiteConfig, type GraphData, type SearchResponse } from '@opennote/core';
+import { openDb, NoteRepo, type DbHandle } from '@opennote/db';
+import { syncAll } from '@opennote/sync';
+import { renderSite } from '@opennote/web-public';
+import { loadConfig } from '../src/config.js';
+import { registerPublicRedirects } from '../src/public-redirects.js';
+import { registerPublicStatic } from '../src/public-static.js';
+import { register as registerSearch } from '../src/routes/search.js';
+import { register as registerGraph } from '../src/routes/graph.js';
+
+const locales = [
+  { key: 'en', lang: 'en', prefix: '', folder: 'en/', search: 'Search articles and tags', font: '', tag: 'english' },
+  { key: 'ja', lang: 'ja', prefix: '/ja', folder: 'ja/', search: '記事・タグを検索', font: 'JP', tag: 'japanese' },
+  { key: 'ko', lang: 'ko', prefix: '/ko', folder: 'ko/', search: '문서', font: 'KR', tag: 'korean' },
+  { key: 'zh', lang: 'zh-CN', prefix: '/zh', folder: '', search: '标签', font: 'SC', tag: 'chinese' },
+];
+const overseas = 'https://blog.lumio.games';
+const mainland = 'https://blog.lumiogames.cn';
+
+function alternates(html: string): Record<string, string> {
+  return Object.fromEntries([...html.matchAll(/<link rel="alternate" hreflang="([^"]+)" href="([^"]+)"/g)]
+    .map((match) => [match[1], match[2]]));
+}
+
+function schema(html: string) {
+  return [...html.matchAll(/<script type="application\/ld\+json">([^<]+)<\/script>/g)]
+    .map((match) => JSON.parse(match[1]!));
+}
+
+function visibleText(html: string) {
+  return html.replace(/<details class="language-menu">[\s\S]*?<\/details>/g, '')
+    .replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1>/g, '').replace(/<[^>]+>/g, ' ');
+}
+
+function scriptFor(html: string, marker: string): string | undefined {
+  return [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1]!).find((s) => s.includes(marker));
+}
+
+function simulateBrowser(html: string, href: string, preferences: string[], userAgent = 'Mozilla/5.0', stored?: string) {
+  const route = scriptFor(html, 'navigator.userAgent');
+  const location = new URL(href);
+  const replacements: string[] = [];
+  const storage = new Map<string, string>(stored ? [['lumio_blog_lang', stored]] : []);
+  const anchor = { href: '', dataset: {} as Record<string, string>, textContent: '' };
+  const button = { onclick: undefined as (() => void) | undefined };
+  const bar = { hidden: true, querySelector: (sel: string) => sel === 'a' ? anchor : button };
+  if (route) runInNewContext(route, {
+    URL, navigator: { userAgent, languages: preferences },
+    location: { href, origin: location.origin, pathname: location.pathname, search: location.search, hash: location.hash,
+      replace: (target: string) => replacements.push(target) },
+    localStorage: { getItem: (k: string) => storage.get(k), setItem: (k: string, v: string) => storage.set(k, v) },
+    document: { addEventListener: (_: string, fn: () => void) => fn(), querySelector: () => bar },
+  });
+  return { replacements, bar, button, anchor, storage };
+}
+
+describe('two deployments of one multilingual vault', { timeout: 30_000 }, () => {
+  let work: string, vault: string;
+  let us: SiteConfig, cn: SiteConfig;
+  let db: DbHandle, peer: DbHandle;
+  const apps = new Map<string, Hono>();
+  const page = (config: SiteConfig, path: string) => readFile(join(config.paths.out, path), 'utf8');
+  async function note(path: string, fields: Record<string, unknown>, body: string) {
+    await mkdir(dirname(join(vault, path)), { recursive: true });
+    await writeFile(join(vault, path), ['---', ...Object.entries({visibility: 'public', ...fields})
+      .map(([k, v]) => k + ': ' + JSON.stringify(v)), '---', '', body].join('\n'));
+  }
+
+  beforeAll(async () => {
+    work = await mkdtemp(join(tmpdir(), 'lumio-locales-'));
+    vault = join(work, 'vault');
+    const config = async (region: string) => {
+      const c = await loadConfig(fileURLToPath(new URL('../../../config.' + region + '.yaml', import.meta.url)));
+      return { ...c, paths: { vault, out: join(work, region), db: ':memory:' } };
+    };
+    us = await config('us');
+    cn = await config('cn');
+    for (const { key, folder, tag } of locales) {
+      await note(folder + 'Posts/Shared.md', { title: 'Release ' + tag, slug: 'shared', tags: [tag] },
+        'Nebulasearch ' + tag + '. [[Guide]], [reference](../Doc/Guide.md#details) and [archive](/articles/index.html).');
+      await note(folder + 'Doc/Guide.md', { title: 'Guide ' + tag, url_slug: 'faq', tags: [tag] },
+        '### How does it work?\n\nNebulasearch reference for ' + key + '.');
+    }
+    await note('en/Posts/Only.md', { title: 'English exclusive', slug: 'exclusive' }, 'Only in English.');
+    await note('ja/Posts/Draft.md', { title: 'Hidden draft', slug: 'private-version', translation_key: 'exclusive', visibility: 'private' }, 'Never advertised.');
+    await note('ko/Posts/Secret.md', { title: 'Unlisted preview', slug: 'preview', translation_key: 'exclusive', visibility: 'unlisted' }, 'Direct links only.');
+    await note('en/Posts/Special.md', { title: 'English tutorial', slug: 'walkthrough', translation_key: 'tutorial-group' }, 'English tutorial.');
+    await note('ja/Doc/Special.md', { title: 'Japanese manual', url_slug: '手引き', translation_key: 'tutorial-group' }, 'Japanese manual.');
+    db = openDb(':memory:');
+    peer = openDb(':memory:');
+    for (const [cfg, handle] of [[us, db], [cn, peer]] as const) {
+      const stats = await syncAll({ vault, db: handle, out: cfg.paths.out, config: cfg });
+      expect(stats.failed).toBe(0);
+      expect(stats.added).toBe(13);
+      await renderSite({ db: handle, out: cfg.paths.out, config: cfg });
+      const app = new Hono();
+      registerSearch(app, { db: handle, config: cfg });
+      registerGraph(app, { db: handle, config: cfg });
+      registerPublicRedirects(app, { db: handle, config: cfg });
+      registerPublicStatic(app, cfg.paths.out, cfg);
+      apps.set(cfg.site.url, app);
+    }
+  }, 60_000);
+  afterAll(async () => { db?.close(); peer?.close(); if (work) await rm(work, { recursive: true, force: true }); });
+
+  it.each(locales)('stores $lang identity and resolves ambiguous wikilinks within that language', async ({ lang, folder, prefix, tag }) => {
+    const key = lang === 'zh-CN' ? '' : lang + '--';
+    for (const handle of [db, peer]) {
+      const repo = new NoteRepo(handle);
+      expect(repo.getBySourcePath(folder + 'Posts/Shared.md')).toMatchObject({
+        slug: key + 'shared', url_slug: 'shared', translation_key: 'shared', lang,
+      });
+      expect(repo.outlinks(key + 'shared')).toContainEqual({ dst_slug: key + 'faq', title: 'Guide ' + tag });
+    }
+    const post = await page(us, prefix + '/posts/shared.html');
+    expect(post).toContain('href="' + prefix + '/docs/faq.html"');
+    expect(post).toContain('href="' + prefix + '/docs/faq.html#details"');
+    expect(post).toContain('href="' + prefix + '/articles/index.html"');
+    expect(post).toContain('data-slug="' + key + 'shared"');
+  });
+
+  it.each(locales)('isolates indexes, feeds, GEO, metadata and game-platform links for $key', async (loc) => {
+    const {key, prefix, tag, search, font} = loc;
+    const base = overseas + prefix;
+    const home = await page(us, prefix + '/index.html');
+    for (const path of ['/index.html', '/articles/index.html', '/tags/index.html', '/folders/Posts.html',
+      '/docs/index.html', '/about.html', '/search/index.html', '/graph/index.html', '/newsletter/index.html',
+      '/columns/index.html', '/cli/index.html', '/feed/index.html', '/posts/shared.html', '/docs/faq.html', '/404.html']) {
+      const html = await page(us, prefix + path);
+      expect(html, path).toContain('<html lang="' + key + '"');
+      expect(html, path).toContain(search);
+      expect(html, path).toContain('href="https://lumio.games/discord"');
+      expect(html, path).not.toContain('https://lumiogames.cn');
+      expect(html, path).toContain('property="og:image" content="' + overseas + '/og-default.png"');
+      expect(html, path).toContain('name="twitter:image" content="' + overseas + '/og-default.png"');
+      for (const script of html.matchAll(/<script>([\s\S]*?)<\/script>/g)) expect(() => new Script(script[1]!), path).not.toThrow();
+      const text = visibleText(html);
+      if (key === 'en') expect(text, path).not.toMatch(/[\p{Script=Han}\p{Script=Hangul}\p{Script=Hiragana}\p{Script=Katakana}]/u);
+      if (key === 'ja' || key === 'ko') expect(text, path).not.toMatch(/开发者文档|加载中|返回首页|搜索文章|暂无文章|创作中心/);
+      for (const other of locales.filter((other) => other !== loc)) {
+        expect(html, path).not.toContain('Release ' + other.tag);
+        expect(html, path).not.toContain('Guide ' + other.tag);
+      }
+    }
+    expect(home).toContain('Release ' + tag);
+    expect(home).not.toContain('Guide ' + tag);
+    const fonts = home.match(/https:\/\/fonts.googleapis.com\/css2[^"]+/)![0];
+    expect(fonts.match(/Noto\+Sans\+\w+/g) ?? []).toEqual(font ? ['Noto+Sans+' + font] : []);
+    const links = alternates(home);
+    expect(links).toEqual({ en: overseas + '/', ja: overseas + '/ja/', ko: overseas + '/ko/', zh: overseas + '/zh/', 'zh-CN': mainland + '/', 'x-default': overseas + '/' });
+    for (const file of ['llms.txt', 'llms-full.txt', 'feed.xml']) {
+      const output = await page(us, prefix + '/' + file);
+      expect(output).toContain('Release ' + tag);
+      expect(output).toContain(base + '/posts/shared.html');
+      for (const other of locales.filter((other) => other !== loc)) expect(output).not.toContain('Release ' + other.tag);
+      if (file !== 'feed.xml') {
+        expect(output).toContain('Guide ' + tag);
+        expect(output).toContain('https://lumio.games/studio/');
+        expect(output).toContain('https://lumio.games/discord');
+        expect(output).toContain('LumioAgentSpec');
+      } else {
+        expect(output).toContain('<language>' + key + '</language>');
+        expect(output).toContain('href="/feed.xsl"');
+        expect(output).not.toContain('Guide ' + tag);
+      }
+    }
+    const doc = await page(us, prefix + '/docs/faq.html');
+    const entities = [...schema(home), ...schema(doc), ...schema(await page(us, prefix + '/posts/shared.html'))];
+    for (const type of ['Organization', 'WebSite', 'TechArticle', 'FAQPage', 'BreadcrumbList', 'BlogPosting']) {
+      expect(entities.find((e) => e['@type'] === type), type).toMatchObject({ inLanguage: key });
+    }
+    expect(await page(us, prefix + '/docs/faq.md')).toContain(base + '/docs/faq.html');
+    const raw = await page(us, prefix + '/posts/shared.md');
+    expect(raw).toContain('[archive](' + prefix + '/articles/index.html)');
+    expect(raw).toContain('[reference](' + prefix + '/docs/faq.md#details)');
+  });
+
+  it('follows every alternate on both deployments and verifies reciprocity, including different slugs and sections', async () => {
+    for (const cfg of [us, cn]) {
+      const entries = await readdir(cfg.paths.out, { recursive: true });
+      for (const file of entries.filter((f) => f.endsWith('.html'))) {
+        const html = await page(cfg, file);
+        const source = html.match(/<link rel="canonical" href="([^"]+)"/)?.[1];
+        const lang = html.match(/<html lang="([^"]+)"/)![1]!;
+        for (const [targetLang, url] of Object.entries(alternates(html))) {
+          const target = await apps.get(new URL(url).origin)!.request(url);
+          expect(target.status, file + ' -> ' + url).toBe(200);
+          if (targetLang !== 'x-default') expect(alternates(await target.text())[lang], file + ' -> ' + url).toBe(source);
+        }
+      }
+    }
+    const en = await page(us, 'posts/walkthrough.html');
+    const jaUrl = overseas + '/ja/docs/' + encodeURIComponent('手引き') + '.html';
+    expect(alternates(en)).toEqual({ en: overseas + '/posts/walkthrough.html', ja: jaUrl, 'x-default': overseas + '/posts/walkthrough.html' });
+    const solo = await page(us, 'posts/exclusive.html');
+    expect(alternates(solo)).toEqual({ en: overseas + '/posts/exclusive.html', 'x-default': overseas + '/posts/exclusive.html' });
+    expect(solo).toContain('data-language="ja" lang="ja" href="' + overseas + '/ja/"');
+    expect(en).toContain('data-language="ja" lang="ja" href="' + jaUrl + '"');
+    expect(alternates(await page(us, 'ko/posts/preview.html'))).toEqual({});
+  });
+
+  it('keeps navigation in the current locale and serves every linked internal page', async () => {
+    for (const {prefix} of locales) {
+      const paths = ['/index.html', '/posts/shared.html', '/docs/faq.html', '/columns/index.html',
+        '/articles/index.html', '/tags/index.html', '/folders/Posts.html', '/search/index.html',
+        '/about.html', '/feed/index.html', '/graph/index.html', '/newsletter/index.html', '/404.html'];
+      const checked = new Set<string>();
+      for (const path of paths) {
+        const html = (await page(us, prefix + path)).replace(/<details class="language-menu">[\s\S]*?<\/details>/g, '')
+          .replace(/<script[^>]*>[\s\S]*?<\/script>/g, '');
+        for (const [, raw] of html.matchAll(/<a\s[^>]*?href="([^"]+)"/g)) {
+          const url = new URL(raw!, overseas + prefix + path);
+          if (url.origin !== overseas || checked.has(url.pathname)) continue;
+          checked.add(url.pathname);
+          expect(url.pathname.startsWith(prefix + '/'), path + ' -> ' + url).toBe(true);
+          expect((await apps.get(overseas)!.request(url.href)).status, path + ' -> ' + url).toBeLessThan(400);
+        }
+      }
+    }
+  });
+
+  it('loads localized browser controls, names and validated language query parameters', async () => {
+    const js = await page(us, '/i18n.js');
+    for (const loc of [...locales, { key: 'fr', prefix: '/fr', lang: 'fr' }]) {
+      const window: Record<string, any> = {};
+      runInNewContext(js, { window, URLSearchParams, document: { documentElement: {
+        lang: loc.key, dataset: { locale: loc.key, prefix: loc.prefix },
+      } } });
+      const i18n = window.lumioI18n;
+      expect(Object.fromEntries(i18n.params())).toEqual({ lang: loc.key, prefix: loc.prefix });
+      expect(i18n.names.length).toBeGreaterThan(2);
+      for (const message of ['clear', 'searching', 'emptyGraph', 'pending', 'writeFirst']) {
+        expect(i18n.t(message)).toBeTruthy();
+        if (loc.key === 'en' || loc.key === 'fr') expect(i18n.t(message)).not.toMatch(/\p{Script=Han}/u);
+      }
+    }
+    const res = await apps.get(overseas)!.request('/api/search?q=Nebulasearch&lang=en&prefix=/ja');
+    expect(res.status).toBe(400);
+  });
+
+  it('supports a future locale with custom folders, localized configuration and the English dictionary fallback', async () => {
+    const config: SiteConfig = { ...us, i18n: { ...us.i18n!, locales: { ...us.i18n!.locales,
+      fr: { label: 'Français', html_lang: 'fr', og_locale: 'fr_FR', path_prefix: '/fr', content_lang: 'fr',
+        vault_prefix: 'Translations/French', docs_folder: 'Translations/French/Manuel',
+        site_title: 'Journal', docs_title: 'Manuel', author_bio: 'Équipe Lumio', default_og_image: '/fr-card.png',
+        platform_url: 'https://games.example', studio_url: 'https://studio.example/', community_url: 'https://chat.example/' },
+    } } };
+    const customVault = join(work, 'future-vault');
+    const folder = join(customVault, 'Translations/French/Manuel');
+    await mkdir(folder, { recursive: true });
+    await writeFile(join(folder, 'Guide.md'), '---\ntitle: Guide pratique\nslug: manuel\nvisibility: public\n---\nBonjour.');
+    const handle = openDb(':memory:');
+    try {
+      const out = join(work, 'future');
+      config.paths = { ...config.paths, vault: customVault };
+      expect((await syncAll({ db: handle, config, vault: customVault, out })).failed).toBe(0);
+      await renderSite({ db: handle, config, out });
+      expect(new NoteRepo(handle).getBySlug('fr--manuel')).toMatchObject({ lang: 'fr', url_slug: 'manuel' });
+      const html = await readFile(join(out, 'fr/docs/manuel.html'), 'utf8');
+      for (const text of ['Guide pratique', 'Search articles and tags', 'Manuel', 'Journal',
+        overseas + '/fr-card.png', 'https://games.example/', 'https://studio.example/', 'https://chat.example/']) expect(html).toContain(text);
+      expect(alternates(html)).toEqual({ fr: overseas + '/fr/docs/manuel.html', 'x-default': overseas + '/fr/docs/manuel.html' });
+    } finally { handle.close(); }
+  });
+
+  it('renders an existing config without i18n with its original root routes, legacy hreflang and Chinese UI', async () => {
+    const config = await loadConfig(fileURLToPath(new URL('../../../config.yaml', import.meta.url)));
+    expect(config.i18n).toBeUndefined();
+    const handle = openDb(':memory:');
+    const legacyVault = join(work, 'legacy-vault');
+    await mkdir(join(legacyVault, 'Posts'), { recursive: true });
+    await writeFile(join(legacyVault, 'Posts/entry.md'), '---\ntitle: Older post\nslug: old-path\nvisibility: public\n---\nOriginal vault.');
+    const out = join(work, 'legacy');
+    try {
+      config.paths = { ...config.paths, vault: legacyVault };
+      expect((await syncAll({ db: handle, config, vault: legacyVault, out })).added).toBe(1);
+      await renderSite({ db: handle, config, out });
+      const post = await readFile(join(out, 'posts/old-path.html'), 'utf8');
+      expect(post).toContain('data-slug="old-path"');
+      expect(post).toContain('href="/articles/index.html"');
+      expect(post).toContain('href="https://lumiogames.cn/"');
+      expect(post).not.toContain('<details class="language-menu">');
+      expect(scriptFor(post, 'navigator.userAgent')).toBeUndefined();
+      expect(await readFile(join(out, 'feed.xml'), 'utf8')).toContain('/posts/old-path.html');
+    } finally { handle.close(); }
+  });
+
+  it('runs smart routing only for verified same-origin destinations and respects manual choice and crawlers', async () => {
+    const home = await page(us, 'index.html');
+    expect(simulateBrowser(home, overseas + '/?ref=x#top', ['fr', 'ja-JP', 'ko']).replacements).toEqual([overseas + '/ja/?ref=x#top']);
+    expect(simulateBrowser(home, overseas + '/', ['zh-Hant']).replacements).toEqual([overseas + '/zh/']);
+    expect(simulateBrowser(home, overseas + '/', ['ko'], 'Discordbot').replacements).toEqual([]);
+    expect(simulateBrowser(home, overseas + '/', ['ja'], 'Mozilla', 'en').replacements).toEqual([]);
+    expect(simulateBrowser(home, overseas + '/', ['en-GB']).replacements).toEqual([]);
+    expect(simulateBrowser(await page(us, 'posts/exclusive.html'), overseas + '/posts/exclusive.html', ['ja']).replacements).toEqual([]);
+    expect(scriptFor(await page(cn, 'index.html'), 'navigator.userAgent')).toBeUndefined();
+    const switchScript = scriptFor(home, "closest('a[data-language]')")!;
+    const values = new Map<string, string>();
+    let click: (event: unknown) => void = () => {};
+    runInNewContext(switchScript, {
+      URL, location: { origin: overseas }, localStorage: { setItem: (k: string, v: string) => values.set(k, v) },
+      document: { addEventListener: (event: string, handler: typeof click) => { if (event === 'click' && !values.has('registered')) { click = handler; values.set('registered', '1'); } }, getElementById: () => null },
+    });
+    const anchor = { href: mainland + '/', origin: mainland, dataset: { language: 'zh-CN' } };
+    click({ target: { closest: () => anchor } });
+    expect(values.get('lumio_blog_lang')).toBe('zh-CN');
+    expect(new URL(anchor.href).searchParams.get('lumio_blog_lang')).toBe('zh-CN');
+  });
+
+  it('offers a dismissible suggestion in banner mode and omits routing in off mode', async () => {
+    for (const mode of ['banner', 'off'] as const) {
+      const config = { ...us, i18n: { ...us.i18n!, browser_redirect: mode } };
+      const out = join(work, mode);
+      await renderSite({ db, config, out });
+      const html = await readFile(join(out, 'index.html'), 'utf8');
+      if (mode === 'banner') {
+        const { bar, anchor, button, storage, replacements } = simulateBrowser(html, overseas + '/', ['ko-KR']);
+        expect(bar.hidden).toBe(false);
+        expect(anchor.href).toBe(overseas + '/ko/');
+        expect(anchor.textContent).toContain('한국어');
+        expect(replacements).toEqual([]);
+        button.onclick!();
+        expect(bar.hidden).toBe(true);
+        expect(storage.get('lumio_blog_lang')).toBe('en');
+      } else expect(scriptFor(html, 'navigator.userAgent')).toBeUndefined();
+    }
+  });
+
+  it.each(locales)('serves language-scoped search, suggestions, graph, redirects and static 404s for $key', async ({key, prefix, tag}) => {
+    const app = apps.get(overseas)!;
+    const params = new URLSearchParams({lang: key, prefix});
+    const found: SearchResponse = await (await app.request('/api/search?q=Nebulasearch&' + params)).json();
+    expect(found.hits.map((h) => h.url).sort()).toEqual([prefix + '/docs/faq.html', prefix + '/posts/shared.html']);
+    expect(Object.keys(found.facets.tags)).toEqual([tag]);
+    expect(await (await app.request('/api/search/suggest?q=Release&' + params)).json()).toEqual(['Release ' + tag]);
+    const graph: GraphData = await (await app.request('/api/graph?' + params)).json();
+    expect(graph.nodes.every((node) => node.url?.startsWith(prefix + '/'))).toBe(true);
+    expect(graph.nodes.map((node) => node.title)).toContain('Guide ' + tag);
+    for (const path of new Set([prefix || '/', prefix + '/'])) {
+      const response = await app.request(path);
+      expect(response.status).toBe(200);
+      expect(await response.text()).toContain('<html lang="' + key + '"');
+    }
+    for (const ext of ['html', 'md']) {
+      const redirect = await app.request(prefix + '/posts/faq.' + ext);
+      expect(redirect.status).toBe(301);
+      expect(redirect.headers.get('location')).toBe(prefix + '/docs/faq.' + ext);
+    }
+    const missing = await app.request(prefix + '/missing.html');
+    expect(missing.status).toBe(404);
+    expect(await missing.text()).toContain('<html lang="' + key + '"');
+  });
+
+  it('removes generated pages for retired locales and disabled features on a rebuild', async () => {
+    const out = join(work, 'retired');
+    await renderSite({ db, config: us, out });
+    const config = structuredClone(us);
+    delete config.i18n!.locales.ja;
+    config.features = { graph: false, newsletter: false };
+    await renderSite({ db, config, out });
+    expect(await readdir(join(out, 'ja/posts'))).not.toContain('shared.html');
+    for (const path of ['ja/index.html', 'ja/docs/faq.md', 'ja/feed.xml', 'ja/llms.txt', 'ko/graph/index.html', 'ko/newsletter/index.html']) {
+      await expect(readFile(join(out, path))).rejects.toMatchObject({ code: 'ENOENT' });
+    }
+    const home = await readFile(join(out, 'index.html'), 'utf8');
+    expect(alternates(home).ja).toBeUndefined();
+    expect(await readFile(join(out, 'ko/docs/faq.md'), 'utf8')).toContain('Guide korean');
+  });
+
+  it('preserves mainland URLs and collects only local, published pages in each root sitemap', async () => {
+    for (const [cfg, prefixes] of [[cn, ['']], [us, ['', '/ja', '/ko', '/zh']]] as const) {
+      const sitemap = await page(cfg, 'sitemap.xml');
+      const robots = await page(cfg, 'robots.txt');
+      const app = apps.get(cfg.site.url)!;
+      const urls = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]!);
+      expect(new Set(urls).size).toBe(urls.length);
+      for (const url of urls) {
+        expect(new URL(url).origin).toBe(cfg.site.url);
+        expect((await app.request(url)).status, url).toBe(200);
+      }
+      for (const pre of prefixes) {
+        expect(urls).toContain(cfg.site.url + pre + '/');
+        expect(urls).toContain(cfg.site.url + pre + '/docs/faq.html');
+        expect(urls).toContain(cfg.site.url + pre + '/posts/shared.html');
+        expect(robots).toContain(cfg.site.url + pre + '/llms.txt');
+      }
+      expect(robots).toContain('Sitemap: ' + cfg.site.url + '/sitemap.xml');
+      expect(sitemap).not.toMatch(/preview|private-version/);
+    }
+    const cnRoot = await page(cn, 'index.html');
+    expect(cnRoot).toContain('href="https://lumiogames.cn/"');
+    expect(await readdir(cn.paths.out)).not.toContain('ja');
+    const png = await readFile(join(us.paths.out, 'og-default.png'));
+    expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([1200, 630]);
+    expect(png.length).toBeLessThan(100_000);
+  });
+});

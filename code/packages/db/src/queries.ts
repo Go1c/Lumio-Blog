@@ -1,3 +1,4 @@
+import { VAULT_DEFAULT_LANG, publicSlug, localePath, notePath, type SiteConfig } from '@opennote/core';
 import type { Database } from 'better-sqlite3';
 import type {
   GraphData,
@@ -13,6 +14,9 @@ import type {
 export type NoteSummaryRow = Pick<
   NoteRow,
   | 'slug'
+  | 'lang'
+  | 'url_slug'
+  | 'translation_key'
   | 'title'
   | 'visibility'
   | 'searchable'
@@ -30,26 +34,40 @@ export type NoteSummaryRow = Pick<
   | 'cover'
 >;
 
+type SearchRow = {
+  slug: string;
+  url_slug: string;
+  source_path: string;
+  n_title: string;
+  title_hl: string;
+  body_hl: string;
+  score: number;
+  visibility: Visibility;
+  updated_at: string;
+};
+
 export class NoteRepo {
   constructor(private db: Database) {}
 
   upsert(note: NoteRow, tags: string[], links: LinkEdge[]): void {
     const tx = this.db.transaction(() => {
-      const row = { ...note, kind: note.kind ?? 'markdown', media: note.media ?? null, media_title: note.media_title ?? null };
+      const row = { ...note, lang: note.lang ?? VAULT_DEFAULT_LANG, url_slug: publicSlug(note),
+        translation_key: note.translation_key ?? publicSlug(note), kind: note.kind ?? 'markdown', media: note.media ?? null, media_title: note.media_title ?? null };
       this.db
         .prepare(
           `INSERT INTO notes (
-            slug, title, summary, body_html, body_text, kind, visibility, searchable,
+            slug, lang, url_slug, translation_key, title, summary, body_html, body_text, kind, visibility, searchable,
             seo_indexable, rss_includable, featured_on_home,
             short_id, source_path, created_at, updated_at, published_at, scheduled_at,
             word_count, reading_minutes, cover, media, media_title, hash
           ) VALUES (
-            @slug, @title, @summary, @body_html, @body_text, @kind, @visibility, @searchable,
+            @slug, @lang, @url_slug, @translation_key, @title, @summary, @body_html, @body_text, @kind, @visibility, @searchable,
             @seo_indexable, @rss_includable, @featured_on_home,
             @short_id, @source_path, @created_at, @updated_at, @published_at, @scheduled_at,
             @word_count, @reading_minutes, @cover, @media, @media_title, @hash
           )
           ON CONFLICT(slug) DO UPDATE SET
+            lang = excluded.lang, url_slug = excluded.url_slug, translation_key = excluded.translation_key,
             title = excluded.title,
             summary = excluded.summary,
             body_html = excluded.body_html,
@@ -94,6 +112,12 @@ export class NoteRepo {
     return this.db.prepare<[string], NoteRow>('SELECT * FROM notes WHERE slug = ?').get(slug);
   }
 
+  getByPublicSlug(slug: string, lang: string): NoteRow | undefined {
+    return this.db.prepare<[string, string], NoteRow>(
+      'SELECT * FROM notes WHERE lang = ? AND COALESCE(url_slug, slug) = ?',
+    ).get(lang, slug);
+  }
+
   getByShortId(shortId: string): NoteRow | undefined {
     return this.db
       .prepare<[string], NoteRow>(
@@ -104,15 +128,15 @@ export class NoteRepo {
       .get(shortId);
   }
 
-  listPublic(limit = 50, offset = 0): NoteRow[] {
+  listPublic(limit = 50, offset = 0, lang?: string): NoteRow[] {
     return this.db
-      .prepare<[number, number], NoteRow>(
+      .prepare<unknown[], NoteRow>(
         `SELECT * FROM notes
-         WHERE visibility = 'public'
+         WHERE visibility = 'public' ${lang ? 'AND lang = ?' : ''}
          ORDER BY COALESCE(published_at, updated_at) DESC
          LIMIT ? OFFSET ?`,
       )
-      .all(limit, offset);
+      .all(...(lang ? [lang] : []), limit, offset);
   }
 
   listAll(): NoteRow[] {
@@ -125,7 +149,7 @@ export class NoteRepo {
     return this.db
       .prepare<unknown[], NoteSummaryRow>(
         `SELECT
-           slug, title, visibility, searchable,
+           slug, lang, url_slug, translation_key, title, visibility, searchable,
            seo_indexable, rss_includable, featured_on_home,
            short_id, source_path, created_at, updated_at,
            published_at, scheduled_at, word_count, reading_minutes, cover
@@ -206,10 +230,10 @@ export class NoteRepo {
    * 增量同步用：拿全量 source_path → slug 映射，给 wikilink 解析建表。
    * 数据量级是 vault 大小，全量加载没问题（每行 ~80B，1 万条 < 1MB）。
    */
-  allSourceMappings(): { slug: string; source_path: string }[] {
+  allSourceMappings(): { slug: string; source_path: string; lang: string }[] {
     return this.db
-      .prepare<unknown[], { slug: string; source_path: string }>(
-        'SELECT slug, source_path FROM notes',
+      .prepare<unknown[], { slug: string; source_path: string; lang: string }>(
+        'SELECT slug, source_path, lang FROM notes',
       )
       .all();
   }
@@ -296,6 +320,8 @@ export class NoteRepo {
     opts: {
       type?: 'post' | 'note' | 'tag' | 'media';
       tags?: string[];
+      lang?: string;
+      config?: SiteConfig;
       fromDate?: string; // ISO,published_at >= fromDate
       toDate?: string;   // ISO,published_at <= toDate
       limit?: number;
@@ -314,6 +340,10 @@ export class NoteRepo {
     const filters: string[] = [`n.visibility IN (${visPlaceholders})`];
     const filterParams: unknown[] = [...allowedVis];
 
+    if (opts.lang) {
+      filters.push('n.lang = ?');
+      filterParams.push(opts.lang);
+    }
     if (opts.fromDate) {
       filters.push('COALESCE(n.published_at, n.updated_at) >= ?');
       filterParams.push(opts.fromDate);
@@ -329,21 +359,11 @@ export class NoteRepo {
     }
     const whereExtra = filters.length > 0 ? `AND ${filters.join(' AND ')}` : '';
 
-    type FtsRow = {
-      slug: string;
-      n_title: string;
-      title_hl: string;
-      body_hl: string;
-      score: number;
-      visibility: Visibility;
-      updated_at: string;
-    };
-
     const ftsRows = this.runFtsMatch(trimmed, whereExtra, filterParams, limit, offset);
     const seen = new Set<string>(ftsRows.map((r) => r.slug));
 
     // 中文降级 — FTS unicode61 对 CJK 不友好,再跑一次 LIKE 补充
-    let fallbackRows: FtsRow[] = [];
+    let fallbackRows: SearchRow[] = [];
     if (this.shouldRunLikeFallback(trimmed)) {
       fallbackRows = this.runLikeFallback(
         trimmed,
@@ -367,6 +387,7 @@ export class NoteRepo {
 
     return filtered.map((r) => ({
       type: 'note' as const,
+      url: localePath(opts.config, notePath(r, opts.config)),
       slug: r.slug,
       title: r.n_title,
       snippets: [r.title_hl, r.body_hl].filter((s) => s && s.length > 0),
@@ -378,7 +399,7 @@ export class NoteRepo {
   }
 
   /** FTS prefix-token 联想 (用于 /api/search/suggest)。 */
-  searchSuggest(prefix: string, limit = 10): string[] {
+  searchSuggest(prefix: string, limit = 10, lang?: string): string[] {
     const p = prefix.trim();
     if (!p) return [];
     // FTS5 prefix:`word*`。需要清理特殊字符。
@@ -388,16 +409,16 @@ export class NoteRepo {
 
     type Row = { title: string };
     const rows = this.db
-      .prepare<[string, string, number], Row>(
+      .prepare<unknown[], Row>(
         `SELECT n.title AS title
          FROM notes_fts f
          JOIN notes n ON n.slug = f.slug
          WHERE notes_fts MATCH ?
-           AND n.visibility = ?
+           AND n.visibility = ? ${lang ? 'AND n.lang = ?' : ''}
          ORDER BY bm25(notes_fts)
          LIMIT ?`,
       )
-      .all(matchExpr, 'public', Math.min(limit, 50));
+      .all(matchExpr, 'public', ...(lang ? [lang] : []), Math.min(limit, 50));
 
     // 去重(同 title)
     const seen = new Set<string>();
@@ -430,15 +451,15 @@ export class NoteRepo {
    * - nodes:含 degree(无向邻居数)、cluster(主标签)
    * - edges:src/dst 均存在的 resolved link
    */
-  getGraph(): GraphData {
-    type NoteLite = { slug: string; title: string; visibility: Visibility };
+  getGraph(lang?: string, config?: SiteConfig): GraphData {
+    type NoteLite = Pick<NoteRow, 'slug' | 'url_slug' | 'source_path' | 'title' | 'visibility'>;
     const visibleNotes = this.db
       .prepare<unknown[], NoteLite>(
-        `SELECT slug, title, visibility FROM notes
-         WHERE visibility IN ('public','unlisted')
+        `SELECT slug, url_slug, source_path, title, visibility FROM notes
+         WHERE visibility IN ('public','unlisted') ${lang ? 'AND lang = ?' : ''}
          ORDER BY slug`,
       )
-      .all();
+      .all(...(lang ? [lang] : []));
     const visibleSet = new Set(visibleNotes.map((n) => n.slug));
 
     const allLinks = this.listLinks();
@@ -458,6 +479,7 @@ export class NoteRepo {
       const tags = tagsBySlug.get(n.slug) ?? [];
       return {
         id: n.slug,
+        url: localePath(config, notePath(n, config)),
         title: n.title,
         tags,
         degree: degree.get(n.slug) ?? 0,
@@ -476,30 +498,13 @@ export class NoteRepo {
     filterParams: unknown[],
     limit: number,
     offset: number,
-  ): {
-    slug: string;
-    n_title: string;
-    title_hl: string;
-    body_hl: string;
-    score: number;
-    visibility: Visibility;
-    updated_at: string;
-  }[] {
-    type Row = {
-      slug: string;
-      n_title: string;
-      title_hl: string;
-      body_hl: string;
-      score: number;
-      visibility: Visibility;
-      updated_at: string;
-    };
+  ): SearchRow[] {
     try {
       return this.db
-        .prepare<unknown[], Row>(
+        .prepare<unknown[], SearchRow>(
           `SELECT
              f.slug AS slug,
-             n.title AS n_title,
+             n.url_slug, n.source_path, n.title AS n_title,
              snippet(notes_fts, 1, '<mark>', '</mark>', '...', 12) AS title_hl,
              snippet(notes_fts, 2, '<mark>', '</mark>', '...', 32) AS body_hl,
              bm25(notes_fts) AS score,
@@ -530,30 +535,13 @@ export class NoteRepo {
     filterParams: unknown[],
     limit: number,
     offset: number,
-  ): {
-    slug: string;
-    n_title: string;
-    title_hl: string;
-    body_hl: string;
-    score: number;
-    visibility: Visibility;
-    updated_at: string;
-  }[] {
-    type Row = {
-      slug: string;
-      n_title: string;
-      title_hl: string;
-      body_hl: string;
-      score: number;
-      visibility: Visibility;
-      updated_at: string;
-    };
+  ): SearchRow[] {
     const like = `%${q.replace(/[%_]/g, (m) => `\\${m}`)}%`;
     return this.db
-      .prepare<unknown[], Row>(
+      .prepare<unknown[], SearchRow>(
         `SELECT
            n.slug AS slug,
-           n.title AS n_title,
+           n.url_slug, n.source_path, n.title AS n_title,
            n.title AS title_hl,
            SUBSTR(COALESCE(n.body_text, ''), 1, 200) AS body_hl,
            0.0 AS score,

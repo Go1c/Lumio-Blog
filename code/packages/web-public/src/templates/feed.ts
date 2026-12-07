@@ -1,4 +1,5 @@
-import type { NoteRow, SiteConfig } from '@opennote/core';
+import { encodedSlug, localePath, type NoteRow, type SiteConfig } from '@opennote/core';
+import { translator } from '@opennote/ui/ssg';
 import { esc } from './layout.js';
 import { tagsForSlug } from '../partials/shared.js';
 
@@ -25,7 +26,10 @@ function pubMs(n: NoteRow): number {
  * 由 server 以 application/rss+xml 返回(见 security-headers.ts)。
  */
 export function renderFeed(posts: NoteRow[], config: SiteConfig, byTag: Map<string, NoteRow[]> = new Map()): string {
-  const siteUrl = config.site.url.replace(/\/+$/, '');
+  const t = translator(config.site.language);
+  const labels = (['rssTitle', 'rssDesc', 'readersRss', 'home', 'latest', 'noArticles'] as const)
+    .map((key) => '<ui:' + key + '>' + esc(t(key)) + '</ui:' + key + '>').join('');
+  const siteUrl = config.site.url.replace(/\/+$/, '') + localePath(config, '');
   // 按发布时间倒序(调用方给的是按 updated_at 排的列表,改个标签不应让旧文章排到最前)
   const items = [...posts]
     .sort((a, b) => pubMs(b) - pubMs(a))
@@ -38,8 +42,8 @@ export function renderFeed(posts: NoteRow[], config: SiteConfig, byTag: Map<stri
       return `
     <item>
       <title>${esc(p.title)}</title>
-      <link>${esc(siteUrl)}/posts/${esc(p.slug)}.html</link>
-      <guid>${esc(siteUrl)}/posts/${esc(p.slug)}.html</guid>
+      <link>${esc(siteUrl)}/posts/${esc(encodedSlug(p))}.html</link>
+      <guid>${esc(siteUrl)}/posts/${esc(encodedSlug(p))}.html</guid>
       <pubDate>${new Date(pubMs(p)).toUTCString()}</pubDate>
       ${p.summary ? `<description>${esc(p.summary)}</description>` : ''}
       ${categories}
@@ -50,10 +54,11 @@ export function renderFeed(posts: NoteRow[], config: SiteConfig, byTag: Map<stri
 
   return `<?xml version="1.0" encoding="UTF-8"?>
 <?xml-stylesheet type="text/xsl" href="/feed.xsl"?>
-<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom" xmlns:media="http://search.yahoo.com/mrss/">
+<rss version="2.0" xmlns:ui="urn:opennote:feed-ui" xmlns:atom="http://www.w3.org/2005/Atom" xmlns:media="http://search.yahoo.com/mrss/">
   <channel>
     <title>${esc(config.site.title)}</title>
-    <link>${esc(siteUrl)}</link>
+    <link>${esc(siteUrl)}${config.i18n ? '/' : ''}</link>
+    <ui:labels>${labels}</ui:labels>
     <atom:link href="${esc(siteUrl)}/feed.xml" rel="self" type="application/rss+xml" />
     <description>${esc(config.site.description ?? '')}</description>
     <language>${esc(config.site.language ?? 'zh-CN')}</language>

@@ -1,4 +1,5 @@
-import type { NoteRow, SiteConfig } from '@opennote/core';
+import { msg, prefix } from '../locale-render.js';
+import { encodedSlug, type NoteRow, type SiteConfig } from '@opennote/core';
 import { layout, esc } from './layout.js';
 import { isoDate } from '../partials/shared.js';
 
@@ -15,26 +16,26 @@ export interface NotFoundData {
   popular?: NoteRow[];
 }
 
-const TITLES: Record<NotFoundReason, string> = {
-  missing: '这页不存在',
-  private: '这页存在 — 但你不该看到它',
-  'short-revoked': '短链已被撤销',
-  expired: '链接已过期',
-};
-
-const SUBTITLES: Record<NotFoundReason, string> = {
-  missing: '可能链接失效、URL 拼错了,或者文章已下架。',
-  private: '作者把这篇笔记设为了私有。',
-  'short-revoked': '这条短链曾经存在,但已被作者撤销。',
-  expired: '这条链接已过期 — 可能仅在某段时间内有效。',
-};
-
 /**
  * 404 页 — 4 种场景区分
  * 对应设计稿: doc/prototype/hf-extras.jsx §5 HFNotFound
  */
 export function renderNotFound(data: NotFoundData, config: SiteConfig): string {
   const { reason, attempted, resolvedId, popular = [] } = data;
+
+  const TITLES: Record<NotFoundReason, string> = {
+    missing: msg('missing'),
+    private: msg('restricted'),
+    'short-revoked': msg('revoked'),
+    expired: msg('expired'),
+  };
+
+  const SUBTITLES: Record<NotFoundReason, string> = {
+    missing: msg('missingDesc'),
+    private: msg('privateDesc'),
+    'short-revoked': msg('revokedDesc'),
+    expired: msg('expiredDesc'),
+  };
 
   // 诊断卡 — 按 reason 分流
   const diag = diagnosticRows(reason, attempted, resolvedId)
@@ -53,12 +54,12 @@ export function renderNotFound(data: NotFoundData, config: SiteConfig): string {
       const iso = isoDate(n);
       return `
         <li>
-          <a class="wsa-404__alt hf-hover" href="/posts/${esc(n.slug)}.html">
+          <a class="wsa-404__alt hf-hover" href="${prefix()}/posts/${esc(encodedSlug(n))}.html">
             <div class="wsa-404__alt-title">${esc(n.title)}</div>
             <div class="wsa-404__alt-meta hf-tiny hf-muted">
               <time datetime="${esc(iso)}">${esc(iso)}</time>
               <span aria-hidden="true"> · </span>
-              <span aria-label="阅读时长 ${n.reading_minutes} 分钟">${n.reading_minutes} min</span>
+              <span aria-label="${msg('readingTime')} ${n.reading_minutes} ${msg('minutes')}">${n.reading_minutes} min</span>
             </div>
           </a>
         </li>`;
@@ -75,17 +76,17 @@ export function renderNotFound(data: NotFoundData, config: SiteConfig): string {
       <h1 class="wsa-404__title">${esc(TITLES[reason])}</h1>
       <p class="wsa-404__sub">${esc(SUBTITLES[reason])}</p>
 
-      <section class="wsa-404__diag" aria-label="诊断信息">
-        <div class="wsa-side__h hf-mono hf-tiny">▸ 诊断</div>
+      <section class="wsa-404__diag" aria-label="${msg('diagnostics')}">
+        <div class="wsa-side__h hf-mono hf-tiny">▸ ${msg('diagnosis')}</div>
         <div class="wsa-404__diag-body hf-mono">${diag}</div>
       </section>
 
       <div class="wsa-404__cta">
-        <a class="ui-btn ui-btn--primary" href="/"><span aria-hidden="true">⌂</span> 回首页</a>
-        <a class="ui-btn" href="/tags/index.html"><span aria-hidden="true">#</span> 浏览标签</a>
+        <a class="ui-btn ui-btn--primary" href="${prefix()}/"><span aria-hidden="true">⌂</span> ${msg('backHome')}</a>
+        <a class="ui-btn" href="${prefix()}/tags/index.html"><span aria-hidden="true">#</span> ${msg('browseTags')}</a>
         ${
           config.author.email
-            ? `<a class="ui-btn" href="mailto:${esc(config.author.email)}">联系作者</a>`
+            ? `<a class="ui-btn" href="mailto:${esc(config.author.email)}">${msg('contact')}</a>`
             : ''
         }
       </div>
@@ -93,7 +94,7 @@ export function renderNotFound(data: NotFoundData, config: SiteConfig): string {
       ${
         popularHtml
           ? `<section class="wsa-404__alts" aria-labelledby="wsa-404-alts-h">
-              <div id="wsa-404-alts-h" class="wsa-side__h hf-mono hf-tiny">▸ 可能你在找</div>
+              <div id="wsa-404-alts-h" class="wsa-side__h hf-mono hf-tiny">▸ ${msg('lookingFor')}</div>
               <ul class="wsa-404__alts-list">${popularHtml}</ul>
             </section>`
           : ''
@@ -102,7 +103,7 @@ export function renderNotFound(data: NotFoundData, config: SiteConfig): string {
 
   return layout({
     title: `404 · ${config.site.title}`,
-    description: '页面未找到',
+    description: msg('notFound'),
     config,
     body,
     noindex: true,
@@ -127,7 +128,7 @@ function diagnosticRows(
     case 'missing':
       return [
         { icon: '✗', label: 'not found', color: 'danger-text', value: `slug = "${target}"` },
-        { icon: '·', label: 'hint', color: 'ink-4', value: '检查 URL 拼写,或返回首页搜索' },
+        { icon: '·', label: 'hint', color: 'ink-4', value: msg('checkUrl') },
       ];
     case 'private':
       return [
@@ -141,7 +142,7 @@ function diagnosticRows(
           color: 'danger-text',
           value: `visibility = <b style="color:var(--danger-text)">private</b>`,
         },
-        { icon: '·', label: 'hint', color: 'ink-4', value: '需要 owner 设为 public 或 link' },
+        { icon: '·', label: 'hint', color: 'ink-4', value: msg('ownerHint') },
       ];
     case 'short-revoked':
       return [
@@ -150,15 +151,15 @@ function diagnosticRows(
           icon: '✗',
           label: 'revoked',
           color: 'danger-text',
-          value: '该短链已被作者撤销',
+          value: msg('revokedHint'),
         },
-        { icon: '·', label: 'hint', color: 'ink-4', value: '查找规范链接(canonical URL)' },
+        { icon: '·', label: 'hint', color: 'ink-4', value: msg('findCanonical') },
       ];
     case 'expired':
       return [
         { icon: '✓', label: 'resolved', color: 'ok-text', value: `slug = "${target}"` },
-        { icon: '✗', label: 'expired', color: 'danger-text', value: '此链接已过期' },
-        { icon: '·', label: 'hint', color: 'ink-4', value: '内容仍可能存在,请去首页查看' },
+        { icon: '✗', label: 'expired', color: 'danger-text', value: msg('expiredHint') },
+        { icon: '·', label: 'hint', color: 'ink-4', value: msg('tryHome') },
       ];
     default:
       return [];

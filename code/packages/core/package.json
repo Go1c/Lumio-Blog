@@ -19,6 +19,11 @@
       "types": "./dist/utils.d.ts",
       "development": "./src/utils.ts",
       "default": "./dist/utils.js"
+    },
+    "./locales": {
+      "types": "./dist/locales.d.ts",
+      "development": "./src/locales.ts",
+      "default": "./dist/locales.js"
     }
   },
   "scripts": {

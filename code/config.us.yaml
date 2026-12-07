@@ -1,0 +1,83 @@
+site:
+  title: Lumio Games Tech Blog
+  url: https://blog.lumio.games
+  language: en
+  platform_url: https://lumio.games
+  studio_url: https://lumio.games/studio/
+  default_og_image: /og-default.png
+  community_url: https://lumio.games/discord
+author:
+  name: Lumio
+paths:
+  vault: /data/posts
+  out: /data/public
+  db: /data/opennote/index.db
+platform_games:
+  enabled: true
+  source: hot
+  limit: 4
+  blocked: [g-vxidb3apsj, g-4xjezlg2mi, g-ltwlnhln4i]
+i18n:
+  default_locale: en
+  browser_redirect: auto
+  locales:
+    en:
+      label: English
+      html_lang: en
+      og_locale: en_US
+      path_prefix: ""
+      content_lang: en
+      vault_prefix: "en"
+      docs_folder: en/Doc
+      x_default: true
+      site_title: Lumio Games Tech Blog
+      site_description: Game systems, AI workflows and lessons from building and shipping games.
+      author_bio: Notes from the developers at Lumio Games.
+      platform_games_locale: en
+    ja:
+      label: 日本語
+      html_lang: ja
+      og_locale: ja_JP
+      path_prefix: /ja
+      content_lang: ja
+      vault_prefix: "ja"
+      docs_folder: ja/Doc
+      site_title: Lumio Games 技術ブログ
+      site_description: ゲームシステム、AI を活用した開発、ゲーム公開までの実践記録。
+      author_bio: Lumio Games の開発チームによる技術ノートです。
+      # Switch to ja once LumioPlatformNext Phase 3 adds ja to SupportedLocale.
+      platform_games_locale: en
+    ko:
+      label: 한국어
+      html_lang: ko
+      og_locale: ko_KR
+      path_prefix: /ko
+      content_lang: ko
+      vault_prefix: "ko"
+      docs_folder: ko/Doc
+      site_title: Lumio Games 기술 블로그
+      site_description: 게임 시스템과 AI 개발 워크플로, 게임 출시 과정에서 배운 점을 기록합니다.
+      author_bio: Lumio Games 개발팀의 기술 노트입니다.
+      # Switch to ko once LumioPlatformNext Phase 3 adds ko to SupportedLocale.
+      platform_games_locale: en
+    zh:
+      label: 中文
+      html_lang: zh
+      og_locale: zh_CN
+      path_prefix: /zh
+      content_lang: zh-CN
+      vault_prefix: ""
+      docs_folder: Doc
+      site_title: Lumio 技术博客
+      site_description: 游戏系统、AI 工作流，以及独立开发里踩过的坑。来自 Lumio。
+      author_bio: 游戏、工具，以及踩过的工程坑。
+      platform_games_locale: zh-CN
+    zh-CN:
+      label: 简体中文（中国大陆）
+      html_lang: zh-CN
+      og_locale: zh_CN
+      path_prefix: ""
+      content_lang: zh-CN
+      vault_prefix: ""
+      docs_folder: Doc
+      external_origin: https://blog.lumiogames.cn

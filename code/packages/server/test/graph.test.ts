@@ -5,7 +5,6 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { Hono } from 'hono';
 import Database from 'better-sqlite3';
 import { runMigrations, NoteRepo } from '@opennote/db';
-import { migration005 } from '../../db/src/migrations/005_search_fts.js';
 import { register as registerGraph } from '../src/routes/graph.js';
 import type { GraphData, NoteRow } from '@opennote/core';
 
@@ -16,13 +15,6 @@ function freshDb(): Database.Database {
   const d = new Database(':memory:');
   d.pragma('foreign_keys = ON');
   runMigrations(d);
-  const tx = d.transaction(() => {
-    d.exec(migration005.up);
-    d.prepare(
-      'INSERT INTO schema_migrations (version, name, applied_at) VALUES (?, ?, ?)',
-    ).run(migration005.version, migration005.name, new Date().toISOString());
-  });
-  tx();
   return d;
 }
 

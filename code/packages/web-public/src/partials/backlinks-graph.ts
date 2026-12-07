@@ -1,3 +1,4 @@
+import { msg, prefix } from '../locale-render.js';
 import { esc } from '../templates/layout.js';
 
 /**
@@ -161,7 +162,7 @@ export function renderBacklinksGraph(
       const label = truncate(nb.title || nb.slug);
       // 标签放在节点正下方;靠近 SVG 底/顶时小幅调整 dy 避免溢出
       const labelY = nb.y + (nb.y > size / 2 ? 18 : -10);
-      return `<a class="wsa-minigraph__nodelink" xlink:href="/posts/${esc(nb.slug)}.html" href="/posts/${esc(nb.slug)}.html" aria-label="${esc(nb.title)}">
+      return `<a class="wsa-minigraph__nodelink" xlink:href="${prefix()}/posts/${esc(nb.slug)}.html" href="${prefix()}/posts/${esc(nb.slug)}.html" aria-label="${esc(nb.title)}">
         <circle class="wsa-minigraph__node wsa-minigraph__node--neighbor" cx="${nb.x}" cy="${nb.y}" r="6" />
         <text class="wsa-minigraph__label" x="${nb.x}" y="${labelY}" text-anchor="middle">${esc(label)}</text>
       </a>`;
@@ -172,7 +173,7 @@ export function renderBacklinksGraph(
     <circle class="wsa-minigraph__node wsa-minigraph__node--center" cx="${center.x}" cy="${center.y}" r="8" />
   </g>`;
 
-  return `<svg class="wsa-minigraph__svg" viewBox="0 0 ${size} ${size}" width="100%" height="${size}" role="img" aria-label="文章关联图(${esc(neighborhood.title)})" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
+  return `<svg class="wsa-minigraph__svg" viewBox="0 0 ${size} ${size}" width="100%" height="${size}" role="img" aria-label="${msg('articleGraph')}(${esc(neighborhood.title)})" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
     <g class="wsa-minigraph__edges">${edges}</g>
     <g class="wsa-minigraph__nodes">${neighborMarkup}${centerMarkup}</g>
   </svg>`;
@@ -188,8 +189,8 @@ export function renderBacklinksGraphSection(
   if (neighborhood.neighbors.length === 0) return '';
   const svg = renderBacklinksGraph(neighborhood, opts);
   if (!svg) return '';
-  return `<div class="wsa-side__h hf-mono hf-tiny">▸ 关联</div>
-    <div class="wsa-minigraph" aria-label="${neighborhood.neighbors.length} 个相关笔记">
+  return `<div class="wsa-side__h hf-mono hf-tiny">▸ ${msg('connections')}</div>
+    <div class="wsa-minigraph" aria-label="${msg('relatedNotes', neighborhood.neighbors.length)}">
       ${svg}
     </div>`;
 }

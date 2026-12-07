@@ -2,9 +2,10 @@ import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { PlatformGamesSettings } from '@opennote/core';
+import type { PlatformGamesSettings, SiteConfig } from '@opennote/core';
 import {
   PlatformGamesFeed,
+  platformGamesForLocale,
   extractGames,
   mergePromoGames,
   normalizeGame,
@@ -244,6 +245,33 @@ describe('PlatformGamesFeed', () => {
     now += 1;
     await feed.get();
     expect(fetch).toHaveBeenCalledTimes(2);
+  });
+
+  it('requests and caches each locale independently and rewrites mainland media on overseas platforms', async () => {
+    const locale = { label: 'English', html_lang: 'en', content_lang: 'en', og_locale: 'en_US', path_prefix: '' };
+    const config: SiteConfig = {
+      site: { title: 'Blog', url: 'https://blog.lumio.games', platform_url: 'https://lumio.games' },
+      author: { name: 'Lumio' }, paths: { vault: dir, out: dir, db: ':memory:' }, platform_games: { enabled: true },
+      i18n: { default_locale: 'en', locales: { en: locale,
+        zh: { ...locale, path_prefix: '/zh', html_lang: 'zh', content_lang: 'zh-CN', platform_games_locale: 'zh-CN' },
+        ja: { ...locale, external_origin: 'https://peer.test' } } },
+    };
+    const fetch = mockFetch((url) => {
+      expect(url.origin).toBe('https://lumio.games');
+      return json(rankBody(rawGame('game', { title: url.searchParams.get('locale') })));
+    });
+    for (const [key, expected] of [['en', 'en'], ['zh', 'zh-CN']] as const) {
+      const getSettings = () => platformGamesForLocale(config, key);
+      const cacheFile = join(dir, key + '.json');
+      const first = await new PlatformGamesFeed({ getSettings, fetch, cacheFile, now: clock }).get();
+      expect(first[0]).toMatchObject({ title: expected, coverUrl: 'https://lumio.games/media/game' });
+      const cached = await new PlatformGamesFeed({ getSettings, fetch, cacheFile, now: clock }).get();
+      expect(cached).toEqual(first);
+    }
+    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(platformGamesForLocale(config, 'ja')).toBeUndefined();
+    const other = mergePromoGames({ games: [catalog('stock')], lookups: {} }, settings({ base_url: 'https://example.org' }));
+    expect(other[0]?.coverUrl).toBe('https://example.org/media/stock');
   });
 
   it('fetches the feed endpoint with a limit', async () => {

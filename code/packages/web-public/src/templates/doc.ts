@@ -1,6 +1,7 @@
+import { msg, prefix, contentLinks } from '../locale-render.js';
+import { publicSlug, encodedSlug, docsFolderOf, type NoteRow, type SiteConfig } from '@opennote/core';
 import { readFile } from 'node:fs/promises';
 import { join, posix } from 'node:path';
-import { docsFolderOf, type NoteRow, type SiteConfig } from '@opennote/core';
 import { layout, esc } from './layout.js';
 import { isoDate, tagsForSlug, truncateDescription } from '../partials/shared.js';
 import { isMarkdownNote } from '../geo-outputs.js';
@@ -14,9 +15,7 @@ import {
 } from '../partials/jsonld.js';
 import { renderEmptyState, renderPageHead } from './lumio-design.js';
 
-export const DEFAULT_DOCS_TITLE = '开发者文档';
-export const DEFAULT_DOCS_DESCRIPTION =
-  'Lumio Games 开发者文档：快速开始、发布与托管指南、@lumiogames/sdk 开发参考、工具链总览与常见问题。';
+
 
 /** 独立文档命名空间(/docs/)里的笔记形态;不改 SQLite 表结构,渲染时从 vault frontmatter 补充排序与分组。 */
 export type DocNote = NoteRow & {
@@ -36,11 +35,11 @@ export interface DocGroup {
 }
 
 export function docsTitleOf(config: SiteConfig): string {
-  return config.docs?.title?.trim() || DEFAULT_DOCS_TITLE;
+  return config.docs?.title?.trim() || msg('developerDocs');
 }
 
 export function docsDescriptionOf(config: SiteConfig): string {
-  return config.docs?.description?.trim() || DEFAULT_DOCS_DESCRIPTION;
+  return config.docs?.description?.trim() || msg('docsDesc');
 }
 
 /**
@@ -148,7 +147,7 @@ function groupDocs(sortedDocs: readonly DocNote[], config: SiteConfig): DocGroup
   const groups = new Map<string, DocNote[]>();
   for (const doc of sortedDocs) {
     const explicit = doc.doc_group?.trim();
-    const key = explicit || (useSubfolders ? subfolderOf(doc) || '其他文档' : hasExplicitGroup ? '其他文档' : docsTitle);
+    const key = explicit || (useSubfolders ? subfolderOf(doc) || msg('otherDocs') : hasExplicitGroup ? msg('otherDocs') : docsTitle);
     const bucket = groups.get(key);
     if (bucket) bucket.push(doc);
     else groups.set(key, [doc]);
@@ -157,11 +156,11 @@ function groupDocs(sortedDocs: readonly DocNote[], config: SiteConfig): DocGroup
 }
 
 /** 判定一篇文档是否属于 FAQ 页(支持 slug='lumio-faq' / '*-faq' 或 doc_group='常见问题')。 */
-export function isFaqDoc(doc: Pick<DocNote, 'slug' | 'doc_group'>): boolean {
-  const slug = doc.slug.trim().toLowerCase();
+export function isFaqDoc(doc: Pick<DocNote, 'slug' | 'url_slug' | 'doc_group'>): boolean {
+  const slug = publicSlug(doc).trim().toLowerCase();
   if (slug === 'lumio-faq' || slug === 'faq' || slug.endsWith('-faq')) return true;
   const group = doc.doc_group?.trim().toLowerCase() ?? '';
-  return group === '常见问题' || group === 'faq';
+  return group === msg('faq') || group === 'faq';
 }
 
 /**
@@ -299,17 +298,17 @@ function safeDecode(raw: string): string {
 export function rewriteDocLinks(
   html: string,
   doc: Pick<DocNote, 'source_path'>,
-  allDocs: readonly Pick<DocNote, 'slug' | 'source_path'>[],
+  allDocs: readonly Pick<DocNote, 'slug' | 'url_slug' | 'source_path'>[],
   config: SiteConfig,
 ): string {
   if (!html || !allDocs.length) return html;
 
-  const docSlugSet = new Set(allDocs.map((d) => d.slug));
+  const docSlugSet = new Set(allDocs.map(publicSlug));
   const pathToSlug = new Map<string, string>();
   for (const d of allDocs) {
     const norm = d.source_path.replace(/\\/g, '/').replace(/^\/+/, '');
-    pathToSlug.set(norm, d.slug);
-    pathToSlug.set(norm.toLowerCase(), d.slug);
+    pathToSlug.set(norm, publicSlug(d));
+    pathToSlug.set(norm.toLowerCase(), publicSlug(d));
   }
 
   const blogHosts = new Set(KNOWN_BLOG_HOSTS);
@@ -405,7 +404,7 @@ export function renderDocsIndex(docs: DocNote[], config: SiteConfig): string {
     name: `${docsTitle} · ${config.site.title}`,
     description: docsDesc,
     order: 'ascending',
-    items: sorted.map((d) => ({ title: d.title, path: `/docs/${d.slug}.html` })),
+    items: sorted.map((d) => ({ title: d.title, path: `/docs/${encodedSlug(d)}.html` })),
   });
 
   if (sorted.length === 0) {
@@ -413,8 +412,8 @@ export function renderDocsIndex(docs: DocNote[], config: SiteConfig): string {
     ${renderPageHead('Developer Docs', docsTitle, docsDesc)}
     <main class="page">
       ${renderEmptyState(
-        '暂无公开文档',
-        `当前 ${docsFolderOf(config)}/ 目录下没有设为公开的文档。将文档的 frontmatter 设为 visibility: public 后，这里会自动展示。`,
+        msg('noDocs'),
+        `${msg('publishDocs', docsFolderOf(config))}`,
       )}
     </main>`;
     return layout({
@@ -438,10 +437,10 @@ export function renderDocsIndex(docs: DocNote[], config: SiteConfig): string {
           const summary =
             doc.summary?.trim() ||
             doc.body_text.trim().slice(0, 120) ||
-            '查看完整开发者文档与操作步骤。';
+            msg('readGuide');
           const date = isoDate(doc);
           const mdBadge = isMarkdownNote(doc)
-            ? `<a class="doc-card__md" href="/docs/${esc(doc.slug)}.md" title="查看纯 Markdown 原文">.md</a>`
+            ? `<a class="doc-card__md" href="${prefix()}/docs/${esc(encodedSlug(doc))}.md" title="${msg('viewMarkdown')}">.md</a>`
             : '';
           return `
             <article class="doc-card">
@@ -450,15 +449,15 @@ export function renderDocsIndex(docs: DocNote[], config: SiteConfig): string {
                 <span class="tag-inline">${esc(group.name)}</span>
                 ${mdBadge}
               </div>
-              <h3 class="doc-card__title"><a href="/docs/${esc(doc.slug)}.html">${esc(doc.title)}</a></h3>
+              <h3 class="doc-card__title"><a href="${prefix()}/docs/${esc(encodedSlug(doc))}.html">${esc(doc.title)}</a></h3>
               <p class="doc-card__desc">${esc(summary)}</p>
               <div class="doc-card__foot">
                 <span class="doc-card__meta">
                   <time datetime="${esc(date)}">${esc(date)}</time>
                   <span aria-hidden="true">·</span>
-                  <span>${doc.reading_minutes} 分钟</span>
+                  <span>${doc.reading_minutes} ${msg('minutes')}</span>
                 </span>
-                <a class="doc-card__go" href="/docs/${esc(doc.slug)}.html">阅读文档 →</a>
+                <a class="doc-card__go" href="${prefix()}/docs/${esc(encodedSlug(doc))}.html">${msg('readDoc')} →</a>
               </div>
             </article>`;
         })
@@ -475,8 +474,8 @@ export function renderDocsIndex(docs: DocNote[], config: SiteConfig): string {
     ${renderPageHead('Developer Docs', docsTitle, docsDesc)}
     <main class="page doc-index">
       <div class="doc-index__bar">
-        <span class="doc-index__count">共 <b>${sorted.length}</b> 篇文档</span>
-        <span class="doc-index__hint">面向 Coding Agent / LLM：所有文档均提供同路径 <code>.md</code> 纯文本原文，索引见 <a href="/llms.txt">/llms.txt</a></span>
+        <span class="doc-index__count">${msg('docCount', `<b>${sorted.length}</b>`)}</span>
+        <span class="doc-index__hint">${msg('agentDocs')} <code>.md</code> ${msg('agentIndex')} <a href="${prefix()}/llms.txt">${prefix()}/llms.txt</a></span>
       </div>
       ${sectionsHtml}
     </main>`;
@@ -509,9 +508,9 @@ export function renderDocPage(
   const docsTitle = docsTitleOf(config);
   const iso = isoDate(doc);
   const tags = opts.byTag ? tagsForSlug(opts.byTag, doc.slug) : [];
-  const path = `/docs/${doc.slug}.html`;
+  const path = `/docs/${encodedSlug(doc)}.html`;
 
-  const rewrittenBody = rewriteDocLinks(doc.body_html, doc, sortedDocs, config);
+  const rewrittenBody = contentLinks(rewriteDocLinks(doc.body_html, doc, sortedDocs, config));
   const outline = extractOutline(rewrittenBody);
   const outlineHtml = outline.length
     ? outline
@@ -527,7 +526,7 @@ export function renderDocPage(
       const links = group.docs
         .map((item) => {
           const isCurrent = item.slug === doc.slug;
-          return `<li><a class="doc-nav__link${isCurrent ? ' is-active' : ''}" href="/docs/${esc(item.slug)}.html"${isCurrent ? ' aria-current="page"' : ''}>${esc(item.title)}</a></li>`;
+          return `<li><a class="doc-nav__link${isCurrent ? ' is-active' : ''}" href="${prefix()}/docs/${esc(encodedSlug(item))}.html"${isCurrent ? ' aria-current="page"' : ''}>${esc(item.title)}</a></li>`;
         })
         .join('');
       return `
@@ -543,19 +542,19 @@ export function renderDocPage(
   const nextDoc = curIdx >= 0 && curIdx < sortedDocs.length - 1 ? sortedDocs[curIdx + 1] : undefined;
   const pagerHtml =
     prevDoc || nextDoc
-      ? `<nav class="doc-pager" aria-label="文档翻页">
+      ? `<nav class="doc-pager" aria-label="${msg('pager')}">
           ${
             prevDoc
-              ? `<a class="doc-pager__link doc-pager__link--prev" href="/docs/${esc(prevDoc.slug)}.html">
-                  <span class="doc-pager__label">← 上一篇</span>
+              ? `<a class="doc-pager__link doc-pager__link--prev" href="${prefix()}/docs/${esc(encodedSlug(prevDoc))}.html">
+                  <span class="doc-pager__label">← ${msg('previous')}</span>
                   <span class="doc-pager__title">${esc(prevDoc.title)}</span>
                 </a>`
               : '<span></span>'
           }
           ${
             nextDoc
-              ? `<a class="doc-pager__link doc-pager__link--next" href="/docs/${esc(nextDoc.slug)}.html">
-                  <span class="doc-pager__label">下一篇 →</span>
+              ? `<a class="doc-pager__link doc-pager__link--next" href="${prefix()}/docs/${esc(encodedSlug(nextDoc))}.html">
+                  <span class="doc-pager__label">${msg('next')} →</span>
                   <span class="doc-pager__title">${esc(nextDoc.title)}</span>
                 </a>`
               : ''
@@ -563,33 +562,33 @@ export function renderDocPage(
         </nav>`
       : '';
 
-  const markdownHref = `/docs/${doc.slug}.md`;
+  const markdownHref = `/docs/${encodedSlug(doc)}.md`;
   const markdownLinkHtml = isMarkdownNote(doc)
-    ? `<a class="doc-meta__md" href="${esc(markdownHref)}" title="获取纯 Markdown 原文">Markdown 原文</a>`
+    ? `<a class="doc-meta__md" href="${prefix()}${esc(markdownHref)}" title="${msg('downloadMarkdown')}">${msg('rawMarkdown')}</a>`
     : '';
 
   const docBody = renderDocBody(doc, rewrittenBody);
 
   const body = `
     <div class="wsa-post lumio-post lumio-doc">
-      <div class="wsa-progress lumio-post__progress" role="progressbar" aria-label="阅读进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+      <div class="wsa-progress lumio-post__progress" role="progressbar" aria-label="${msg('progress')}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
         <div class="wsa-progress__bar" id="wsa-progress-bar" aria-hidden="true"></div>
       </div>
 
       <main class="page post-page doc-page">
-        <nav class="crumb" aria-label="面包屑">
-          <a href="/">首页</a>
+        <nav class="crumb" aria-label="${msg('breadcrumbs')}">
+          <a href="${prefix()}/">${msg('home')}</a>
           <span class="crumb__sep">/</span>
-          <a href="/docs/index.html">${esc(docsTitle)}</a>
+          <a href="${prefix()}/docs/index.html">${esc(docsTitle)}</a>
           <span class="crumb__sep">/</span>
           <span class="crumb__cur">${esc(doc.title)}</span>
         </nav>
 
         <div class="layout layout--post layout--docs">
-          <aside class="doc-nav" aria-label="开发者文档目录">
+          <aside class="doc-nav" aria-label="${msg('docNav')}">
             <div class="side-card doc-nav__card">
-              <div class="side-card__title"><a class="doc-nav__home" href="/docs/index.html">${esc(docsTitle)}</a></div>
-              <nav class="doc-nav__tree" aria-label="文档目录树">${navTreeHtml}</nav>
+              <div class="side-card__title"><a class="doc-nav__home" href="${prefix()}/docs/index.html">${esc(docsTitle)}</a></div>
+              <nav class="doc-nav__tree" aria-label="${msg('tree')}">${navTreeHtml}</nav>
             </div>
           </aside>
 
@@ -598,7 +597,7 @@ export function renderDocPage(
             <h1 class="post-title">${esc(doc.title)}</h1>
             <div class="post-meta">
               <span class="m">${calendarIcon()}<time datetime="${esc(iso)}">${esc(iso)}</time></span>
-              <span class="m">${clockIcon()}${doc.reading_minutes} 分钟</span>
+              <span class="m">${clockIcon()}${doc.reading_minutes} ${msg('minutes')}</span>
               ${markdownLinkHtml}
             </div>
 
@@ -606,11 +605,11 @@ export function renderDocPage(
             ${pagerHtml}
           </article>
 
-          <aside class="post-rail doc-rail" aria-label="本页信息">
+          <aside class="post-rail doc-rail" aria-label="${msg('pageInfo')}">
             ${
               outlineHtml
                 ? `<section class="side-card toc">
-                    <div class="side-card__title">本页目录</div>
+                    <div class="side-card__title">${msg('onThisPage')}</div>
                     <nav class="toc__list" id="toc">${outlineHtml}</nav>
                   </section>`
                 : ''
@@ -671,9 +670,9 @@ export function renderDocPage(
           overlay.className = 'img-lightbox';
           overlay.setAttribute('role', 'dialog');
           overlay.setAttribute('aria-modal', 'true');
-          overlay.setAttribute('aria-label', '查看大图');
+          overlay.setAttribute('aria-label', '${msg('zoomImage')}');
           overlay.innerHTML =
-            '<button type="button" class="img-lightbox__close" aria-label="关闭"></button>' +
+            '<button type="button" class="img-lightbox__close" aria-label="${msg('dismiss')}"></button>' +
             '<img class="img-lightbox__img" alt="">';
           picture = overlay.querySelector('.img-lightbox__img');
           picture.draggable = false;
@@ -687,7 +686,7 @@ export function renderDocPage(
           ensure();
           lastFocus = document.activeElement;
           picture.src = src;
-          picture.alt = alt || '文档图片';
+          picture.alt = alt || '${msg('docImage')}';
           overlay.classList.add('is-open');
           document.body.classList.add('img-lightbox-open');
           closer.focus();
@@ -715,12 +714,12 @@ export function renderDocPage(
     </script>`;
 
   const noindex = doc.visibility !== 'public' || (doc.seo_indexable ?? 1) === 0;
-  const image = doc.cover ? String(doc.cover) : `/og/${doc.slug}.png`;
+  const image = doc.cover ? String(doc.cover) : config.site.default_og_image ?? (config.i18n ? '/og-default.png' : `/og/${doc.slug}.png`);
   const datePublished = isoDateTime(doc.published_at ?? doc.created_at ?? doc.updated_at);
   const dateModified = isoDateTime(doc.updated_at ?? datePublished);
 
   const crumbs: CrumbItem[] = [
-    { name: '首页', path: '/' },
+    { name: msg('home'), path: '/' },
     { name: docsTitle, path: '/docs/index.html' },
     { name: doc.title },
   ];
@@ -748,7 +747,7 @@ export function renderDocPage(
   }
 
   const markdownAlternate = isMarkdownNote(doc)
-    ? `<link rel="alternate" type="text/markdown" href="${esc(markdownHref)}" title="${esc(doc.title)} (Markdown)">`
+    ? `<link rel="alternate" type="text/markdown" href="${prefix()}${esc(markdownHref)}" title="${esc(doc.title)} (Markdown)">`
     : '';
 
   return layout({

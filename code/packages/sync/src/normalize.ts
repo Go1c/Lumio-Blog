@@ -1,5 +1,8 @@
 import {
   type NormalizedNote,
+  type I18nConfig,
+  inferNoteLang,
+  VAULT_DEFAULT_LANG,
   type NoteKind,
   type ParsedNote,
   type Visibility,
@@ -34,7 +37,7 @@ function stripLeadingH1(body: string): string {
  * 把 ParsedNote 补默认值、跑约束、算字数。
  * 不分配 short_id（那要查 db，留给 pipeline）。
  */
-export function normalize(p: ParsedNote & { kind?: NoteKind }): {
+export function normalize(p: ParsedNote & { kind?: NoteKind }, i18n?: I18nConfig): {
   note: NormalizedNote;
   warnings: NormalizeWarning[];
 } {
@@ -57,7 +60,13 @@ export function normalize(p: ParsedNote & { kind?: NoteKind }): {
     p = { ...p, body: stripLeadingH1(p.body) };
   }
 
-  const slug = fm.slug ?? slugify(title);
+  const lang = fm.lang ?? inferNoteLang(p.source_path, i18n);
+  const prefix = lang === VAULT_DEFAULT_LANG ? '' : lang + '--';
+  const requested = fm.url_slug ?? fm.slug ?? (slugify(title) || slugify(fileStem) || p.hash);
+  const clean = prefix && requested.startsWith(prefix) ? requested.slice(prefix.length) : requested;
+  const url_slug = clean || slugify(title) || slugify(fileStem) || p.hash;
+  const slug = prefix ? prefix + url_slug : fm.slug || url_slug;
+  const translation_key = fm.translation_key ?? url_slug;
   const visibility: Visibility = fm.visibility ?? 'private';
 
   const requestedSearchable = fm.searchable ?? visibility === 'public';
@@ -79,7 +88,7 @@ export function normalize(p: ParsedNote & { kind?: NoteKind }): {
     note: {
       ...p,
       kind,
-      slug,
+      slug, lang, url_slug, translation_key,
       title,
       visibility,
       searchable,

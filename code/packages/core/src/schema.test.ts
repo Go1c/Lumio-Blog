@@ -111,3 +111,22 @@ describe('siteConfigSchema', () => {
     expect(withNull.docs).toBeUndefined();
   });
 });
+
+describe('locale configuration', () => {
+  const locale = { label: 'English', html_lang: 'en', og_locale: 'en_US', content_lang: 'en', path_prefix: '' };
+  const cfg = (locales: Record<string, unknown>) => siteConfigSchema.safeParse({
+    site: { title: 'Blog', url: 'https://blog.test' }, author: { name: 'Lumio' },
+    paths: { vault: 'vault', out: 'out', db: 'db' }, i18n: { default_locale: 'en', locales },
+  });
+  it('validates BCP-47, distinct local addresses and existing public namespaces', () => {
+    expect(frontmatterSchema.safeParse({ lang: 'zh-TW', url_slug: '開始', translation_key: 'guide' }).success).toBe(true);
+    expect(frontmatterSchema.safeParse({ lang: 'en_US' }).success).toBe(false);
+    expect(frontmatterSchema.safeParse({ url_slug: '../unsafe' }).success).toBe(false);
+    expect(cfg({ en: { ...locale, external_origin: 'https://peer.test' } }).success).toBe(false);
+    for (const path_prefix of ['', '/docs', '/../other', '/api/v2']) {
+      expect(cfg({ en: locale, fr: { ...locale, path_prefix } }).success).toBe(false);
+    }
+    expect(cfg({ en: locale, de: { ...locale, path_prefix: '/de' },
+      'zh-TW': { ...locale, path_prefix: '', external_origin: 'https://peer.test' } }).success).toBe(true);
+  });
+});

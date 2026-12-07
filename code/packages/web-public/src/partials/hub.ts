@@ -1,4 +1,5 @@
-import type { NoteRow, PromoGame } from '@opennote/core';
+import { jsMessage, msg, renderContext } from '../locale-render.js';
+import { platformLinks, type NoteRow, type PromoGame } from '@opennote/core';
 import { escHtml as esc } from '@opennote/ui/ssg';
 
 /**
@@ -13,17 +14,14 @@ import { escHtml as esc } from '@opennote/ui/ssg';
  * entry=blog 保留,它是 lumiogames.cn 自己的入口归因参数(站内也用 entry=rank 等)。
  */
 
-const STUDIO_URL = 'https://lumiogames.cn/studio/';
-const SITE_URL = 'https://lumiogames.cn/';
-
 export type HubMedium = 'left_rail' | 'mobile_float' | 'home_rail';
 
 function studioHref(anchor = ''): string {
-  return `${STUDIO_URL}${anchor}`;
+  return platformLinks(renderContext()?.config).studio + anchor;
 }
 
 function allGamesHref(): string {
-  return `${SITE_URL}?entry=blog`;
+  return platformLinks(renderContext()?.config).platform + '/?entry=blog';
 }
 
 /** 官网同款 Lumio 标志。同页多次出现时 gradient id 必须唯一。 */
@@ -43,19 +41,20 @@ const ICON_HEADPHONES = '<svg width="14" height="14" viewBox="0 0 24 24" fill="n
 
 /** 创作中心卡(面向开发者)。 */
 export function renderHubCard(medium: HubMedium): string {
+  const community = platformLinks(renderContext()?.config).community;
   const chip = (anchor: string, icon: string, label: string) =>
     `<a class="hub-chip" href="${esc(studioHref(anchor))}" target="_blank" rel="noopener">${icon}${label}</a>`;
   return `
-    <section class="hub-card" aria-label="Lumio 创作中心">
-      <div class="hub-card__eyebrow">${lumioMark(`lumio-g-card-${medium}`, 30)}<span>Lumio 创作中心</span></div>
-      <div class="hub-card__title">一起做出好玩的游戏</div>
+    <section class="hub-card" aria-label="${msg('hubTitle')}">
+      <div class="hub-card__eyebrow">${lumioMark(`lumio-g-card-${medium}`, 30)}<span>${msg('hubTitle')}</span></div>
+      <div class="hub-card__title">${msg('hubTagline')}</div>
       <div class="hub-card__chips">
-        ${chip('#community', ICON_USERS, '社群')}
-        ${chip('#follow', ICON_BELL, '关注')}
+        ${community ? `<a class="hub-chip" href="${esc(community)}" target="_blank" rel="noopener">${ICON_USERS}Discord</a>` : chip('#community', ICON_USERS, msg('community'))}
+        ${chip('#follow', ICON_BELL, msg('follow'))}
         ${chip('#github', ICON_GITHUB, 'GitHub')}
-        ${chip('#docs', ICON_BOOK, '文档')}
+        ${chip('#docs', ICON_BOOK, msg('docs'))}
       </div>
-      <a class="hub-card__cta" href="${esc(studioHref())}" target="_blank" rel="noopener">进入创作中心${ICON_ARROW}</a>
+      <a class="hub-card__cta" href="${esc(studioHref())}" target="_blank" rel="noopener">${msg('enterStudio')}${ICON_ARROW}</a>
     </section>`;
 }
 
@@ -65,7 +64,7 @@ function renderGameItem(game: PromoGame): string {
     ? `<img class="hub-game__cover" src="${esc(game.coverUrl)}" alt="" loading="lazy" decoding="async">`
     : '<span class="hub-game__cover" aria-hidden="true"></span>';
   const who = game.authorName ? `@${game.authorName}` : '';
-  const plays = game.plays !== null ? `${game.plays} 次游玩` : '';
+  const plays = game.plays !== null ? `${msg('plays', game.plays)}` : '';
   const meta = [who, plays].filter(Boolean).join(' · ');
   return `<a class="hub-game" href="${esc(href)}" target="_blank" rel="noopener">${cover}<span class="hub-game__main"><span class="hub-game__t">${esc(game.title)}</span>${meta ? `<span class="hub-game__a">${esc(meta)}</span>` : ''}</span><span class="hub-game__play" aria-hidden="true">${ICON_PLAY}</span></a>`;
 }
@@ -74,17 +73,17 @@ function renderGameItem(game: PromoGame): string {
 export function renderHubPlay(games: PromoGame[], medium: HubMedium, extraClass = ''): string {
   if (!games.length) return '';
   return `
-    <section class="hub-play${extraClass ? ` ${extraClass}` : ''}" aria-label="开发者新作,点开就玩">
-      <div class="hub-play__head"><span class="hub-play__title">开发者新作，点开就玩</span></div>
+    <section class="hub-play${extraClass ? ` ${extraClass}` : ''}" aria-label="${msg('newGames')}">
+      <div class="hub-play__head"><span class="hub-play__title">${msg('newGames')}</span></div>
       <div class="hub-play__list">${games.map((g) => renderGameItem(g)).join('')}</div>
-      <a class="hub-play__more" href="${esc(allGamesHref())}" target="_blank" rel="noopener">全部游戏 →</a>
+      <a class="hub-play__more" href="${esc(allGamesHref())}" target="_blank" rel="noopener">${msg('allGames')} →</a>
     </section>`;
 }
 
 /** 文章页左栏:整列吸顶,创作中心卡在上,游戏推荐在下。 */
 export function renderHubRail(games: PromoGame[]): string {
   return `
-          <aside class="hub-rail" aria-label="Lumio 平台">
+          <aside class="hub-rail" aria-label="${msg('platform')}">
             ${renderHubCard('left_rail')}
             ${renderHubPlay(games, 'left_rail')}
           </aside>`;
@@ -94,7 +93,7 @@ export function renderHubRail(games: PromoGame[]): string {
 export function renderHubFloat(games: PromoGame[]): string {
   const sheet = games.length ? renderHubPlay(games, 'mobile_float', 'hub-float__sheet') : '';
   const playBtn = games.length
-    ? `<button type="button" class="hub-float__play" data-float-play aria-expanded="false">${ICON_PAD}玩</button>`
+    ? `<button type="button" class="hub-float__play" data-float-play aria-expanded="false">${ICON_PAD}${msg('playGames')}</button>`
     : '';
   return `
   <div class="hub-float__scrim" data-float-scrim></div>
@@ -102,12 +101,12 @@ export function renderHubFloat(games: PromoGame[]): string {
     ${sheet}
     <div class="hub-float__bar">
       ${lumioMark('lumio-g-float', 30)}
-      <span class="hub-float__t">Lumio 创作中心</span>
+      <span class="hub-float__t">${msg('hubTitle')}</span>
       ${playBtn}
-      <a class="hub-float__go" href="${esc(studioHref())}" target="_blank" rel="noopener">进入 →</a>
-      <button type="button" class="hub-float__min" data-float-min aria-label="收起">×</button>
+      <a class="hub-float__go" href="${esc(studioHref())}" target="_blank" rel="noopener">${msg('enter')} →</a>
+      <button type="button" class="hub-float__min" data-float-min aria-label="${msg('collapse')}">×</button>
     </div>
-    <button type="button" class="hub-float__fab" data-float-fab aria-label="展开 Lumio 创作中心">${lumioMark('lumio-g-fab', 48)}</button>
+    <button type="button" class="hub-float__fab" data-float-fab aria-label="${msg('expandStudio')}">${lumioMark('lumio-g-fab', 48)}</button>
   </div>`;
 }
 
@@ -175,7 +174,7 @@ function mediaTitleFallback(src: string): string {
   } catch {
     // 「100%.mp3」这类不合法的转义:原样显示,不能让整站渲染中断
   }
-  return name.replace(/\.[a-z0-9]+$/i, '') || '边听边读';
+  return name.replace(/\.[a-z0-9]+$/i, '') || msg('listen');
 }
 
 /**
@@ -202,18 +201,18 @@ export function renderPostMedia(note: Pick<NoteRow, 'title' | 'media' | 'media_t
     return `
             <div class="listen" data-listen>
               <audio preload="none" src="${esc(media.src)}" data-listen-audio></audio>
-              <button type="button" class="listen__btn" data-listen-toggle aria-label="播放">
+              <button type="button" class="listen__btn" data-listen-toggle aria-label="${msg('play')}">
                 <span class="i-play">${ICON_PLAY}</span><span class="i-pause">${ICON_PAUSE}</span>
               </button>
               <div class="listen__main">
-                <div class="listen__line"><span class="listen__eyebrow">边听边读</span><span class="listen__t">${esc(name)}</span></div>
+                <div class="listen__line"><span class="listen__eyebrow">${msg('listen')}</span><span class="listen__t">${esc(name)}</span></div>
                 <div class="listen__bar"><i data-listen-progress></i></div>
               </div>
               <div class="listen__wave" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
               <span class="listen__time" data-listen-time></span>
             </div>
             <div class="mini" data-mini>
-              <button type="button" class="mini__btn" data-mini-toggle aria-label="暂停">
+              <button type="button" class="mini__btn" data-mini-toggle aria-label="${msg('pause')}">
                 <span class="mini__disc"><span class="i-play">${ICON_PLAY}</span><span class="i-pause">${ICON_PAUSE}</span></span>
               </button>
               <span class="mini__tip">♪ ${esc(name)}<span data-mini-time></span></span>
@@ -226,7 +225,7 @@ export function renderPostMedia(note: Pick<NoteRow, 'title' | 'media' | 'media_t
 // 客户端行为(悬浮条 + 边听边读),随布局输出一次
 // ---------------------------------------------------------------------------
 
-export const HUB_RUNTIME_JS = `<script>
+export const hubRuntime = () => `<script>
 (function () {
   var fl = document.querySelector('[data-float]');
   if (fl) {
@@ -261,7 +260,7 @@ export const HUB_RUNTIME_JS = `<script>
     var playing = !audio.paused && !audio.ended;
     listen.classList.toggle('is-playing', playing);
     if (mini) mini.classList.toggle('is-playing', playing);
-    var label = playing ? '暂停' : '播放';
+    var label = playing ? ${jsMessage('pause')} : ${jsMessage('play')};
     listen.querySelector('[data-listen-toggle]').setAttribute('aria-label', label);
     if (mini) mini.querySelector('[data-mini-toggle]').setAttribute('aria-label', label);
     var pct = audio.duration ? audio.currentTime / audio.duration * 100 : 0;

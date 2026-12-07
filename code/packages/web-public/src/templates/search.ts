@@ -1,3 +1,4 @@
+import { msg, prefix } from '../locale-render.js';
 import type { NoteRow, SiteConfig } from '@opennote/core';
 import { layout, esc, scriptUrl } from './layout.js';
 import { renderHotTags } from './lumio-design.js';
@@ -22,77 +23,77 @@ export function renderSearch(config: SiteConfig, data: SearchTemplateData = {}):
     : '';
   const suggestionHtml = suggestions.length
     ? suggestions.map((item) => `
-                  <a class="suggest__item" href="/search/index.html?q=${esc(encodeURIComponent(item))}">
+                  <a class="suggest__item" href="${prefix()}/search/index.html?q=${esc(encodeURIComponent(item))}">
                     ${searchIcon()}${esc(item)}
                   </a>`).join('')
-    : '<p class="rank__empty">暂无搜索建议</p>';
+    : `<p class="rank__empty">${msg('noSuggestions')}</p>`;
   const body = `
     <div class="lumio-search" data-component="search">
       <header class="page-head">
         <div class="page-head__grid" aria-hidden="true"></div>
         <div class="page-head__eyebrow">Search</div>
-        <h1 class="page-head__title">搜索结果:<span id="wsb-search-query">输入关键词</span></h1>
-        <p class="page-head__sub result-count" id="wsb-search-status" aria-live="polite">输入关键词开始搜索</p>
+        <h1 class="page-head__title">${msg('searchResults')}:<span id="wsb-search-query">${msg('keywords')}</span></h1>
+        <p class="page-head__sub result-count" id="wsb-search-status" aria-live="polite">${msg('startSearch')}</p>
       </header>
 
       <main class="page">
-        <ul id="wsb-search-suggest" class="wsb-search__suggest" role="listbox" aria-label="搜索建议" hidden></ul>
+        <ul id="wsb-search-suggest" class="wsb-search__suggest" role="listbox" aria-label="${msg('suggestions')}" hidden></ul>
         <div class="layout">
           <div>
             <div id="wsb-search-results" aria-busy="false">
               <div class="lumio-empty" data-empty>
-                <p>输入关键词开始搜索</p>
+                <p>${msg('startSearch')}</p>
               </div>
               <div class="alist" data-results hidden></div>
             </div>
           </div>
           <aside>
-            <form class="side-card wsb-search__filters" data-search-filters aria-label="搜索筛选">
-              <div class="side-card__title">筛选</div>
+            <form class="side-card wsb-search__filters" data-search-filters aria-label="${msg('searchFilters')}">
+              <div class="side-card__title">${msg('filters')}</div>
 
               <fieldset class="wsb-search__facet">
-                <legend class="wsb-search__facet-h">类型</legend>
+                <legend class="wsb-search__facet-h">${msg('type')}</legend>
                 <div class="wsb-search__facet-list">
-                  ${renderTypeFilter('', '全部')}
-                  ${renderTypeFilter('post', '文章')}
-                  ${renderTypeFilter('note', '笔记')}
+                  ${renderTypeFilter('', msg('all'))}
+                  ${renderTypeFilter('post', msg('articles'))}
+                  ${renderTypeFilter('note', msg('notes'))}
                 </div>
               </fieldset>
 
               <fieldset class="wsb-search__facet">
-                <legend class="wsb-search__facet-h">时间</legend>
+                <legend class="wsb-search__facet-h">${msg('date')}</legend>
                 <label class="wsb-search__field">
-                  <span>从</span>
+                  <span>${msg('from')}</span>
                   <input type="date" data-filter-from>
                 </label>
                 <label class="wsb-search__field">
-                  <span>到</span>
+                  <span>${msg('to')}</span>
                   <input type="date" data-filter-to>
                 </label>
               </fieldset>
 
               <label class="wsb-search__facet">
-                <span class="wsb-search__facet-h">标签</span>
+                <span class="wsb-search__facet-h">${msg('tags')}</span>
                 <select class="wsb-search__select" data-filter-tags ${hotTags.length ? '' : 'disabled'}>
-                  <option value="">全部标签</option>
+                  <option value="">${msg('everyTag')}</option>
                   ${tagOptions}
                 </select>
               </label>
 
               <div class="wsb-search__filter-actions">
-                <button type="button" class="ui-btn ui-btn--sm" data-filter-clear>清除筛选</button>
+                <button type="button" class="ui-btn ui-btn--sm" data-filter-clear>${msg('clearFilters')}</button>
               </div>
             </form>
 
             <div class="side-card">
-              <div class="side-card__title">搜索建议</div>
+              <div class="side-card__title">${msg('suggestions')}</div>
               <div class="suggest">
                 ${suggestionHtml}
               </div>
             </div>
 
             <div class="side-card">
-              <div class="side-card__title">热门标签</div>
+              <div class="side-card__title">${msg('hotTags')}</div>
               <div class="rank">${renderHotTags(hotTags, 5, 'empty')}</div>
             </div>
           </aside>
@@ -102,8 +103,8 @@ export function renderSearch(config: SiteConfig, data: SearchTemplateData = {}):
     <script src="${esc(scriptUrl('search.js'))}" defer></script>`;
 
   return layout({
-    title: `搜索 · ${config.site.title}`,
-    description: '搜索文章、笔记、标签',
+    title: `${msg('search')} · ${config.site.title}`,
+    description: msg('searchDescription'),
     config,
     body,
     active: '',

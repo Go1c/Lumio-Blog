@@ -1,4 +1,5 @@
-import type { NoteRow, SiteConfig } from '@opennote/core';
+import { translator } from '@opennote/ui/ssg';
+import { encodedSlug, localePath, platformLinks, GLOBAL_PLATFORM, type NoteRow, type SiteConfig } from '@opennote/core';
 
 /**
  * schema.org 实体构造器。
@@ -8,19 +9,9 @@ import type { NoteRow, SiteConfig } from '@opennote/core';
  */
 
 const CONTEXT = 'https://schema.org';
-export const LUMIO_MAIN_ORIGIN = 'https://lumiogames.cn';
-export const LUMIO_GLOBAL_ORIGIN = 'https://lumio.games';
-export const LUMIO_ORG_SAME_AS = [
-  `${LUMIO_GLOBAL_ORIGIN}/`,
-  'https://github.com/LumioGames',
-  'https://space.bilibili.com/354315184',
-] as const;
-const LUMIO_ORG_DESCRIPTION =
-  'Lumio Games（lumiogames.cn）是面向高质量、商业级 AI 游戏研发的 AI Native 游戏平台与工具生态：面向开发者，提供跨平台、跨引擎的公开工具链、完整 SDK（云存档、排行榜、联机、好友、聊天）与免费免服务器托管；面向玩家，浏览器即点即玩。';
-
 /** 站点根 URL,去掉尾部斜杠 */
 export function siteBase(config: SiteConfig): string {
-  return (config.site.url ?? '').trim().replace(/\/+$/, '');
+  return (config.site.url ?? '').trim().replace(/\/+$/, '') + localePath(config, '');
 }
 
 /** 站内路径 → 绝对 URL */
@@ -34,8 +25,8 @@ export function personId(config: SiteConfig): string {
   return `${siteBase(config)}/#person`;
 }
 
-export function organizationId(_config?: SiteConfig): string {
-  return `${LUMIO_MAIN_ORIGIN}/#organization`;
+export function organizationId(config?: SiteConfig): string {
+  return `${platformLinks(config).platform}/#organization`;
 }
 
 export function websiteId(config: SiteConfig): string {
@@ -52,25 +43,27 @@ export function personNode(config: SiteConfig): Record<string, unknown> {
   };
   const bio = config.author.bio ?? config.author.bio_md;
   if (bio) node.description = bio;
-  if (config.author.avatar) node.image = absoluteUrl(config, config.author.avatar);
+  if (config.author.avatar) node.image = new URL(config.author.avatar, config.site.url).href;
   const sameAs = (config.author.social ?? []).map((s) => s.url).filter(Boolean);
   if (sameAs.length) node.sameAs = sameAs;
   return node;
 }
 
-/** 站点 Organization 节点,与主站共用同一个 @id（https://lumiogames.cn/#organization）。 */
+/** 站点 Organization 节点,与主站共用同一个 @id。 */
 export function organizationNode(config: SiteConfig): Record<string, unknown> {
   const node: Record<string, unknown> = {
     '@type': 'Organization',
     '@id': organizationId(config),
     name: 'Lumio Games',
-    alternateName: 'Lumio 游戏',
-    url: `${LUMIO_MAIN_ORIGIN}/`,
-    description: LUMIO_ORG_DESCRIPTION,
-    sameAs: [...LUMIO_ORG_SAME_AS],
+    alternateName: translator(config.site.language)('brandAlias'),
+    url: `${platformLinks(config).platform}/`,
+    description: translator(config.site.language)('platformDescription'),
+    sameAs: [...(config.i18n ? [platformLinks(config).community].filter(Boolean) : [GLOBAL_PLATFORM + '/']),
+      'https://github.com/LumioGames', 'https://space.bilibili.com/354315184'],
+    inLanguage: config.site.language ?? 'zh-CN',
   };
   if (config.author.avatar) {
-    node.logo = { '@type': 'ImageObject', url: absoluteUrl(config, config.author.avatar) };
+    node.logo = { '@type': 'ImageObject', url: new URL(config.author.avatar, config.site.url).href };
   }
   return node;
 }
@@ -133,7 +126,7 @@ export interface BlogPostingInput {
 
 export function blogPostingEntity(input: BlogPostingInput): Record<string, unknown> {
   const { note, config, tags } = input;
-  const pageUrl = absoluteUrl(config, `/posts/${note.slug}.html`);
+  const pageUrl = absoluteUrl(config, `/posts/${encodedSlug(note)}.html`);
   const node: Record<string, unknown> = {
     '@context': CONTEXT,
     '@type': 'BlogPosting',
@@ -149,7 +142,7 @@ export function blogPostingEntity(input: BlogPostingInput): Record<string, unkno
     isPartOf: websiteRefNode(config),
   };
   if (note.summary) node.description = note.summary;
-  if (input.image) node.image = [absoluteUrl(config, input.image)];
+  if (input.image) node.image = [new URL(input.image, config.site.url).href];
   if (tags.length) node.keywords = tags;
   if (note.word_count > 0) node.wordCount = note.word_count;
   return node;
@@ -174,7 +167,7 @@ export interface TechArticleInput {
 /** 技术文档实体(schema.org TechArticle),复用共享的 Lumio Games Organization 与 WebSite 引用。 */
 export function techArticleEntity(input: TechArticleInput): Record<string, unknown> {
   const { note, config, tags } = input;
-  const pagePath = input.path ?? `/docs/${note.slug}.html`;
+  const pagePath = input.path ?? `/docs/${encodedSlug(note)}.html`;
   const pageUrl = absoluteUrl(config, pagePath);
   const node: Record<string, unknown> = {
     '@context': CONTEXT,
@@ -191,7 +184,7 @@ export function techArticleEntity(input: TechArticleInput): Record<string, unkno
     isPartOf: websiteRefNode(config),
   };
   if (note.summary) node.description = note.summary;
-  if (input.image) node.image = [absoluteUrl(config, input.image)];
+  if (input.image) node.image = [new URL(input.image, config.site.url).href];
   if (tags.length) node.keywords = tags;
   if (input.section) node.articleSection = input.section;
   if (note.word_count > 0) node.wordCount = note.word_count;
@@ -256,6 +249,7 @@ export function breadcrumbEntity(
   return {
     '@context': CONTEXT,
     '@type': 'BreadcrumbList',
+    inLanguage: config.site.language ?? 'zh-CN',
     '@id': `${absoluteUrl(config, pagePath)}#breadcrumb`,
     itemListElement: crumbs.map((crumb, index) => {
       const item: Record<string, unknown> = {

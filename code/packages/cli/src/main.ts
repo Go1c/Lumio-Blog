@@ -85,13 +85,14 @@ async function syncOnce(): Promise<void> {
   await mkdir(out, { recursive: true });
   const db = openDb(dbPath);
   const stats = await syncAll({
+    config,
     vault,
     db,
     out,
     onLog: (level, msg, meta) =>
       console.log(JSON.stringify({ level, event: msg, ...(meta as object | undefined) })),
   });
-  await renderSite({ db, out, config });
+  await renderSite({ db, out, config: { ...config, paths: { ...config.paths, vault } } });
   log(`同步完成 → +${stats.added} ~${stats.modified} -${stats.removed} (${stats.duration_ms}ms)`);
 }
 

@@ -24,9 +24,10 @@ import { applyRuntimeConfig } from './runtime-config.js';
 import { securityHeaders } from './security-headers.js';
 import { registerPublicRedirects } from './public-redirects.js';
 import { rewriteAdminRequestPath } from './admin-static.js';
-import { rewritePublicRequestPath } from './public-static.js';
+import { registerPublicStatic } from './public-static.js';
 import { createShutdownHandler, runStartupSync, stopRuntime } from './startup.js';
-import { PlatformGamesFeed } from './platform-games.js';
+import type { PromoGame } from '@opennote/core';
+import { PlatformGamesFeed, platformGamesForLocale } from './platform-games.js';
 
 /**
  * 找 web-admin 的构建产物。优先级：
@@ -111,13 +112,34 @@ async function main(): Promise<void> {
   const syncDiagnostics = new SyncDiagnosticsBuffer();
 
   // 文章页左栏「平台游戏推荐」— 读当前 config.platform_games,未开启时 get() 直接返回 []
-  const platformGames = new PlatformGamesFeed({
-    getSettings: () => config.platform_games,
-    cacheFile: resolve(dataDir, 'platform-games-cache.json'),
-    log,
-  });
-  const renderPublic = async (): Promise<void> =>
-    renderSite({ db, out, config, platformGames: await platformGames.get() });
+  const feeds = new Map<string, PlatformGamesFeed>();
+  function feed(key: string) {
+    let item = feeds.get(key);
+    if (item) return item;
+    item = new PlatformGamesFeed({
+      getSettings: () => platformGamesForLocale(config, key),
+      cacheFile: resolve(dataDir, key ? 'platform-games-' + key + '.json' : 'platform-games-cache.json'),
+      log,
+    });
+    item.start({ onChange: requestWatchRender });
+    feeds.set(key, item);
+    return item;
+  }
+  let renders = Promise.resolve();
+  const renderPublic = (): Promise<void> => {
+    const render = async () => {
+      const games: Record<string, PromoGame[]> = {};
+      const keys = config.i18n ? Object.keys(config.i18n.locales).filter((k) => !config.i18n!.locales[k]!.external_origin) : [''];
+      for (const [key, oldFeed] of feeds) {
+        if (!keys.includes(key)) { oldFeed.stop(); feeds.delete(key); }
+      }
+      for (const key of keys) games[key] = await feed(key).get();
+      await renderSite({ db, out, config: { ...config, paths: { ...config.paths, vault } }, platformGamesByLocale: games });
+    };
+    const task = renders.then(render);
+    renders = task.catch(() => {});
+    return task;
+  };
 
   const triggerSync = async (opts?: { forceAll?: boolean }): Promise<void> => {
     // Reload render-facing settings while keeping boot-time paths stable.
@@ -129,7 +151,7 @@ async function main(): Promise<void> {
       applyRuntimeConfig(config, config, features);
     }
     await syncAll({
-      vault, db, out,
+      vault, db, out, config,
       onLog: (lvl, m, meta) => log(lvl, m, meta),
       onEvent: (e) => bus.emit(e),
       onNoteRendered: mediaRefExtractor.hook,
@@ -139,8 +161,6 @@ async function main(): Promise<void> {
     });
     await renderPublic();
   };
-
-  const startupSynced = await runStartupSync(triggerSync, log);
 
   // 合并短时间内的增量/全量变更事件,避免每次 FNS 推送新文章后还需要手工点「同步」
   let watchRenderTimer: ReturnType<typeof setTimeout> | null = null;
@@ -171,8 +191,9 @@ async function main(): Promise<void> {
     }, 300);
   };
 
+  const startupSynced = await runStartupSync(triggerSync, log);
   const watcher = startWatcher({
-    vault, db, out,
+    vault, db, out, config,
     skipInitialSync: startupSynced,
     onLog: (lvl, m, meta) => log(lvl, m, meta),
     onEvent: (e) => {
@@ -190,13 +211,6 @@ async function main(): Promise<void> {
   });
 
   startScheduler(db, bus, triggerSync);
-  platformGames.start({
-    onChange: () => renderPublic().catch((error: unknown) => {
-      log('error', 'platform_games.render.failed', {
-        message: error instanceof Error ? error.message : String(error),
-      });
-    }),
-  });
   startAnalyticsRollup({ db, log });
 
   // FastNoteSync supervisor — 从 fns-config.yaml 启动 Python fns_cli 子进程
@@ -236,10 +250,7 @@ async function main(): Promise<void> {
     log('warn', 'admin.dist.missing', { hint: 'pnpm --filter @opennote/web-admin build' });
   }
 
-  root.use('/*', serveStatic({
-    root: out,
-    rewriteRequestPath: rewritePublicRequestPath,
-  }));
+  registerPublicStatic(root, out, config);
 
   const port = Number(process.env.PORT ?? 3000);
   console.log(`opennote v0.5 → http://localhost:${port}`);
@@ -253,7 +264,7 @@ async function main(): Promise<void> {
           clearTimeout(watchRenderTimer);
           watchRenderTimer = null;
         }
-        platformGames.stop();
+        for (const item of feeds.values()) item.stop();
         await watcher.stop();
         await fnsSupervisor.stop();
       },

@@ -1,4 +1,5 @@
-import type { SiteConfig } from '@opennote/core';
+import { jsMessage, msg } from '../locale-render.js';
+import { localePath, type SiteConfig } from '@opennote/core';
 import { layout, esc } from './layout.js';
 
 interface FeedEntry {
@@ -19,10 +20,10 @@ interface ReaderEntry {
  * 对应设计稿:doc/prototype/hf-extras2.jsx §7 HFRssPage
  */
 export function renderRssReader(config: SiteConfig): string {
-  const siteUrl = config.site.url.replace(/\/+$/, '');
+  const siteUrl = config.site.url.replace(/\/+$/, '') + localePath(config, '');
 
   const feeds: FeedEntry[] = [
-    { name: '全部文章', url: '/feed.xml', fmt: 'RSS 2.0', recommended: '默认推荐' },
+    { name: msg('allArticles'), url: '/feed.xml', fmt: 'RSS 2.0', recommended: msg('recommended') },
   ];
 
   const readers: ReaderEntry[] = [
@@ -69,13 +70,13 @@ export function renderRssReader(config: SiteConfig): string {
               class="ui-btn ui-btn--sm wsc-feed-copy"
               data-url="${esc(fullUrl)}"
               data-idx="${i}"
-              aria-label="复制 ${esc(f.name)} (${esc(f.fmt)}) 的 URL">
-              <span aria-hidden="true">⧉</span> 复制
+              aria-label="${msg('copyFeed', `${esc(f.name)} (${esc(f.fmt)})`)}">
+              <span aria-hidden="true">⧉</span> ${msg('copy')}
             </button>
             <a class="ui-btn ui-btn--sm ui-btn--primary"
-              href="${esc(f.url)}"
-              aria-label="在浏览器中打开 ${esc(f.name)} (${esc(f.fmt)})">
-              订阅 <span aria-hidden="true">→</span>
+              href="${esc(localePath(config, f.url))}"
+              aria-label="${msg('openFeed', `${esc(f.name)} (${esc(f.fmt)})`)}">
+              ${msg('subscribe')} <span aria-hidden="true">→</span>
             </a>
           </div>
         </li>`;
@@ -91,7 +92,7 @@ export function renderRssReader(config: SiteConfig): string {
           <a class="wsc-reader hf-hover"
             href="${esc(r.url(defaultFeed))}"
             target="_blank" rel="noopener noreferrer"
-            aria-label="在 ${esc(r.name)} 中订阅">
+            aria-label="${msg('subIn', esc(r.name))}">
             <span class="wsc-reader__dot" aria-hidden="true" style="background:${esc(r.color)}"></span>
             <span class="wsc-reader__name">${esc(r.name)}</span>
             <span class="wsc-reader__arrow" aria-hidden="true">→</span>
@@ -111,9 +112,9 @@ export function renderRssReader(config: SiteConfig): string {
           if (!url) return;
           var done = function(){
             var prev = btn.innerHTML;
-            btn.innerHTML = '<span aria-hidden="true">✓</span> 已复制';
-            btn.setAttribute('aria-label', '已复制');
-            setTimeout(function(){ btn.innerHTML = prev; btn.setAttribute('aria-label', '复制 URL'); }, 1500);
+            btn.textContent = '✓ ' + ${jsMessage('copied')};
+            btn.setAttribute('aria-label', ${jsMessage('copied')});
+            setTimeout(function(){ btn.innerHTML = prev; btn.setAttribute('aria-label', ${jsMessage('copyUrl')}); }, 1500);
           };
           if (navigator.clipboard && navigator.clipboard.writeText) {
             navigator.clipboard.writeText(url).then(done, function(){});
@@ -138,42 +139,39 @@ export function renderRssReader(config: SiteConfig): string {
         <div class="wsc-rss__icon" aria-hidden="true">RSS</div>
         <div class="wsc-rss__head-text">
           <div class="hf-mono hf-tiny hf-muted">RSS 2.0</div>
-          <h1 class="wsc-rss__title">用 RSS 订阅</h1>
+          <h1 class="wsc-rss__title">${msg('rssTitle')}</h1>
         </div>
       </header>
 
       <p class="wsc-rss__lede">
-        我相信开放 web。这里所有内容都有 RSS——选你喜欢的工具,把链接粘进去就行。
+        ${msg('rssDesc')}
       </p>
 
       <h2 class="wsc-rss__sec-h hf-mono hf-tiny">▸ Feed URL</h2>
-      <ul class="wsc-rss__feeds" aria-label="可用的 feed 链接">
+      <ul class="wsc-rss__feeds" aria-label="${msg('feeds')}">
         ${feedRows}
       </ul>
 
-      <h2 class="wsc-rss__sec-h hf-mono hf-tiny">▸ 一键添加到</h2>
-      <ul class="wsc-rss__readers" aria-label="第三方 RSS 阅读器">
+      <h2 class="wsc-rss__sec-h hf-mono hf-tiny">▸ ${msg('addFeed')}</h2>
+      <ul class="wsc-rss__readers" aria-label="${msg('readersRss')}">
         ${readerCells}
       </ul>
 
-      <h2 class="wsc-rss__sec-h hf-mono hf-tiny">▸ 不知道 RSS 是什么?</h2>
+      <h2 class="wsc-rss__sec-h hf-mono hf-tiny">▸ ${msg('whatRss')}</h2>
       <div class="wsc-rss__about ui-card">
         <p class="hf-sm">
-          RSS 是一种让你在 <b>不打开网站</b> 的情况下追新内容的格式。
-          挑一个阅读器(上面那些都行),把
-          <code class="hf-mono hf-tiny">${esc(defaultFeed)}</code> 粘进去,
-          以后我发新文章它就会自动收到。
+          ${msg('rssHow', `<code class="hf-mono hf-tiny">${esc(defaultFeed)}</code>`)}
         </p>
         <p class="hf-sm hf-muted" style="margin-top:8px">
-          没有算法、没有跟踪、没有广告。
+          ${msg('rssPrivate')}
         </p>
       </div>
     </div>
     ${script}`;
 
   return layout({
-    title: `RSS 订阅 · ${config.site.title}`,
-    description: '通过 RSS 订阅本站内容',
+    title: `${msg('rss')} · ${config.site.title}`,
+    description: msg('rssMeta'),
     config,
     body,
     active: 'home',
