@@ -25,7 +25,8 @@ const platformLinks = {
 const vaultFolder = z.string().regex(/^(?:[^./\\][^/\\]*(?:\/[^./\\][^/\\]*)*)?$/);
 const localeSchema = z.object({
   ...platformLinks,
-  label: z.string().min(1), html_lang: languageTag, og_locale: z.string().min(1),
+  label: z.string().min(1), short_label: z.string().min(1).optional(), show_in_switcher: z.boolean().optional(),
+  html_lang: languageTag, og_locale: z.string().min(1),
   hreflang: languageTag.optional(), content_lang: languageTag,
   path_prefix: z.string().regex(/^(?:\/[a-zA-Z0-9_-]+)*$/),
   vault_prefix: vaultFolder.optional(), docs_folder: vaultFolder.optional(),

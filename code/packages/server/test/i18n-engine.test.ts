@@ -16,8 +16,8 @@ import { register as registerSearch } from '../src/routes/search.js';
 import { register as registerGraph } from '../src/routes/graph.js';
 
 const locales = [
-  { key: 'en', lang: 'en', prefix: '', folder: 'en/', search: 'Search articles and tags', font: '', tag: 'english' },
-  { key: 'ja', lang: 'ja', prefix: '/ja', folder: 'ja/', search: '記事・タグを検索', font: 'JP', tag: 'japanese' },
+  { key: 'en', lang: 'en', prefix: '', folder: 'en/', search: 'Search', font: '', tag: 'english' },
+  { key: 'ja', lang: 'ja', prefix: '/ja', folder: 'ja/', search: '検索', font: 'JP', tag: 'japanese' },
   { key: 'ko', lang: 'ko', prefix: '/ko', folder: 'ko/', search: '문서', font: 'KR', tag: 'korean' },
   { key: 'zh', lang: 'zh-CN', prefix: '/zh', folder: '', search: '标签', font: 'SC', tag: 'chinese' },
 ];
@@ -155,6 +155,14 @@ describe('two deployments of one multilingual vault', { timeout: 30_000 }, () =>
     expect(fonts.match(/Noto\+Sans\+\w+/g) ?? []).toEqual(font ? ['Noto+Sans+' + font] : []);
     const links = alternates(home);
     expect(links).toEqual({ en: overseas + '/', ja: overseas + '/ja/', ko: overseas + '/ko/', zh: overseas + '/zh/', 'zh-CN': mainland + '/', 'x-default': overseas + '/' });
+    const switcherMatch = home.match(/<details class="language-menu">[\s\S]*?<\/details>/)?.[0] ?? '';
+    expect(switcherMatch).toContain('data-language="en"');
+    expect(switcherMatch).toContain('data-language="ja"');
+    expect(switcherMatch).toContain('data-language="ko"');
+    expect(switcherMatch).toContain('data-language="zh"');
+    expect(switcherMatch).not.toContain('data-language="zh-CN"');
+    expect(home).toContain('theme-icon--moon');
+    expect(home).toContain('theme-icon--sun');
     for (const file of ['llms.txt', 'llms-full.txt', 'feed.xml']) {
       const output = await page(us, prefix + '/' + file);
       expect(output).toContain('Release ' + tag);
@@ -264,7 +272,7 @@ describe('two deployments of one multilingual vault', { timeout: 30_000 }, () =>
       await renderSite({ db: handle, config, out });
       expect(new NoteRepo(handle).getBySlug('fr--manuel')).toMatchObject({ lang: 'fr', url_slug: 'manuel' });
       const html = await readFile(join(out, 'fr/docs/manuel.html'), 'utf8');
-      for (const text of ['Guide pratique', 'Search articles and tags', 'Manuel', 'Journal',
+      for (const text of ['Guide pratique', 'Search', 'Manuel', 'Journal',
         overseas + '/fr-card.png', 'https://games.example/', 'https://studio.example/', 'https://chat.example/']) expect(html).toContain(text);
       expect(alternates(html)).toEqual({ fr: overseas + '/fr/docs/manuel.html', 'x-default': overseas + '/fr/docs/manuel.html' });
     } finally { handle.close(); }

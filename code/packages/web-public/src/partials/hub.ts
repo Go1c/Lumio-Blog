@@ -296,23 +296,23 @@ export const HUB_CSS = `
 /* ====================================================================== */
 
 /* —— 品牌:与官网一致的 Lumio 标志 + 字标 —— */
-.ui-public__brand.brand { display: flex; align-items: center; gap: 12px; text-decoration: none; }
-.ui-public__brand .lumio-mark { width: 44px; height: 44px; flex: none; }
-.lumio-word { font-size: 23px; line-height: 24px; font-weight: 800; color: var(--ink); letter-spacing: -.01em; }
-.lumio-word small { display: block; margin-top: 4px; font-size: 10px; line-height: 1; font-weight: 700; letter-spacing: .25em; }
+.ui-public__brand.brand { display: flex; align-items: center; gap: 10px; text-decoration: none; flex-shrink: 0; }
+.ui-public__brand .lumio-mark { width: 38px; height: 38px; flex: none; }
+.lumio-word { font-size: 20px; line-height: 21px; font-weight: 800; color: var(--ink); letter-spacing: -.01em; }
+.lumio-word small { display: block; margin-top: 3px; font-size: 9.5px; line-height: 1; font-weight: 700; letter-spacing: .24em; }
 
 /* —— 右上角:官网 + 创作中心 —— */
 .nav__ext-link {
-  font-size: 14px; font-weight: 600; color: var(--muted); text-decoration: none;
-  padding: 8px 10px; border-radius: 10px; white-space: nowrap;
+  font-size: 13.5px; font-weight: 600; color: var(--muted); text-decoration: none;
+  padding: 6px 8px; border-radius: 9px; white-space: nowrap; flex-shrink: 0;
 }
 .nav__ext-link:hover { color: var(--ink); background: var(--accent-soft); }
 .nav__studio {
-  display: inline-flex; align-items: center; gap: 8px;
-  height: 42px; padding: 0 16px; border-radius: 12px;
+  display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0;
+  height: 36px; padding: 0 13px; border-radius: 10px;
   background: linear-gradient(135deg, var(--primary) 0%, var(--primary-d) 100%);
-  color: #fff; font-weight: 700; font-size: 14px; text-decoration: none;
-  box-shadow: 0 8px 20px -8px rgba(97,113,240,.7);
+  color: #fff; font-weight: 700; font-size: 13.5px; text-decoration: none;
+  box-shadow: 0 6px 16px -6px rgba(97,113,240,.65);
   white-space: nowrap;
 }
 .nav__studio:hover { filter: brightness(1.06); color: #fff; }

@@ -255,7 +255,8 @@ export function publicLayout(o: PublicLayoutOpts): string {
       <a class="nav__studio" href="${escHtml(links.studio)}" target="_blank" rel="noopener">${msg('studio')}<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg></a>
       ${navigation.switcher}
       <button type="button" class="icon-btn" id="ui-theme-toggle" aria-label="${msg('toggleTheme')}">
-        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="3"></circle><path d="M8 1.5V3M8 13v1.5M1.5 8H3M13 8h1.5M3.4 3.4l1 1M11.6 11.6l1 1M3.4 12.6l1-1M11.6 4.4l1-1"></path></svg>
+        <svg class="theme-icon theme-icon--moon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"/></svg>
+        <svg class="theme-icon theme-icon--sun" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="3"></circle><path d="M8 1.5V3M8 13v1.5M1.5 8H3M13 8h1.5M3.4 3.4l1 1M11.6 11.6l1 1M3.4 12.6l1-1M11.6 4.4l1-1"></path></svg>
       </button>
     </nav>
     <main id="main-content" class="ui-public__main" role="main">${o.body}</main>
@@ -270,7 +271,11 @@ export function publicLayout(o: PublicLayoutOpts): string {
   <script>
     (function(){
       document.addEventListener('click', function(event){
-        var a = event.target.closest && event.target.closest('a[data-language]');
+        var openMenu = document.querySelector && document.querySelector('details.language-menu[open]');
+        if (openMenu && (!event.target || !event.target.closest || !event.target.closest('details.language-menu'))) {
+          openMenu.removeAttribute('open');
+        }
+        var a = event.target && event.target.closest && event.target.closest('a[data-language]');
         if (!a) return;
         try { localStorage.setItem('lumio_blog_lang', a.dataset.language); } catch(e) {}
         if (a.origin !== location.origin) {
@@ -279,16 +284,25 @@ export function publicLayout(o: PublicLayoutOpts): string {
           a.href = url.href;
         }
       });
+      document.addEventListener('keydown', function(event){
+        if (event.key !== 'Escape') return;
+        var openMenu = document.querySelector && document.querySelector('details.language-menu[open]');
+        if (openMenu) openMenu.removeAttribute('open');
+      });
       var btn=document.getElementById('ui-theme-toggle');
       if(!btn) return;
       function effective(){
         var t=document.documentElement.getAttribute('data-theme');
-        if(t==='light'||t==='dark') return t;
-        return matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';
+        return t==='dark'?'dark':'light';
       }
+      function syncBtn(){
+        btn.setAttribute('aria-pressed', effective()==='dark' ? 'true' : 'false');
+      }
+      syncBtn();
       btn.addEventListener('click',function(){
         var next=effective()==='dark'?'light':'dark';
         document.documentElement.setAttribute('data-theme',next);
+        syncBtn();
         try{localStorage.setItem('theme',next);}catch(e){}
       });
     })();

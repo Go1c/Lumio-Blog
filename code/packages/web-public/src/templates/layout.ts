@@ -76,8 +76,25 @@ body.ui-public.lumio-public {
   --accent-soft: #ECEFFF;
   --accent-2: #6171F0;
   --line-strong: #D4DCF5;
-  color: #1E2A3A;
+  color: var(--ink);
   color-scheme: light;
+}
+html[data-theme="dark"] body.ui-public.lumio-public {
+  --primary: #8B9BFF;
+  --primary-d: #9DA9FF;
+  --secondary: #5DE2C6;
+  --accent: #FFB86B;
+  --bg: #0D111E;
+  --ink: #EEF2FF;
+  --muted: #9AA8C7;
+  --faint: #6F7E9F;
+  --line: #27314D;
+  --card: #151B2E;
+  --accent-soft: rgba(139,155,255,.18);
+  --accent-2: #9DA9FF;
+  --line-strong: #364469;
+  color: var(--ink);
+  color-scheme: dark;
 }
 </style>`;
 

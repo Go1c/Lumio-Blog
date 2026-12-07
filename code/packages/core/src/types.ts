@@ -186,6 +186,8 @@ export type PlatformLinks = {
 
 export interface LocaleConfig extends PlatformLinks {
   label: string;
+  short_label?: string;
+  show_in_switcher?: boolean;
   html_lang: string;
   og_locale: string;
   hreflang?: string;
