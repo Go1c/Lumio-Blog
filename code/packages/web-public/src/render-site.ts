@@ -187,17 +187,32 @@ async function renderLocale(
   }
   // Stored wikilinks use DB keys. Relative Markdown links use vault filenames.
   // Resolve both against this language before templates apply the public prefix.
-  const all = rows.map((note) => ({ ...note, body_html: note.body_html.replace(
-    /(<a\b[^>]*?\bhref=["'])([^"']+)(["'])/gi,
-    (original, attr: string, href: string, quote: string) => {
-      const [, path, suffix] = /^([^?#]*)(.*)$/.exec(href)!;
-      let target: string | undefined;
-      try {
-        const wiki = /^\/posts\/([^/]+)\.html$/.exec(path!);
-        if (wiki) target = byKey.get(decodeURIComponent(wiki[1]!));
-      } catch { return original; }
-      return attr + (target ? target + suffix : resolveRelativeLink(note.source_path, href)) + quote;
-    }) }));
+  // Inline #hashtags whose tag has no generated public /tags/<tag>.html page
+  // (e.g. Discord channel names like #general) are downgraded to plain spans so
+  // crawlers never follow them into 404s.
+  const publicSlugs = new Set(rows.filter((n) => n.visibility === 'public').map((n) => n.slug));
+  const validTags = new Set(tagRows.filter((t) => publicSlugs.has(t.slug)).map((t) => t.tag));
+  const all = rows.map((note) => ({ ...note, body_html: note.body_html
+    .replace(
+      /<a\s+class="cm-tag"\s+href="\/tags\/([^"]+)\.html">([^<]+)<\/a>/gi,
+      (original, encodedTag: string, label: string) => {
+        let tag = encodedTag;
+        try { tag = decodeURIComponent(encodedTag); } catch { /* keep raw */ }
+        return validTags.has(tag) ? original : `<span class="cm-tag">${label}</span>`;
+      },
+    )
+    .replace(
+      /(<a\b[^>]*?\bhref=["'])([^"']+)(["'])/gi,
+      (original, attr: string, href: string, quote: string) => {
+        const [, path, suffix] = /^([^?#]*)(.*)$/.exec(href)!;
+        let target: string | undefined;
+        try {
+          const wiki = /^\/posts\/([^/]+)\.html$/.exec(path!);
+          if (wiki) target = byKey.get(decodeURIComponent(wiki[1]!));
+        } catch { return original; }
+        return attr + (target ? target + suffix : resolveRelativeLink(note.source_path, href)) + quote;
+      },
+    ) }));
   const folderOf = (n: NoteRow) => {
     const source = localeSourcePath(n.source_path, opts.config);
     return source.includes('/') ? source.split('/')[0]! : '';

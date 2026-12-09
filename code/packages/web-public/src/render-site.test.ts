@@ -111,6 +111,30 @@ describe('staticHtmlFilename and archive output', () => {
     expect(tagHtml).toContain('游戏开发');
     expect(tagHtml).toContain('AI Native 开发日志');
   });
+
+  it('downgrades inline .cm-tag links without a generated tag page to plain spans to avoid 404s', async () => {
+    const out = await mkdtemp(join(tmpdir(), 'opennote-render-inline-tag-'));
+    await renderSite({
+      db: fakeDb(
+        [
+          note({
+            slug: 'discord-guide',
+            title: 'Discord Guide',
+            source_path: 'Doc/discord-guide.md',
+            body_html: '<p>Join <a class="cm-tag" href="/tags/general.html">#general</a> and see <a class="cm-tag" href="/tags/Unity.html">#Unity</a>.</p>',
+          }),
+        ],
+        [{ slug: 'discord-guide', tag: 'Unity' }],
+      ),
+      out,
+      config,
+    });
+
+    const html = await readFile(join(out, 'docs', 'discord-guide.html'), 'utf-8');
+    expect(html).toContain('<span class="cm-tag">#general</span>');
+    expect(html).not.toContain('/tags/general.html');
+    expect(html).toContain('<a class="cm-tag" href="/tags/Unity.html">#Unity</a>');
+  });
 });
 
 describe('renderSite visibility', () => {
