@@ -209,6 +209,26 @@ export function renderPostMarkdown(
   return lines.join('\n');
 }
 
+/** 知识库总览页自动生成的 Markdown 目录(/docs/index.md),当 Vault 未手写 Doc/index.md 时兜底输出。 */
+export function renderDocsIndexMarkdown(docs: NoteRow[], config: SiteConfig): string {
+  const t = translator(config.site.language);
+  const title = config.docs?.title?.trim() || t('developerDocs');
+  const description = config.docs?.description?.trim() || t('docsDesc');
+  const lines: string[] = [`# ${title}`, ''];
+  if (description) lines.push(`> ${description}`, '');
+  lines.push(`- ${t('source')}: ${abs(config, '/docs/index.html')}`);
+  lines.push(`- ${t('author')}: ${config.author.name}`);
+  lines.push('', '---', '');
+  for (const doc of docs) {
+    const url = abs(config, `/docs/${encodedSlug(doc)}.html`);
+    const mdUrl = `${localePath(config, '')}/docs/${encodedSlug(doc)}.md`;
+    const summary = (doc.summary ?? '').replace(/\s+/g, ' ').trim();
+    lines.push(`- [${doc.title}](${url}) ([Markdown](${mdUrl}))${summary ? `: ${summary}` : ''}`);
+  }
+  lines.push('');
+  return lines.join('\n');
+}
+
 /** llms-full.txt — 全部文档与文章的单篇产物按分隔线拼接 */
 export function renderLlmsFullTxt(config: SiteConfig, documents: string[]): string {
   const t = translator(config.site.language);

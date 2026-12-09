@@ -297,6 +297,8 @@ describe('renderSite developer docs namespace (/docs/)', () => {
     expect(landing).toContain('type="text/markdown" href="/docs/index.md"');
     const listing = await read('ja/docs/index.html');
     expect(listing).not.toContain('Unlisted workspace');
+    expect(listing).toContain('type="text/markdown" href="/ja/docs/index.md"');
+    expect(await read('ja/docs/index.md')).toContain('https://wiki.example/ja/docs/guide-ja.html');
     const japanese = await read('ja/docs/guide-ja.html');
     expect(japanese).toContain('rel="canonical" href="https://wiki.example/ja/docs/guide-ja.html"');
     expect(japanese).toContain('hreflang="en" href="https://wiki.example/docs/guide-en.html"');

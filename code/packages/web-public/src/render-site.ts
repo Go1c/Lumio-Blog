@@ -44,6 +44,7 @@ import { renderNewsletter } from './templates/newsletter.js';
 import {
   isMarkdownNote,
   readNoteMarkdown,
+  renderDocsIndexMarkdown,
   renderLlmsFullTxt,
   renderLlmsTxt,
   renderPostMarkdown,
@@ -429,7 +430,7 @@ async function renderLocale(opts: RenderOptions, repo: NoteRepo, rows: NoteRow[]
   // 分别清理 docs/ 和 posts/ 下的孤儿 .md。
   await removeStaleHtmlFiles(
     join(opts.out, 'docs'),
-    new Set(docMarkdownNotes.map((n) => staticFilename(publicSlug(n), '.md'))),
+    new Set(['index.md', ...docMarkdownNotes.map((n) => staticFilename(publicSlug(n), '.md'))]),
     ['.md'],
   );
   await removeStaleHtmlFiles(
@@ -437,6 +438,10 @@ async function renderLocale(opts: RenderOptions, repo: NoteRepo, rows: NoteRow[]
     new Set(blogMarkdownNotes.map((n) => staticFilename(publicSlug(n), '.md'))),
     ['.md'],
   );
+
+  if (!docMarkdownNotes.some((n) => publicSlug(n) === 'index')) {
+    await writeFile(join(opts.out, 'docs', 'index.md'), renderDocsIndexMarkdown(sortDocNotes(docSeoNotes), opts.config), 'utf-8');
+  }
 
   const markdownDocs: string[] = [];
   for (const n of docMarkdownNotes) {

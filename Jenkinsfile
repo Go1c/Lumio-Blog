@@ -128,6 +128,7 @@ pipeline {
               curl -fsS --max-time 5 -H "Host: ${wh}" "http://127.0.0.1:${port}/" | grep -q '<link rel="canonical" href="https://'"${wiki_host}"'/docs/index.html">'
             done
             curl -fsS --max-time 5 -H "Host: ${blog_host}" "http://127.0.0.1:${port}/llms.txt" >/dev/null
+            curl -fsS --max-time 5 -H "Host: ${blog_host}" "http://127.0.0.1:${port}/docs/index.md" >/dev/null
             curl -fsS --max-time 5 -H "Host: ${blog_host}" "http://127.0.0.1:${port}/api/search?q=Lumio&section=docs" | grep -q '"hits":'
 
             docker rm -f "${cname}" >/dev/null 2>&1 || true

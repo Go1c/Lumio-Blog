@@ -244,8 +244,9 @@ export function renderDocsIndex(docs: DocNote[], config: SiteConfig, tree = buil
     ${sorted.length ? `<p class="wiki-meta-row">${msg('docCount', sorted.length)}</p>${sections}` :
       renderEmptyState(msg('noDocs'), msg('publishDocs', docsFolderOf(config)))}
     ${renderInlineSubscribeCard(config, 'wiki-index')}`;
+  const markdownAlternate = `<link rel="alternate" type="text/markdown" href="${prefix()}/docs/index.md" title="${esc(title)} (Markdown)">`;
   return layout({ title: `${title} · ${config.site.title}`, description: truncateDescription(description),
-    config, path, active: 'docs', ...canonicalOptions(config), body: wikiShell(config, title, tree, [], article, headings),
+    config, path, active: 'docs', extraHead: markdownAlternate, ...canonicalOptions(config), body: wikiShell(config, title, tree, [], article, headings),
     jsonLd: collectionEntities({ config, path, name: title, description, order: 'ascending',
       items: sorted.map(d => ({ title: d.title, path: '/docs/' + encodedSlug(d) + '.html' })) }) });
 }
