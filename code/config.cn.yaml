@@ -16,6 +16,15 @@ platform_games:
   source: hot
   limit: 4
   blocked: [g-vxidb3apsj, g-4xjezlg2mi, g-ltwlnhln4i]
+docs:
+  folder: Doc
+  title: "Vibe Games: All You Need"
+  space_badge: V
+  url: https://wiki.lumiogames.cn
+  hosts:
+    - wiki.lumiogames.cn
+    - docs.lumiogames.cn
+    - doc.lumiogames.cn
 i18n:
   default_locale: zh-CN
   browser_redirect: off
@@ -29,6 +38,7 @@ i18n:
       vault_prefix: "en"
       docs_folder: en/Doc
       external_origin: https://blog.lumio.games
+      external_docs_origin: https://wiki.lumio.games
       x_default: true
     ja:
       label: 日本語
@@ -39,6 +49,7 @@ i18n:
       vault_prefix: "ja"
       docs_folder: ja/Doc
       external_origin: https://blog.lumio.games
+      external_docs_origin: https://wiki.lumio.games
     ko:
       label: 한국어
       html_lang: ko
@@ -48,6 +59,7 @@ i18n:
       vault_prefix: "ko"
       docs_folder: ko/Doc
       external_origin: https://blog.lumio.games
+      external_docs_origin: https://wiki.lumio.games
     zh:
       label: 中文
       show_in_switcher: false
@@ -58,6 +70,7 @@ i18n:
       vault_prefix: ""
       docs_folder: Doc
       external_origin: https://blog.lumio.games
+      external_docs_origin: https://wiki.lumio.games
     zh-CN:
       label: 简体中文
       short_label: 中文

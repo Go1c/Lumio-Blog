@@ -92,7 +92,7 @@ async function cookieReq(method: string, path: string, body?: unknown): Promise<
   return app.request(path, {
     method,
     headers: { 'content-type': 'application/json' },
-    body: body == null ? undefined : JSON.stringify(body),
+    body: body == null ? null : JSON.stringify(body),
   });
 }
 
@@ -104,7 +104,7 @@ async function adminReq(method: string, path: string, body?: unknown): Promise<R
   return app.request(path, {
     method,
     headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
-    body: body == null ? undefined : JSON.stringify(body),
+    body: body == null ? null : JSON.stringify(body),
   });
 }
 

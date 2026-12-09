@@ -1,0 +1,3760 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light" data-scheme="d" data-view="wiki-home">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumio Blog + Wiki 一体化知识库 · 多方案交互原型</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+SC:wght@400;500;700;900&family=JetBrains+Mono:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="./base.css">
+<style>
+/* ==========================================================================
+   Lumio Blog + Wiki 一体化知识库高保真原型样式 (A / B / C 三套布局 + 飞书富组件)
+   ========================================================================== */
+
+:root {
+  --wiki-left-w: 306px;
+  --nav-h: 69px;
+  --wiki-purple-bg: #F5F2FF;
+  --wiki-purple-bd: #C9BDFE;
+  --wiki-purple-ink: #4A3294;
+  --wiki-green-bg: #EEFBF3;
+  --wiki-green-bd: #A5E4BC;
+  --wiki-green-ink: #18643A;
+  --wiki-blue-bg: #EEF5FF;
+  --wiki-blue-bd: #ADC9FF;
+  --wiki-blue-ink: #1D4B9E;
+  --wiki-amber-bg: #FFF8EB;
+  --wiki-amber-bd: #F7D288;
+  --wiki-amber-ink: #855100;
+  --wiki-gray-bg: #F6F8FC;
+  --wiki-gray-bd: #DFE5F2;
+  --wiki-btn-green: #2EA121;
+  --wiki-btn-green-h: #25881A;
+  --wiki-cite-bg: rgba(97, 113, 240, 0.08);
+  --wiki-cite-bg-h: rgba(97, 113, 240, 0.16);
+}
+
+html[data-theme="dark"],
+html[data-theme="dark"] body.ui-public.lumio-public {
+  --primary: #8B9BFF;
+  --primary-d: #A3B0FF;
+  --secondary: #5DE2C6;
+  --accent: #FFB86B;
+  --bg: #0D111E;
+  --ink: #EEF2FF;
+  --muted: #A0AECB;
+  --faint: #6F7E9F;
+  --line: #25304D;
+  --line-strong: #384873;
+  --card: #151B2E;
+  --accent-soft: rgba(139, 155, 255, 0.18);
+  --accent-2: #A3B0FF;
+  --shadow-card: 0 2px 6px rgba(0, 0, 0, .4), 0 14px 36px -14px rgba(0, 0, 0, .7);
+  --shadow-pop: 0 22px 54px -14px rgba(0, 0, 0, .82);
+  --wiki-purple-bg: rgba(132, 112, 255, 0.15);
+  --wiki-purple-bd: rgba(158, 142, 255, 0.36);
+  --wiki-purple-ink: #E2DCFF;
+  --wiki-green-bg: rgba(46, 196, 122, 0.14);
+  --wiki-green-bd: rgba(82, 222, 154, 0.34);
+  --wiki-green-ink: #BDF5D6;
+  --wiki-blue-bg: rgba(86, 148, 255, 0.15);
+  --wiki-blue-bd: rgba(120, 172, 255, 0.35);
+  --wiki-blue-ink: #CFE2FF;
+  --wiki-amber-bg: rgba(255, 180, 92, 0.14);
+  --wiki-amber-bd: rgba(255, 196, 120, 0.36);
+  --wiki-amber-ink: #FFE2BA;
+  --wiki-gray-bg: #101525;
+  --wiki-gray-bd: #273252;
+  --wiki-cite-bg: rgba(139, 155, 255, 0.16);
+  --wiki-cite-bg-h: rgba(139, 155, 255, 0.28);
+  color: var(--ink);
+  color-scheme: dark;
+}
+
+/* 给底部原型切换器留出空间（嵌入手机框时隐藏原型栏） */
+body.lumio-public {
+  padding-bottom: 92px;
+  transition: padding .2s ease, background .2s ease;
+}
+html.is-embed body.lumio-public {
+  padding: 12px 10px 88px;
+}
+
+/* 暗色模式全组件精修补强（确保零黑字压黑底、零刺眼白块） */
+html[data-theme="dark"] body.ui-public.lumio-public {
+  background:
+    radial-gradient(120% 90% at 88% -10%, rgba(72, 92, 180, .22) 0%, transparent 55%),
+    radial-gradient(90% 80% at -5% 110%, rgba(45, 140, 118, .16) 0%, transparent 50%),
+    var(--bg);
+}
+html[data-theme="dark"][data-scheme="c"] body.lumio-public,
+html[data-theme="dark"][data-scheme="d"] body.lumio-public {
+  background: #13192B !important;
+}
+html[data-theme="dark"] .shell {
+  background: var(--card);
+  border-color: var(--line);
+}
+html[data-theme="dark"][data-scheme="c"] .shell,
+html[data-theme="dark"][data-scheme="d"] .shell {
+  background: #13192B;
+}
+html[data-theme="dark"] .nav {
+  background: rgba(17, 22, 38, .92);
+  border-bottom-color: var(--line);
+}
+html[data-theme="dark"] .lumio-word { color: #EEF2FF; }
+html[data-theme="dark"] .lumio-word small { color: #7E8FB5; }
+html[data-theme="dark"] .nav__module-tabs {
+  background: #0D1220;
+  border-color: #263252;
+}
+html[data-theme="dark"] .nav__tab { color: #94A3C4; }
+html[data-theme="dark"] .nav__tab:hover { color: #EEF2FF; }
+html[data-theme="dark"] .nav__tab.is-active {
+  background: #232E4D;
+  color: #C4CEFF;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, .35);
+}
+html[data-theme="dark"] .nav__studio {
+  background: linear-gradient(135deg, #6E7BF2 0%, #5865E8 100%);
+  color: #fff;
+}
+html[data-theme="dark"] .hub-card__cta,
+html[data-theme="dark"] .sub-submit-btn {
+  background: linear-gradient(135deg, #6E7BF2 0%, #5865E8 100%);
+  color: #fff;
+}
+html[data-theme="dark"] .nav__link:hover,
+html[data-theme="dark"] .nav__ext-link:hover {
+  background: rgba(139, 155, 255, .14);
+  color: #EEF2FF;
+}
+html[data-theme="dark"] .search,
+html[data-theme="dark"] .icon-btn {
+  background: #1B233B;
+  border-color: var(--line);
+  color: var(--muted);
+}
+html[data-theme="dark"] .icon-btn:hover {
+  background: #243052;
+  color: #C4CEFF;
+  border-color: var(--line-strong);
+}
+html[data-theme="dark"] .hub-card {
+  background: linear-gradient(160deg, #1D2647 0%, #1A2949 52%, #153136 100%);
+  border-color: #32426B;
+  color: #EEF2FF;
+}
+html[data-theme="dark"] .hub-card__title { color: #F4F7FF; }
+html[data-theme="dark"] .hub-card__eyebrow { color: #A6B4D4; }
+html[data-theme="dark"] .hub-chip {
+  background: rgba(15, 20, 35, .68);
+  border-color: rgba(139, 155, 255, .24);
+  color: #E5ECFF;
+}
+html[data-theme="dark"] .hub-chip:hover {
+  background: #253154;
+  color: #fff;
+}
+html[data-theme="dark"] .side-card,
+html[data-theme="dark"] .hub-play,
+html[data-theme="dark"] .card,
+html[data-theme="dark"] .bridge-card,
+html[data-theme="dark"] .fs-subcard,
+html[data-theme="dark"] .fs-table-wrap {
+  background: #182036;
+  border-color: #283454;
+}
+html[data-theme="dark"] .wiki-left {
+  background: #0F1424 !important;
+  border-right-color: #242F4D !important;
+}
+html[data-theme="dark"][data-scheme="a"] .wiki-left,
+html[data-theme="dark"][data-scheme="b"] .wiki-left {
+  background: transparent !important;
+}
+html[data-theme="dark"][data-scheme="a"] .wiki-left__panel,
+html[data-theme="dark"][data-scheme="b"] .wiki-left__panel {
+  background: #182036;
+  border-color: #283454;
+}
+html[data-theme="dark"] .wiki-filter {
+  background: #161E33;
+  border-color: #2A3657;
+}
+html[data-theme="dark"] .wiki-node__row:hover {
+  background: rgba(139, 155, 255, .10);
+}
+html[data-theme="dark"] .wiki-node__row.is-active {
+  background: rgba(124, 140, 255, .22);
+  color: #C7D0FF;
+}
+html[data-theme="dark"] .wiki-edge-toggle {
+  background: #1E2742;
+  border-color: #3A4A78;
+  color: #C5D1F5;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, .55);
+}
+html[data-theme="dark"] .wiki-edge-toggle:hover {
+  background: #283459;
+  color: #fff;
+  border-color: var(--primary);
+}
+html[data-theme="dark"].tree-collapsed .wiki-edge-toggle {
+  background: #5E6CEB;
+  border-color: #5E6CEB;
+  color: #fff;
+}
+html[data-theme="dark"] .fs-col {
+  background: rgba(255, 255, 255, .025);
+  border-color: #273354;
+}
+html[data-theme="dark"] .fs-table th {
+  background: #1E2843;
+  color: #EEF2FF;
+}
+html[data-theme="dark"] .fs-table td:first-child {
+  background: #182036;
+  color: #EEF2FF;
+}
+html[data-theme="dark"] .fs-table th:first-child {
+  background: #1E2843;
+}
+html[data-theme="dark"] .toc__link { color: #9BA9C9; }
+html[data-theme="dark"] .toc__link:hover { color: #EEF2FF; background: rgba(139,155,255,.1); }
+html[data-theme="dark"] .toc__link.is-active {
+  background: rgba(124, 140, 255, .2);
+  color: #C7D0FF;
+}
+html[data-theme="dark"] .toc.has-overflow::after {
+  background: linear-gradient(to bottom, transparent, #182036);
+}
+html[data-theme="dark"] .crumb,
+html[data-theme="dark"] .crumb a { color: #94A3C4; }
+html[data-theme="dark"] .crumb__cur { color: #E2E9FF; }
+html[data-theme="dark"] .tag-inline {
+  background: rgba(139, 155, 255, .16);
+  color: #C4CEFF;
+}
+html[data-theme="dark"] .tag-inline.s-mint {
+  background: rgba(93, 226, 198, .15);
+  color: #8CF0DA;
+}
+html[data-theme="dark"] .doc-pager__link {
+  background: #182036;
+  border-color: #283454;
+}
+html[data-theme="dark"] .hub-float__bar,
+html[data-theme="dark"] .hub-float__sheet,
+html[data-theme="dark"] .wiki-drawer {
+  background: #182036;
+  border-color: #2E3C63;
+}
+
+/* ===================== 顶栏升级：双主模块页签 + 一框同搜 ===================== */
+.shell {
+  max-width: 1420px;
+  transition: max-width .22s ease, border-radius .22s ease;
+}
+
+.nav__module-tabs {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 3px;
+  margin-left: 6px;
+  border-radius: 12px;
+  background: var(--wiki-gray-bg);
+  border: 1px solid var(--line);
+}
+.nav__tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 9px;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-family: var(--font-zh);
+  font-size: 13.5px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all .15s ease;
+}
+.nav__tab:hover { color: var(--ink); }
+.nav__tab.is-active {
+  background: var(--card);
+  color: var(--primary-d);
+  box-shadow: 0 2px 8px -2px rgba(30, 42, 58, .12);
+}
+.nav__tab-pill {
+  font-size: 10.5px;
+  font-weight: 800;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--primary-d);
+}
+
+.search-trigger {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  height: 38px;
+  padding: 0 10px 0 13px;
+  min-width: 268px;
+  border-radius: 11px;
+  border: 1.5px solid #B9C6F2;
+  background: #FFFFFF;
+  color: #364362;
+  box-shadow: 0 3px 12px -4px rgba(97, 113, 240, .22), inset 0 1px 0 rgba(255, 255, 255, .9);
+  font-family: var(--font-zh);
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color .15s, box-shadow .15s, transform .12s;
+}
+.search-trigger svg {
+  color: var(--primary-d);
+  flex: none;
+}
+.search-trigger:hover {
+  border-color: var(--primary-d);
+  box-shadow: 0 6px 18px -5px rgba(97, 113, 240, .38);
+  color: var(--ink);
+}
+html[data-theme="dark"] .search-trigger {
+  background: #1B2440;
+  border-color: #46588E;
+  color: #DCE5FF;
+  box-shadow: 0 4px 14px -4px rgba(0, 0, 0, .5);
+}
+html[data-theme="dark"] .search-trigger svg {
+  color: #9DA9FF;
+}
+html[data-theme="dark"] .search-trigger__kbd {
+  background: #27345B;
+  border-color: #3E4F82;
+  color: #C8D2FF;
+}
+html[data-theme="dark"] .search-trigger:hover {
+  border-color: var(--primary);
+}
+.search-trigger__text {
+  flex: 1;
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.search-trigger__kbd {
+  font-family: var(--mono, monospace);
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: var(--accent-soft);
+  border: 1px solid var(--line-strong);
+  color: var(--primary-d);
+}
+
+/* 极简地球图标语言切换器（低调精致，与旁边太阳/月亮图标同尺寸同质感，绝不抢搜索框视觉焦点） */
+.lang-globe {
+  position: relative;
+}
+.lang-globe summary {
+  list-style: none;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: #F3F6FD;
+  color: var(--muted);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  transition: .15s;
+}
+.lang-globe summary::-webkit-details-marker { display: none; }
+.lang-globe summary:hover,
+.lang-globe[open] summary {
+  color: var(--primary-d);
+  border-color: #C9D3F5;
+  background: #fff;
+}
+html[data-theme="dark"] .lang-globe summary {
+  background: #1B233B;
+  border-color: var(--line);
+  color: var(--muted);
+}
+html[data-theme="dark"] .lang-globe summary:hover,
+html[data-theme="dark"] .lang-globe[open] summary {
+  color: var(--primary);
+  border-color: var(--line-strong);
+  background: #232D4B;
+}
+.lang-globe__menu {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 60;
+  min-width: 148px;
+  margin: 0;
+  padding: 6px;
+  list-style: none;
+  border-radius: 13px;
+  background: var(--card);
+  border: 1px solid var(--line-strong);
+  box-shadow: var(--shadow-pop);
+}
+.lang-globe__item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ink);
+  font-family: var(--font-zh);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  text-align: left;
+}
+.lang-globe__item:hover {
+  background: var(--wiki-gray-bg);
+}
+.lang-globe__item.is-current {
+  background: var(--accent-soft);
+  color: var(--primary-d);
+  font-weight: 700;
+}
+
+/* ===================== 视图切换显隐控制 ===================== */
+.view-pane { display: none; }
+html[data-view="wiki-home"] .view-pane--wiki-home,
+html[data-view="wiki-doc"] .view-pane--wiki-doc,
+html[data-view="blog-home"] .view-pane--blog-home,
+html[data-view="blog-post"] .view-pane--blog-post {
+  display: block;
+}
+
+/* 处于博客视图（博客主页 / 博客文章页）时隐藏整个知识库三栏容器与手机知识库顶栏目录条 */
+html[data-view="blog-home"] #wiki-shell-area,
+html[data-view="blog-post"] #wiki-shell-area { display: none !important; }
+html[data-view="blog-home"] .wiki-mbar,
+html[data-view="blog-post"] .wiki-mbar { display: none !important; }
+
+/* ===================== 三套知识库布局方案 (Scheme A / B / C) ===================== */
+.wiki-page {
+  padding: 22px 28px 44px;
+}
+
+.wiki-grid {
+  display: grid;
+  grid-template-columns: var(--wiki-left-w, 306px) minmax(0, 1fr) 256px;
+  gap: 30px;
+  align-items: start;
+}
+
+/* 方案切换的专属区块显隐 */
+.only-scheme-a, .only-scheme-b, .only-scheme-c { display: none; }
+html[data-scheme="a"] .only-scheme-a { display: block; }
+html[data-scheme="b"] .only-scheme-b,
+html[data-scheme="d"] .only-scheme-b { display: block; }
+html[data-scheme="c"] .only-scheme-c,
+html[data-scheme="d"] .only-scheme-c { display: block; }
+
+/* Scheme A：左纯目录 + 吸底轻量关注；右 TOC + 创作中心卡 + 游戏推荐 */
+html[data-scheme="a"] .wiki-left__studio-top { display: none; }
+html[data-scheme="a"] .wiki-right__ad-slot { display: none; }
+
+/* Scheme B & D：双翼对称导流（左上紧凑创作中心+关注，左下目录树；右上 TOC，右下热门游戏+自定义广告轮播） */
+html[data-scheme="b"] .wiki-left__follow-foot,
+html[data-scheme="d"] .wiki-left__follow-foot { display: none; }
+html[data-scheme="b"] .wiki-right__studio-card,
+html[data-scheme="d"] .wiki-right__studio-card { display: none; }
+
+/* Scheme C & D：全站统一全幅无外框工作台（博客与知识库切换时顶栏 0 位移、无缩放跳动！） */
+html[data-scheme="c"] body.lumio-public,
+html[data-scheme="d"] body.lumio-public {
+  padding-top: 0 !important;
+  padding-left: 0 !important;
+  padding-right: 0 !important;
+  background: var(--card) !important;
+}
+html[data-scheme="c"] body.ui-public.lumio-public::before,
+html[data-scheme="c"] body.ui-public.lumio-public::after,
+html[data-scheme="d"] body.ui-public.lumio-public::before,
+html[data-scheme="d"] body.ui-public.lumio-public::after {
+  display: none;
+}
+html[data-scheme="c"] .shell,
+html[data-scheme="d"] .shell {
+  max-width: 100% !important;
+  border-radius: 0 !important;
+  border-left: 0 !important;
+  border-right: 0 !important;
+  border-top: 0 !important;
+  box-shadow: none !important;
+  min-height: 100vh;
+}
+html[data-scheme="c"] .nav,
+html[data-scheme="d"] .nav {
+  border-radius: 0 !important;
+  position: sticky;
+  top: 0;
+  z-index: 35;
+}
+/* 全幅模式下：技术博客主页与博客文章页同样放宽画布，居中舒展且顶栏零跳动 */
+html[data-scheme="c"] .view-pane--blog-home .body,
+html[data-scheme="d"] .view-pane--blog-home .body {
+  max-width: 1560px;
+  margin: 0 auto;
+  padding: 0 24px;
+}
+html[data-scheme="c"] .view-pane--blog-post .post-page,
+html[data-scheme="d"] .view-pane--blog-post .post-page {
+  max-width: 1520px;
+  margin: 0 auto;
+  padding: 24px 36px 56px;
+}
+html[data-scheme="c"] .view-pane--blog-post .hub-rail,
+html[data-scheme="d"] .view-pane--blog-post .hub-rail,
+html[data-scheme="c"] .view-pane--blog-post .post-rail,
+html[data-scheme="d"] .view-pane--blog-post .post-rail,
+html[data-scheme="c"] .view-pane--blog-home .home-hub__rail,
+html[data-scheme="d"] .view-pane--blog-home .home-hub__rail {
+  top: calc(var(--nav-h, 69px) + 22px);
+}
+html[data-scheme="c"]:not([data-view^="blog-"]) .wiki-page,
+html[data-scheme="d"]:not([data-view^="blog-"]) .wiki-page {
+  padding: 0;
+}
+html[data-scheme="c"]:not([data-view^="blog-"]) .wiki-grid,
+html[data-scheme="d"]:not([data-view^="blog-"]) .wiki-grid {
+  grid-template-columns: var(--wiki-left-w, 306px) minmax(0, 1fr) 276px;
+  gap: 0;
+}
+html[data-scheme="c"]:not([data-view^="blog-"]) .wiki-left,
+html[data-scheme="d"]:not([data-view^="blog-"]) .wiki-left {
+  position: sticky;
+  top: var(--nav-h, 69px);
+  height: calc(100vh - var(--nav-h, 69px));
+  padding: 14px 14px 16px;
+  border-right: 1px solid var(--line);
+  background: var(--wiki-gray-bg);
+  border-radius: 0;
+  overflow: visible;
+  z-index: 20;
+}
+html[data-scheme="c"]:not([data-view^="blog-"]) .wiki-left__panel,
+html[data-scheme="d"]:not([data-view^="blog-"]) .wiki-left__panel {
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  padding: 0;
+  flex: 1;
+  min-height: 0;
+  max-height: none;
+  overflow: hidden;
+}
+html[data-scheme="c"]:not([data-view^="blog-"]) .wiki-main,
+html[data-scheme="d"]:not([data-view^="blog-"]) .wiki-main {
+  padding: 28px 42px 56px;
+  max-width: 920px;
+  margin: 0 auto;
+  width: 100%;
+}
+html[data-scheme="c"]:not([data-view^="blog-"]) .wiki-right,
+html[data-scheme="d"]:not([data-view^="blog-"]) .wiki-right {
+  position: sticky;
+  top: var(--nav-h, 69px);
+  max-height: calc(100vh - var(--nav-h, 69px));
+  overflow-y: auto;
+  padding: 20px 22px 32px 0;
+}
+html[data-scheme="c"].tree-collapsed:not([data-view^="blog-"]) .wiki-grid,
+html[data-scheme="d"].tree-collapsed:not([data-view^="blog-"]) .wiki-grid {
+  grid-template-columns: 12px minmax(0, 1fr) 276px;
+}
+html[data-scheme="c"].tree-collapsed:not([data-view^="blog-"]) .wiki-left,
+html[data-scheme="d"].tree-collapsed:not([data-view^="blog-"]) .wiki-left {
+  padding: 0;
+  background: var(--wiki-gray-bg);
+  border-right: 1px solid var(--line);
+}
+html.tree-collapsed:not([data-view^="blog-"]) .wiki-left > :not(.wiki-edge-toggle) {
+  display: none !important;
+}
+html.tree-collapsed[data-scheme="a"]:not([data-view^="blog-"]) .wiki-grid,
+html.tree-collapsed[data-scheme="b"]:not([data-view^="blog-"]) .wiki-grid {
+  grid-template-columns: 12px minmax(0, 1fr) 256px;
+  gap: 18px;
+}
+html.tree-collapsed[data-scheme="a"]:not([data-view^="blog-"]) .wiki-left,
+html.tree-collapsed[data-scheme="b"]:not([data-view^="blog-"]) .wiki-left {
+  min-height: 220px;
+  border-right: 1px dashed var(--line-strong);
+}
+
+/* 传统飞书/语雀/GitBook 式「分界线骑跨折叠把手」：收起与展开永远在同一高度的左栏边缘！ */
+.wiki-edge-toggle {
+  position: absolute;
+  top: 22px;
+  right: -13px;
+  z-index: 32;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border-radius: 50%;
+  border: 1px solid var(--line-strong);
+  background: var(--card);
+  color: var(--muted);
+  box-shadow: 0 3px 10px -2px rgba(30, 42, 58, .2);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  cursor: pointer;
+  font-family: var(--font-zh);
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+  transition: transform .15s ease, border-color .15s ease, color .15s ease, background .15s ease, box-shadow .15s ease;
+}
+.wiki-edge-toggle:hover {
+  border-color: var(--primary);
+  color: var(--primary-d);
+  background: var(--card);
+  transform: scale(1.08);
+  box-shadow: 0 6px 16px -3px rgba(97, 113, 240, .4);
+}
+.wiki-edge-toggle__txt {
+  display: none;
+}
+.wiki-edge-toggle svg {
+  transition: transform .18s ease;
+}
+/* 收起状态下：原地变成贴在屏幕最左边缘的醒目半圆胶囊把手「目录 ›」 */
+html.tree-collapsed .wiki-edge-toggle {
+  left: 0;
+  right: auto;
+  width: auto;
+  height: 32px;
+  padding: 0 11px 0 8px;
+  border-radius: 0 999px 999px 0;
+  border-left: 0;
+  background: var(--primary-d);
+  border-color: var(--primary-d);
+  color: #fff;
+  box-shadow: 0 6px 18px -4px rgba(97, 113, 240, .65);
+}
+html.tree-collapsed .wiki-edge-toggle:hover {
+  transform: translateX(2px);
+  filter: brightness(1.06);
+  color: #fff;
+  background: var(--primary-d);
+}
+html.tree-collapsed .wiki-edge-toggle svg {
+  transform: rotate(180deg);
+}
+html.tree-collapsed .wiki-edge-toggle__txt {
+  display: inline;
+}
+html[data-scheme="c"] .wiki-left__studio-top { display: none; }
+
+/* ===================== 左栏：飞书式多级知识库目录树 + 可拖拽调宽手柄 ===================== */
+.wiki-left {
+  position: sticky;
+  top: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+/* 右侧边缘拖拽调宽分隔条（像飞书 / VS Code 一样自由拉宽看完整长标题，双击恢复默认宽度） */
+.wiki-resizer {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  right: 0;
+  width: 8px;
+  cursor: col-resize;
+  z-index: 25;
+  user-select: none;
+  touch-action: none;
+}
+.wiki-resizer::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  right: 0;
+  width: 2.5px;
+  background: transparent;
+  transition: background .14s ease;
+}
+.wiki-resizer::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  right: 1px;
+  transform: translateY(-50%);
+  width: 5px;
+  height: 40px;
+  border-radius: 999px;
+  background: var(--line-strong);
+  opacity: 0;
+  transition: opacity .14s ease, background .14s ease;
+}
+.wiki-resizer:hover::before,
+body.is-resizing-wiki .wiki-resizer::before {
+  background: var(--primary);
+}
+.wiki-resizer:hover::after,
+body.is-resizing-wiki .wiki-resizer::after {
+  opacity: 1;
+  background: var(--primary);
+}
+body.is-resizing-wiki {
+  cursor: col-resize !important;
+  user-select: none !important;
+}
+
+.wiki-left__panel {
+  display: flex;
+  flex-direction: column;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 14px 12px 12px;
+  max-height: calc(100vh - 44px);
+}
+html[data-scheme="b"] .wiki-left__panel {
+  max-height: calc(100vh - 210px);
+}
+
+.wiki-space-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 2px 4px 10px;
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 10px;
+}
+.wiki-space-badge {
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  background: linear-gradient(145deg, #F3E8FF, #E0E7FF);
+  border: 1px solid #D8B4FE;
+  color: #7E22CE;
+  font-weight: 900;
+  font-size: 15px;
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+html[data-theme="dark"] .wiki-space-badge {
+  background: linear-gradient(145deg, #3B2363, #25305E);
+  border-color: #5C3D99;
+  color: #E9D5FF;
+}
+.wiki-space-meta { min-width: 0; flex: 1; }
+.wiki-space-title {
+  font-size: 13.5px;
+  font-weight: 800;
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.wiki-space-sub {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--primary-d);
+  background: var(--accent-soft);
+  padding: 1px 6px;
+  border-radius: 5px;
+  margin-top: 2px;
+}
+
+.wiki-filter {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: 33px;
+  padding: 0 10px;
+  border-radius: 9px;
+  background: var(--wiki-gray-bg);
+  border: 1px solid var(--line);
+  margin-bottom: 10px;
+  flex: none;
+}
+.wiki-filter input {
+  border: 0;
+  background: transparent;
+  outline: none;
+  width: 100%;
+  font-size: 12.5px;
+  color: var(--ink);
+  font-family: var(--font-zh);
+}
+.wiki-filter input::placeholder { color: var(--faint); }
+
+.wiki-tree {
+  flex: 1;
+  overflow-y: auto;
+  padding-right: 2px;
+  font-size: 13px;
+}
+.wiki-tree ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.wiki-tree ul ul {
+  margin-left: 9px;
+  padding-left: 6px;
+  border-left: 1px solid var(--line);
+}
+.wiki-node {
+  margin: 2px 0;
+}
+.wiki-node__row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 7px;
+  border-radius: 8px;
+  color: var(--ink);
+  cursor: pointer;
+  transition: background .12s, color .12s;
+  user-select: none;
+}
+.wiki-node__row:hover {
+  background: var(--wiki-gray-bg);
+}
+.wiki-node__row.is-active {
+  background: var(--accent-soft);
+  color: var(--primary-d);
+  font-weight: 700;
+}
+.wiki-node__caret {
+  width: 18px;
+  height: 18px;
+  border: 0;
+  padding: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--faint);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  flex: none;
+  transition: transform .15s ease, background .12s;
+}
+.wiki-node__caret:hover {
+  background: rgba(124, 140, 255, .16);
+  color: var(--primary-d);
+}
+.wiki-node.is-open > .wiki-node__row .wiki-node__caret {
+  transform: rotate(90deg);
+}
+.wiki-node:not(.is-open) > ul {
+  display: none;
+}
+.wiki-node__leaf-pad {
+  width: 18px;
+  flex: none;
+}
+.wiki-node__label {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  line-height: 1.4;
+}
+
+/* 左栏吸底轻量关注/社群卡（Scheme A & C） */
+.wiki-left__follow-foot {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px dashed var(--line);
+  flex: none;
+}
+.follow-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 10px;
+  border-radius: 11px;
+  background: linear-gradient(135deg, rgba(124,140,255,.12), rgba(93,226,198,.14));
+  border: 1px solid var(--line-strong);
+}
+.follow-strip__txt {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ink);
+  line-height: 1.3;
+}
+.follow-strip__txt small {
+  display: block;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--muted);
+  margin-top: 2px;
+}
+.follow-strip__btns {
+  display: flex;
+  gap: 5px;
+  flex: none;
+}
+.follow-pill {
+  padding: 5px 9px;
+  border-radius: 8px;
+  font-size: 11.5px;
+  font-weight: 700;
+  text-decoration: none;
+  background: var(--primary-d);
+  color: #fff;
+  white-space: nowrap;
+}
+.follow-pill--ghost {
+  background: var(--card);
+  color: var(--ink);
+  border: 1px solid var(--line);
+}
+
+/* Scheme B 左上紧凑导流卡 */
+.hub-card--compact {
+  padding: 13px 13px 12px;
+}
+.hub-card--compact .hub-card__title {
+  font-size: 15.5px;
+  margin: 8px 0 10px;
+}
+
+/* ===================== 中栏：飞书级富组件正文 ===================== */
+.wiki-main {
+  min-width: 0;
+}
+
+.wiki-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+.wiki-toolbar .crumb { margin: 0; }
+
+.wiki-ai-bar {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.ai-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 30px;
+  padding: 0 10px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--card);
+  color: var(--ink);
+  font-family: var(--font-zh);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  text-decoration: none;
+  transition: all .15s;
+}
+.ai-btn:hover {
+  border-color: var(--primary);
+  color: var(--primary-d);
+  background: var(--accent-soft);
+}
+.ai-btn--copied {
+  border-color: #2EA121 !important;
+  color: #2EA121 !important;
+  background: var(--wiki-green-bg) !important;
+}
+
+.wiki-doc-header {
+  margin-bottom: 22px;
+}
+.wiki-doc-title {
+  font-size: 32px;
+  line-height: 1.22;
+  font-weight: 800;
+  letter-spacing: -0.015em;
+  color: var(--ink);
+  margin: 0 0 12px;
+}
+.wiki-doc-lead {
+  font-size: 15.5px;
+  line-height: 1.72;
+  color: var(--ink);
+  margin: 0;
+}
+.wiki-meta-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  font-size: 12.5px;
+  color: var(--muted);
+  margin-top: 10px;
+}
+
+/* 四级核验状态胶囊 */
+.status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.status-pill--verified { background: var(--wiki-green-bg); color: var(--wiki-green-ink); border: 1px solid var(--wiki-green-bd); }
+.status-pill--official { background: var(--wiki-amber-bg); color: var(--wiki-amber-ink); border: 1px solid var(--wiki-amber-bd); }
+.status-pill--pending  { background: var(--wiki-blue-bg);  color: var(--wiki-blue-ink);  border: 1px solid var(--wiki-blue-bd); }
+
+/* ① 飞书多色系 Emoji Callout (1:1 还原截图圆角、柔和填充与左图标) */
+.fs-callout {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 16px 18px;
+  border-radius: 12px;
+  border: 1px solid var(--wiki-gray-bd);
+  background: var(--wiki-gray-bg);
+  margin: 16px 0;
+  line-height: 1.68;
+  font-size: 14.5px;
+  color: var(--ink);
+}
+.fs-callout--purple { background: var(--wiki-purple-bg); border-color: var(--wiki-purple-bd); }
+.fs-callout--green  { background: var(--wiki-green-bg);  border-color: var(--wiki-green-bd); }
+.fs-callout--blue   { background: var(--wiki-blue-bg);   border-color: var(--wiki-blue-bd); }
+.fs-callout--amber  { background: var(--wiki-amber-bg);  border-color: var(--wiki-amber-bd); }
+
+.fs-callout__emoji {
+  font-size: 20px;
+  line-height: 1.35;
+  flex: none;
+  user-select: none;
+}
+.fs-callout__body {
+  min-width: 0;
+  flex: 1;
+}
+.fs-callout__title {
+  font-size: 15.5px;
+  font-weight: 800;
+  color: var(--ink);
+  margin: 0 0 8px;
+}
+.fs-callout__body p {
+  margin: 0 0 10px;
+}
+.fs-callout__body p:last-child {
+  margin-bottom: 0;
+}
+.fs-callout__list {
+  margin: 8px 0 0;
+  padding-left: 18px;
+}
+.fs-callout__list li {
+  margin: 7px 0;
+}
+
+/* ② 飞书多列分栏容器 (::: columns / ::: col，完美还原截图双栏卡片+底部按钮) */
+.fs-columns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  margin: 18px 0;
+  align-items: stretch;
+}
+.fs-col {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 12px;
+  border-radius: 14px;
+  background: var(--wiki-gray-bg);
+  border: 1px solid var(--line);
+  min-width: 0;
+}
+.fs-col > .fs-callout {
+  margin: 0;
+  flex: 1;
+}
+
+/* ③ 飞书实心行动按钮 (Action Button) */
+.fs-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  align-self: flex-start;
+  padding: 8px 16px;
+  border-radius: 9px;
+  font-family: var(--font-zh);
+  font-size: 13.5px;
+  font-weight: 700;
+  text-decoration: none !important;
+  border: 0;
+  cursor: pointer;
+  transition: transform .12s, filter .12s;
+}
+.fs-btn:hover { transform: translateY(-1px); filter: brightness(1.05); }
+.fs-btn--green {
+  background: var(--wiki-btn-green);
+  color: #fff !important;
+  box-shadow: 0 6px 14px -6px rgba(46, 161, 33, .65);
+}
+.fs-btn--primary {
+  background: linear-gradient(135deg, var(--primary), var(--primary-d));
+  color: #fff !important;
+  box-shadow: 0 6px 14px -6px rgba(97, 113, 240, .65);
+}
+
+/* ④ 飞书行内文档引用 (📄 Cite Link + 悬停预览，天然支持多行折行不断裂) */
+.fs-cite {
+  display: inline;
+  padding: 1px 5px 1px 3px;
+  border-radius: 5px;
+  color: #245BDB;
+  background: transparent;
+  font-weight: 600;
+  text-decoration: none;
+  transition: background .12s, color .12s;
+  cursor: pointer;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+html[data-theme="dark"] .fs-cite {
+  color: #8AB4FF;
+}
+.fs-cite:hover {
+  background: var(--wiki-cite-bg-h);
+  text-decoration: none;
+}
+.fs-cite__icon {
+  display: inline-block;
+  width: 15px;
+  height: 15px;
+  margin-right: 2px;
+  color: currentColor;
+  vertical-align: -3px;
+}
+
+/* ⑤ 增强型宽表格（横向滚动 + 首列固定 + 状态胶囊） */
+.fs-table-wrap {
+  margin: 18px 0;
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  overflow-x: auto;
+  background: var(--card);
+  box-shadow: 0 2px 10px -6px rgba(30, 42, 58, .12);
+}
+.fs-table {
+  width: 100%;
+  min-width: 660px;
+  border-collapse: collapse;
+  font-size: 13.5px;
+}
+.fs-table th,
+.fs-table td {
+  padding: 11px 14px;
+  text-align: left;
+  border-bottom: 1px solid var(--line);
+  vertical-align: middle;
+}
+.fs-table th {
+  background: var(--wiki-gray-bg);
+  font-weight: 800;
+  color: var(--ink);
+  white-space: nowrap;
+}
+.fs-table tr:last-child td { border-bottom: 0; }
+.fs-table th:first-child,
+.fs-table td:first-child {
+  position: sticky;
+  left: 0;
+  background: var(--card);
+  font-weight: 700;
+  z-index: 1;
+  box-shadow: 2px 0 6px -3px rgba(30, 42, 58, .08);
+}
+.fs-table th:first-child { background: var(--wiki-gray-bg); }
+
+/* ⑥ 自动子页面目录卡片网格 (::: subpages) */
+.fs-subpages {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin: 16px 0 8px;
+}
+.fs-subcard {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 14px;
+  border-radius: 13px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  text-decoration: none;
+  color: inherit;
+  transition: border-color .15s, transform .15s, box-shadow .15s;
+  cursor: pointer;
+}
+.fs-subcard:hover {
+  border-color: var(--primary);
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-card);
+}
+.fs-subcard__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--muted);
+}
+.fs-subcard__title {
+  font-size: 14.5px;
+  font-weight: 800;
+  color: var(--ink);
+}
+.fs-subcard__desc {
+  font-size: 12.5px;
+  color: var(--muted);
+  line-height: 1.5;
+}
+
+/* ⑦ 文末「知识库 ↔ 技术博客」双向回链联动区 */
+.wiki-blog-bridge {
+  margin-top: 32px;
+  padding: 18px 20px;
+  border-radius: 16px;
+  background: linear-gradient(145deg, var(--wiki-gray-bg), var(--card));
+  border: 1px solid var(--line-strong);
+}
+.wiki-blog-bridge__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+.wiki-blog-bridge__title {
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--ink);
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.wiki-blog-bridge__grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.bridge-card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 11px 13px;
+  border-radius: 11px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  text-decoration: none;
+  color: inherit;
+  cursor: pointer;
+  transition: border-color .15s;
+}
+.bridge-card:hover { border-color: var(--primary); }
+.bridge-card__tag {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--primary-d);
+}
+.bridge-card__t {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--ink);
+}
+.bridge-card__m {
+  font-size: 11.5px;
+  color: var(--faint);
+}
+
+/* ===================== 右栏：大纲 TOC (支持 25+ 超长大纲智能折叠 & 内滚跟随) + 商业化导流位 ===================== */
+.wiki-right {
+  position: sticky;
+  top: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+.wiki-right .toc {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  padding-bottom: 10px;
+}
+.toc__head-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+.toc__head-row .side-card__title {
+  margin: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.toc__count {
+  font-family: var(--mono, monospace);
+  font-size: 11px;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--primary-d);
+}
+.toc__mode-btn {
+  border: 1px solid var(--line);
+  background: var(--wiki-gray-bg);
+  color: var(--muted);
+  font-family: var(--font-zh);
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 6px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all .12s;
+}
+.toc__mode-btn:hover {
+  color: var(--primary-d);
+  border-color: var(--primary);
+}
+.wiki-right .toc__list {
+  max-height: clamp(190px, 31vh, 290px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-right: 4px;
+  scrollbar-width: thin;
+  scroll-behavior: smooth;
+}
+.toc.has-overflow::after {
+  content: "";
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: 8px;
+  height: 22px;
+  pointer-events: none;
+  background: linear-gradient(to bottom, transparent, var(--card));
+  border-radius: 0 0 12px 12px;
+}
+.toc.is-at-bottom::after {
+  opacity: 0;
+}
+.toc-group {
+  margin-bottom: 2px;
+}
+.toc-group__subs {
+  padding-left: 11px;
+  margin-left: 7px;
+  border-left: 1.5px solid var(--line);
+  display: block;
+}
+/* 智能折叠模式下：非当前阅读章节的 H3 子标题自动收起，保持大纲骨架清爽且不挤走下方广告 */
+.toc.is-smart-fold .toc-group:not(.is-active-group) .toc-group__subs {
+  display: none;
+}
+.toc-group__h2 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+}
+.toc-group__sub-badge {
+  display: none;
+  font-family: var(--mono, monospace);
+  font-size: 10px;
+  color: var(--faint);
+  background: var(--wiki-gray-bg);
+  padding: 0 5px;
+  border-radius: 999px;
+  flex: none;
+}
+.toc.is-smart-fold .toc-group:not(.is-active-group) .toc-group__sub-badge {
+  display: inline-block;
+}
+
+/* 手机抽屉顶部「知识库目录 / 本页大纲」双页签切换 */
+.drawer-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  padding: 3px;
+  margin-bottom: 10px;
+  border-radius: 10px;
+  background: var(--wiki-gray-bg);
+  border: 1px solid var(--line);
+  flex: none;
+}
+.drawer-tab {
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-family: var(--font-zh);
+  font-size: 12.5px;
+  font-weight: 700;
+  padding: 6px 8px;
+  border-radius: 7px;
+  cursor: pointer;
+}
+.drawer-tab.is-active {
+  background: var(--card);
+  color: var(--primary-d);
+  box-shadow: 0 1px 4px rgba(0,0,0,.08);
+}
+.wiki-ad-card {
+  position: relative;
+  padding: 14px;
+  border-radius: var(--radius);
+  background: linear-gradient(145deg, #FFF7EB 0%, #FFFDF9 100%);
+  border: 1px solid #F6D59E;
+  color: var(--ink);
+}
+html[data-theme="dark"] .wiki-ad-card {
+  background: linear-gradient(145deg, #2B2218 0%, #1B1E2E 100%);
+  border-color: #5C4626;
+}
+.wiki-ad-card__badge {
+  display: inline-block;
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(243, 154, 71, .2);
+  color: #B85D00;
+  margin-bottom: 7px;
+}
+html[data-theme="dark"] .wiki-ad-card__badge { color: #FFB86B; }
+.wiki-ad-card__title {
+  font-size: 14px;
+  font-weight: 800;
+  margin-bottom: 4px;
+}
+.wiki-ad-card__desc {
+  font-size: 12px;
+  color: var(--muted);
+  line-height: 1.5;
+  margin-bottom: 10px;
+}
+.wiki-ad-card__cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12.5px;
+  font-weight: 800;
+  color: #B85D00;
+  text-decoration: none;
+}
+html[data-theme="dark"] .wiki-ad-card__cta { color: #FFB86B; }
+
+/* ===================== 悬停文档摘要预览气泡 (Inline Link Preview) ===================== */
+.cite-popover {
+  position: fixed;
+  z-index: 60;
+  width: 310px;
+  padding: 13px 15px;
+  border-radius: 14px;
+  background: var(--card);
+  border: 1px solid var(--line-strong);
+  box-shadow: var(--shadow-pop);
+  pointer-events: none;
+  opacity: 0;
+  transform: translateY(6px);
+  transition: opacity .14s ease, transform .14s ease;
+}
+.cite-popover.is-open {
+  opacity: 1;
+  transform: translateY(0);
+}
+.cite-popover__path {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--primary-d);
+  margin-bottom: 4px;
+}
+.cite-popover__title {
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--ink);
+  margin-bottom: 6px;
+}
+.cite-popover__desc {
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: var(--muted);
+}
+
+/* ===================== 一框同搜 (Blog + 知识库混合搜索 Modal) ===================== */
+.search-modal-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  background: rgba(16, 23, 38, .48);
+  backdrop-filter: blur(4px);
+  display: none;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 72px 16px 24px;
+}
+.search-modal-scrim.is-open { display: flex; }
+.search-modal {
+  width: 100%;
+  max-width: 640px;
+  border-radius: 20px;
+  background: var(--card);
+  border: 1px solid var(--line-strong);
+  box-shadow: var(--shadow-pop);
+  overflow: hidden;
+}
+.search-modal__bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 18px;
+  border-bottom: 1px solid var(--line);
+}
+.search-modal__bar input {
+  flex: 1;
+  border: 0;
+  background: transparent;
+  outline: none;
+  font-size: 15.5px;
+  font-weight: 600;
+  color: var(--ink);
+  font-family: var(--font-zh);
+}
+.search-modal__tabs {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 10px 18px;
+  background: var(--wiki-gray-bg);
+  border-bottom: 1px solid var(--line);
+}
+.search-scope-btns { display: flex; gap: 6px; }
+.scope-btn {
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--card);
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.scope-btn.is-active {
+  background: var(--primary-d);
+  border-color: var(--primary-d);
+  color: #fff;
+}
+.search-quick-chips {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11.5px;
+  color: var(--muted);
+}
+.quick-chip {
+  border: 0;
+  background: var(--accent-soft);
+  color: var(--primary-d);
+  padding: 2px 8px;
+  border-radius: 6px;
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.search-modal__list {
+  max-height: 360px;
+  overflow-y: auto;
+  padding: 10px;
+}
+.s-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 11px 12px;
+  border-radius: 12px;
+  cursor: pointer;
+  transition: background .12s;
+}
+.s-item:hover { background: var(--wiki-gray-bg); }
+.s-item__badge {
+  flex: none;
+  padding: 3px 8px;
+  border-radius: 7px;
+  font-size: 11px;
+  font-weight: 800;
+  margin-top: 2px;
+}
+.s-item__badge--wiki { background: var(--wiki-blue-bg); color: var(--wiki-blue-ink); }
+.s-item__badge--blog { background: var(--wiki-purple-bg); color: var(--wiki-purple-ink); }
+.s-item__title { font-size: 14px; font-weight: 800; color: var(--ink); }
+.s-item__snippet { font-size: 12.5px; color: var(--muted); margin-top: 3px; line-height: 1.5; }
+.s-item mark { background: rgba(255, 184, 107, .45); color: inherit; padding: 0 2px; border-radius: 3px; }
+
+/* ===================== 多渠道订阅弹窗 & 文末邮件订阅条 (Email + 微信/QQ/飞书/Discord Bot) ===================== */
+.sub-inline-card {
+  margin-top: 24px;
+  padding: 18px 20px;
+  border-radius: 16px;
+  background: linear-gradient(135deg, rgba(124, 140, 255, .10) 0%, rgba(93, 226, 198, .12) 100%);
+  border: 1px solid var(--line-strong);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.sub-inline__top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.sub-inline__title {
+  font-size: 15.5px;
+  font-weight: 800;
+  color: var(--ink);
+  margin: 0 0 4px;
+}
+.sub-inline__desc {
+  font-size: 12.5px;
+  color: var(--muted);
+  margin: 0;
+}
+.sub-form-row {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.sub-email-input {
+  flex: 1;
+  min-width: 200px;
+  height: 38px;
+  padding: 0 13px;
+  border-radius: 10px;
+  border: 1px solid var(--line-strong);
+  background: var(--card);
+  color: var(--ink);
+  font: inherit;
+  font-size: 13.5px;
+  outline: none;
+}
+.sub-email-input:focus {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+.sub-submit-btn {
+  height: 38px;
+  padding: 0 18px;
+  border-radius: 10px;
+  border: 0;
+  background: linear-gradient(135deg, var(--primary), var(--primary-d));
+  color: #fff;
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.sub-channels-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.sub-chan-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--card);
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  text-decoration: none;
+  transition: border-color .12s, color .12s;
+}
+.sub-chan-pill:hover {
+  border-color: var(--primary);
+  color: var(--primary-d);
+}
+
+/* 订阅中心 Modal */
+.sub-modal-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 72;
+  background: rgba(16, 23, 38, .5);
+  backdrop-filter: blur(4px);
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+.sub-modal-scrim.is-open { display: flex; }
+.sub-modal {
+  width: 100%;
+  max-width: 520px;
+  border-radius: 22px;
+  background: var(--card);
+  border: 1px solid var(--line-strong);
+  box-shadow: var(--shadow-pop);
+  padding: 22px 24px;
+}
+.sub-modal__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 6px;
+}
+.sub-modal__title {
+  font-size: 18px;
+  font-weight: 800;
+  color: var(--ink);
+}
+.sub-check-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 10px 0 12px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--ink);
+}
+.sub-check-group label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  cursor: pointer;
+}
+.sub-bot-tabs {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin: 14px 0 10px;
+}
+.sub-bot-tab {
+  padding: 6px 11px;
+  border-radius: 9px;
+  border: 1px solid var(--line);
+  background: var(--wiki-gray-bg);
+  color: var(--muted);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.sub-bot-tab.is-active {
+  background: var(--accent-soft);
+  border-color: var(--primary);
+  color: var(--primary-d);
+}
+.sub-bot-box {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 13px 14px;
+  border-radius: 14px;
+  background: var(--wiki-gray-bg);
+  border: 1px solid var(--line);
+}
+.sub-qr-mock {
+  width: 68px;
+  height: 68px;
+  border-radius: 10px;
+  background: var(--card);
+  border: 1px solid var(--line-strong);
+  display: grid;
+  place-items: center;
+  font-size: 26px;
+  flex: none;
+}
+
+/* ===================== 移动端响应式 & 目录抽屉 ===================== */
+.wiki-mbar {
+  display: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 14px;
+  border-bottom: 1px solid var(--line);
+  background: var(--wiki-gray-bg);
+  position: sticky;
+  top: 0;
+  z-index: 25;
+}
+.wiki-mbar__btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 11px;
+  border-radius: 9px;
+  border: 1px solid var(--line);
+  background: var(--card);
+  color: var(--ink);
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.wiki-mbar__cur {
+  flex: 1;
+  min-width: 0;
+  font-size: 12px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* 移动端知识库目录侧滑抽屉 */
+.wiki-drawer-scrim {
+  display: none;
+  position: fixed;
+  inset: 0;
+  z-index: 55;
+  background: rgba(15, 23, 42, .45);
+}
+.wiki-drawer-scrim.is-open { display: block; }
+.wiki-drawer {
+  position: fixed;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: min(84vw, 316px);
+  z-index: 56;
+  background: var(--card);
+  border-right: 1px solid var(--line);
+  padding: 16px 14px 24px;
+  display: flex;
+  flex-direction: column;
+  transform: translateX(-104%);
+  transition: transform .22s ease;
+  box-shadow: var(--shadow-pop);
+}
+.wiki-drawer.is-open { transform: translateX(0); }
+
+/* Scheme C 手机端：底部悬浮条左侧合入 [☰ 目录] 单手拇指按钮 */
+.hub-float__tree-btn {
+  display: none;
+  flex: none;
+  height: 36px;
+  padding: 0 11px;
+  border-radius: 11px;
+  border: 1px solid var(--line-strong);
+  background: var(--wiki-gray-bg);
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+  align-items: center;
+  gap: 5px;
+}
+
+@media (max-width: 1180px) {
+  .wiki-grid,
+  html[data-scheme="c"]:not([data-view^="blog-"]) .wiki-grid,
+  html[data-scheme="d"]:not([data-view^="blog-"]) .wiki-grid {
+    grid-template-columns: var(--wiki-left-w, 272px) minmax(0, 1fr);
+  }
+  .wiki-right { display: none; }
+  .nav__sub-links, .nav__entry-badge { display: none; }
+}
+
+@media (max-width: 980px) {
+  .ui-public__nav.nav > * { order: initial !important; }
+}
+
+@media (max-width: 900px) {
+  body.ui-public.lumio-public {
+    padding: 8px 8px 92px !important;
+  }
+  .shell {
+    max-width: 100%;
+    border-radius: 20px;
+    overflow-x: clip;
+  }
+  .ui-public__nav.nav {
+    flex-wrap: nowrap !important;
+    padding: 10px 12px !important;
+    gap: 6px !important;
+  }
+  .ui-public__brand .lumio-mark { width: 32px; height: 32px; }
+  .lumio-word, .nav__ext-link, .nav__studio, .lang-select { display: none !important; }
+  .nav__module-tabs { margin-left: 2px; padding: 2px; }
+  .nav__tab { padding: 5px 9px; font-size: 12.5px; gap: 4px; }
+  .wiki-mbar { display: flex; }
+  /* Scheme C & D 在手机端把目录入口融合到底部单手悬浮坞（仅知识库页面显示 [☰ 目录]，博客页保持清爽！） */
+  html[data-scheme="c"] .wiki-mbar,
+  html[data-scheme="d"] .wiki-mbar { display: none; }
+  html[data-scheme="c"]:not([data-view^="blog-"]) .hub-float__tree-btn,
+  html[data-scheme="d"]:not([data-view^="blog-"]) .hub-float__tree-btn { display: inline-flex; }
+  html[data-scheme="c"]:not([data-view^="blog-"]) .hub-float__bar > .lumio-mark,
+  html[data-scheme="d"]:not([data-view^="blog-"]) .hub-float__bar > .lumio-mark { display: none; }
+
+  .wiki-page,
+  html[data-scheme="c"]:not([data-view="blog-home"]) .wiki-main,
+  html[data-scheme="d"]:not([data-view="blog-home"]) .wiki-main {
+    padding: 14px 14px 32px;
+  }
+  .wiki-grid,
+  html[data-scheme="c"]:not([data-view="blog-home"]) .wiki-grid,
+  html[data-scheme="d"]:not([data-view="blog-home"]) .wiki-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .wiki-left, .wiki-right { display: none !important; }
+  .fs-columns { grid-template-columns: 1fr; }
+  .fs-subpages { grid-template-columns: 1fr; }
+  .wiki-blog-bridge__grid { grid-template-columns: 1fr; }
+  .wiki-doc-title { font-size: 22px; }
+  .fs-callout { padding: 13px 14px; gap: 10px; }
+  .search-trigger { min-width: 0; width: 34px; height: 34px; padding: 0; justify-content: center; flex: none; }
+  .search-trigger__text, .search-trigger__kbd { display: none; }
+  .icon-btn, .lang-globe summary { width: 34px; height: 34px; }
+}
+
+/* ===================== 原型控制器与设备模拟器 (上线时移除) ===================== */
+.proto-bar {
+  position: fixed;
+  left: 50%;
+  bottom: 12px;
+  transform: translateX(-50%);
+  z-index: 80;
+  display: flex;
+  flex-wrap: nowrap;
+  justify-content: center;
+  gap: 4px;
+  align-items: center;
+  padding: 6px 10px;
+  max-width: calc(100vw - 16px);
+  overflow-x: auto;
+  scrollbar-width: none;
+  border-radius: 14px;
+  background: rgba(20, 28, 44, .95);
+  backdrop-filter: blur(10px);
+  border: 1px solid rgba(255, 255, 255, .14);
+  color: #fff;
+  font-size: 11.5px;
+  box-shadow: 0 22px 50px -12px rgba(12, 18, 32, .65);
+}
+html.is-embed .proto-bar { display: none !important; }
+.proto-bar__group {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.proto-bar__label {
+  padding: 0 5px;
+  color: rgba(255, 255, 255, .55);
+  font-family: var(--mono, monospace);
+  font-size: 11px;
+  font-weight: 700;
+}
+.proto-bar button {
+  border: 0;
+  font: inherit;
+  font-weight: 700;
+  color: rgba(255, 255, 255, .86);
+  cursor: pointer;
+  background: rgba(255, 255, 255, .09);
+  padding: 5px 9px;
+  border-radius: 8px;
+  white-space: nowrap;
+  transition: background .12s, color .12s;
+}
+.proto-bar button:hover { background: rgba(255, 255, 255, .18); color: #fff; }
+.proto-bar button.is-on { background: #6171F0; color: #fff; }
+.proto-bar__sep { width: 1px; height: 18px; background: rgba(255, 255, 255, .16); margin: 0 3px; }
+
+.device-stage {
+  position: fixed;
+  inset: 0;
+  z-index: 75;
+  display: none;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 18px 20px 84px;
+  background: rgba(220, 228, 244, .92);
+  backdrop-filter: blur(8px);
+}
+html[data-theme="dark"] .device-stage {
+  background: rgba(10, 14, 24, .92);
+}
+.device-stage.is-on { display: flex; }
+.device__caption {
+  font-family: var(--mono, monospace);
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--muted);
+  margin-bottom: 10px;
+}
+.device {
+  width: 414px;
+  height: 868px;
+  flex: none;
+  border-radius: 50px;
+  padding: 12px;
+  background: #1B2436;
+  box-shadow: 0 30px 80px -24px rgba(15, 23, 42, .65), inset 0 0 0 2px rgba(255,255,255,.12);
+  transition: width .22s ease, height .22s ease, border-radius .22s ease;
+}
+.device.is-tablet {
+  width: 1024px;
+  height: 768px;
+  border-radius: 32px;
+}
+.device iframe {
+  width: 100%;
+  height: 100%;
+  border: 0;
+  border-radius: 38px;
+  background: #fff;
+  display: block;
+}
+.device.is-tablet iframe { border-radius: 24px; }
+
+/* 标注气泡 */
+.proto-note { display: none; }
+body.show-notes .proto-note {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  position: static !important;
+  white-space: normal !important;
+  max-width: 100%;
+  line-height: 1.35;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 800;
+  background: #FFB86B;
+  color: #3A2400;
+  box-shadow: 0 4px 12px -3px rgba(0, 0, 0, .28);
+  margin-bottom: 6px;
+}
+body.show-notes .proto-note b {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #3A2400;
+  color: #FFB86B;
+  display: inline-grid;
+  place-items: center;
+  font-size: 10px;
+}
+</style>
+</head>
+<body class="ui-public lumio-public show-notes">
+
+<div class="shell">
+  <!-- ===================== 统一顶栏：同一个网站，Blog / Wiki 双页签切换 + 一框同搜 ===================== -->
+  <nav class="ui-public__nav nav" aria-label="主导航">
+    <a href="#wiki-home" class="ui-public__brand brand" data-goto-view="wiki-home">
+      <svg class="lumio-mark" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="40" height="40" aria-hidden="true"><defs><linearGradient id="lumio-g-nav" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#6659db"/><stop offset="1" stop-color="#9aa6ff"/></linearGradient></defs><rect width="100" height="100" rx="29" fill="url(#lumio-g-nav)"/><rect x="25" y="22" width="16" height="16" rx="4" fill="#fff"/><rect x="25" y="42" width="16" height="16" rx="4" fill="#fff"/><rect x="25" y="62" width="16" height="16" rx="4" fill="#fff"/><rect x="45" y="62" width="16" height="16" rx="4" fill="#fff" fill-opacity=".6"/><rect x="65" y="62" width="16" height="16" rx="4" fill="#5de2c6"/><path d="M70 19C71.56 28.1 73.9 30.44 83 32C73.9 33.56 71.56 35.9 70 45C68.44 35.9 66.1 33.56 57 32C66.1 30.44 68.44 28.1 70 19Z" fill="#fff"/></svg>
+      <span class="lumio-word">Lumio<small>GAMES</small></span>
+    </a>
+
+    <!-- 核心：Blog 与 知识库 平级页签 -->
+    <div class="nav__module-tabs" role="tablist" aria-label="站点模块切换">
+      <button type="button" class="nav__tab" data-tab-target="blog-home" role="tab">
+        <span>📝 技术博客</span>
+      </button>
+      <button type="button" class="nav__tab is-active" data-tab-target="wiki-home" role="tab">
+        <span>📘 知识库 Wiki</span>
+      </button>
+    </div>
+
+    <div class="nav__spacer"></div>
+
+    <!-- 一框同时搜 Blog + 知识库（高辨识度搜索栏） -->
+    <button type="button" class="search-trigger" data-open-search aria-label="同时搜索博客与知识库">
+      <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="7" cy="7" r="4.5"></circle><path d="m10.5 10.5 3.2 3.2"></path></svg>
+      <span class="search-trigger__text">搜索知识库与博客…</span>
+      <span class="search-trigger__kbd">⌘K</span>
+    </button>
+
+    <a class="nav__ext-link" href="https://lumiogames.cn/?entry=wiki" target="_blank" rel="noopener">官网</a>
+    <a class="nav__studio" href="https://lumiogames.cn/studio/?entry=wiki" target="_blank" rel="noopener">
+      创作中心
+      <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8h10M9 4l4 4-4 4"/></svg>
+    </a>
+
+    <!-- 低调小巧的地球语言切换按钮（不抢搜索框视觉中心） -->
+    <details class="lang-globe" data-lang-menu>
+      <summary aria-label="切换语言" title="切换语言 / Switch Language">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9.2"/><path d="M2.8 12h18.4M12 2.8a14.2 14.2 0 0 1 0 18.4M12 2.8a14.2 14.2 0 0 0 0 18.4"/></svg>
+      </summary>
+      <ul class="lang-globe__menu">
+        <li><button type="button" class="lang-globe__item is-current" data-pick-lang="zh-CN"><span>简体中文</span><span>✓</span></button></li>
+        <li><button type="button" class="lang-globe__item" data-pick-lang="en"><span>English</span><span></span></button></li>
+        <li><button type="button" class="lang-globe__item" data-pick-lang="ja"><span>日本語</span><span></span></button></li>
+        <li><button type="button" class="lang-globe__item" data-pick-lang="ko"><span>한국어</span><span></span></button></li>
+      </ul>
+    </details>
+
+    <button type="button" class="icon-btn" id="ui-theme-toggle" aria-label="切换明暗主题" title="切换亮色 / 暗色模式">
+      <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="3"></circle><path d="M8 1.5V3M8 13v1.5M1.5 8H3M13 8h1.5M3.4 3.4l1 1M11.6 11.6l1 1M3.4 12.6l1-1M11.6 4.4l1-1"></path></svg>
+    </button>
+  </nav>
+
+  <!-- 手机端顶栏下方吸顶目录入口条（方案 A & B 显示，方案 C 合入底部单手坞） -->
+  <div class="wiki-mbar">
+    <button type="button" class="wiki-mbar__btn" data-open-drawer>
+      <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M2 4h12M2 8h12M2 12h8"/></svg>
+      <span>知识库目录</span>
+    </button>
+    <span class="wiki-mbar__cur" id="mobile-crumb-text">Vibe Games / 首页</span>
+    <button type="button" class="wiki-mbar__btn" data-open-search>🔍 同搜</button>
+  </div>
+
+  <!-- ===================== 主体区：知识库视图 vs 博客视图 ===================== -->
+  <main id="main-content" class="ui-public__main" role="main">
+
+    <!-- >>>>>>>>>>>> 知识库三栏容器（含 wiki-home 首页 与 wiki-doc 深度实战页） <<<<<<<<<<<< -->
+    <div class="wiki-page" id="wiki-shell-area">
+      <div class="wiki-grid">
+
+        <!-- ==================== 左栏：飞书式多级折叠目录树 ==================== -->
+        <aside class="wiki-left" aria-label="知识库目录导航">
+
+          <!-- 仅方案 B 显示：左上黄金位紧凑创作中心 + 点关注卡 -->
+          <div class="wiki-left__studio-top only-scheme-b">
+            <span class="proto-note"><b>B1</b>方案 B：左上承接开发者导流+关注</span>
+            <section class="hub-card hub-card--compact" aria-label="Lumio 创作中心">
+              <div class="hub-card__eyebrow">
+                <svg class="lumio-mark" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="24" height="24"><rect width="100" height="100" rx="29" fill="#6D63E8"/><rect x="25" y="22" width="16" height="16" rx="4" fill="#fff"/><rect x="25" y="42" width="16" height="16" rx="4" fill="#fff"/><rect x="25" y="62" width="16" height="16" rx="4" fill="#fff"/><rect x="45" y="62" width="16" height="16" rx="4" fill="#fff" fill-opacity=".6"/><rect x="65" y="62" width="16" height="16" rx="4" fill="#5de2c6"/></svg>
+                <span>Lumio 创作中心</span>
+              </div>
+              <div class="hub-card__title">用 AI 做出好玩的游戏</div>
+              <div class="hub-card__chips">
+                <button type="button" class="hub-chip" style="cursor:pointer;font-family:inherit" data-open-subscribe>🔔 订阅推送</button>
+                <button type="button" class="hub-chip" style="cursor:pointer;font-family:inherit" data-open-subscribe>💬 微信/QQ群</button>
+              </div>
+              <a class="hub-card__cta" href="https://lumiogames.cn/studio/" target="_blank" rel="noopener">进入创作中心 →</a>
+            </section>
+          </div>
+
+          <div class="wiki-left__panel">
+            <span class="proto-note"><b>1</b>飞书式 4 级树：父节点可点开也可展开</span>
+            <div class="wiki-space-head">
+              <div class="wiki-space-badge">V</div>
+              <div class="wiki-space-meta">
+                <div class="wiki-space-title" data-i18n-space>Vibe Games: All You Need</div>
+              </div>
+            </div>
+
+            <div class="wiki-filter">
+              <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="7" cy="7" r="4.5"></circle><path d="m10.5 10.5 3 3"></path></svg>
+              <input type="search" placeholder="筛选目录节点…" data-tree-filter aria-label="筛选目录树">
+            </div>
+
+            <!-- 目录树 DOM（由 JS 渲染并同步到手机抽屉） -->
+            <nav class="wiki-tree" data-wiki-tree aria-label="知识库章节"></nav>
+
+            <!-- 方案 A & C 显示：左栏底部常驻轻量点关注 / 社群入口 -->
+            <div class="wiki-left__follow-foot">
+              <div class="follow-strip">
+                <div class="follow-strip__txt">
+                  🔔 追更实战手册
+                  <small>每周实测新平台政策</small>
+                </div>
+                <div class="follow-strip__btns">
+                  <a class="follow-pill" href="https://lumiogames.cn/studio/#follow" target="_blank" rel="noopener">+ 关注</a>
+                  <a class="follow-pill follow-pill--ghost" href="https://lumiogames.cn/studio/#community" target="_blank" rel="noopener">进群</a>
+                </div>
+              </div>
+            </div>
+          </div>
+          <!-- 传统分界线骑跨折叠/展开按钮（展开时骑在分界线上 ‹，收起后原地贴在最左边缘变成「目录 ›」耳朵） -->
+          <button type="button" class="wiki-edge-toggle" data-toggle-tree title="收起 / 展开左侧目录栏" aria-label="切换左侧目录栏">
+            <span class="wiki-edge-toggle__txt">目录</span>
+            <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 3.5L5.5 8 10 12.5"/></svg>
+          </button>
+          <!-- 飞书同款可拖拽调宽分隔线（支持 220px ~ 500px 无级拉宽，双击恢复默认） -->
+          <div class="wiki-resizer" data-wiki-resizer title="左右拖拽可拉宽目录栏查看完整长标题（双击恢复默认宽度）" role="separator" aria-orientation="vertical"></div>
+        </aside>
+
+        <!-- ==================== 中栏：飞书级富组件内容区 ==================== -->
+        <div class="wiki-main">
+
+          <!-- 视图 1：知识库首页 (1:1 还原你发的飞书欢迎页截图！) -->
+          <article class="view-pane view-pane--wiki-home">
+            <div class="wiki-toolbar">
+              <nav class="crumb" aria-label="面包屑">
+                <a href="#wiki-home" data-goto-view="wiki-home">知识库</a>
+                <span class="crumb__sep">/</span>
+                <span class="crumb__cur">🏠 首页 · Vibe Games: All You Need</span>
+              </nav>
+            </div>
+
+            <header class="wiki-doc-header">
+              <span class="proto-note"><b>2</b>纯 Markdown 指令 1:1 渲染出你飞书截图里的彩色卡片、双栏与实心按钮</span>
+              <h1 class="wiki-doc-title" data-i18n-home-title>欢迎来到 Vibe Games: All You Need</h1>
+              <p class="wiki-doc-lead" data-i18n-home-lead>
+                由 <b>Lumio Games</b> 长期维护的公开知识库——整理用 <b>AI 代码做游戏</b>从跨平台架构、Vibe Coding 研发，到账号注册、上架合规与商业化运营的实战经验，同时给玩家提供自研游戏的官方 Wiki 和使用帮助。所有页面都会随最新实测持续更新。
+              </p>
+              <div class="wiki-meta-row">
+                <span class="status-pill status-pill--verified">🟢 持续实测更新</span>
+                <span>最后同步：2026-12-08</span>
+                <span>·</span>
+                <span>共 53 篇常青文档（支持中 / EN / 日 / 韩）</span>
+              </div>
+            </header>
+
+            <!-- 顶部紫色 Callout (1:1 还原截图) -->
+            <aside class="fs-callout fs-callout--purple">
+              <span class="fs-callout__emoji" aria-hidden="true">💡</span>
+              <div class="fs-callout__body">
+                <div class="fs-callout__title">先看这里 · 省流 AI 提示词（文档太多看不过来？）</div>
+                <p>点下面这页，直接复制里面的<b>省流 AI 提示词</b>发给你的 AI，让它读完本知识库、结合你的情况直接告诉你先上哪几个平台、怎么避坑；也可以看里面的 4 个速查问题和 15 平台一页对比：</p>
+                <p>👉 点这里开始：
+                  <a class="fs-cite" href="#wiki-doc" data-goto-view="wiki-doc" data-preview-title="🧭 先看这里｜省流 AI 提示词 & 15 平台速查" data-preview-path="00 · 官方介绍与生态导航" data-preview-desc="内含一键喂给 ChatGPT / Claude / DeepSeek 的选平台诊断 Prompt，以及国内外 15 个游戏分发平台的版号、备案、分成比例横向总表。">
+                    <svg class="fs-cite__icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="2" width="10" height="12" rx="1.8"/><path d="M5.5 5.5h5M5.5 8h5M5.5 10.5h3"/></svg>
+                    <span>🧭 先看这里｜省流 AI 提示词 &amp; 15 平台速查</span>
+                  </a>
+                </p>
+              </div>
+            </aside>
+
+            <!-- 双栏 Grid：左玩家绿卡+绿按钮，右开发者蓝卡 (1:1 还原截图) -->
+            <div class="fs-columns">
+              <div class="fs-col">
+                <aside class="fs-callout fs-callout--green">
+                  <span class="fs-callout__emoji" aria-hidden="true">🎮</span>
+                  <div class="fs-callout__body">
+                    <div class="fs-callout__title">我是玩家 · 看游戏攻略与帮助</div>
+                    <p>查看自研游戏的上手指南、熟客与成就图鉴、云存档 FAQ 与问题反馈入口。</p>
+                    <ul class="fs-callout__list">
+                      <li>
+                        <a class="fs-cite" href="#wiki-doc" data-goto-view="wiki-doc" data-preview-title="01 · 🎮 玩家中心 · 游戏 Wiki 与帮助" data-preview-path="玩家中心总览" data-preview-desc="汇总 Lumio 自研及热门社区 AI 游戏的攻略图鉴、存档跨端同步说明与玩家反馈通道。">
+                          <svg class="fs-cite__icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="2" width="10" height="12" rx="1.8"/><path d="M5.5 5.5h5M5.5 8h5M5.5 10.5h3"/></svg>
+                          <span>01 · 🎮 玩家中心 · 游戏 Wiki 与帮助</span>
+                        </a>
+                      </li>
+                      <li>首推作品：
+                        <a class="fs-cite" href="#wiki-doc" data-goto-view="wiki-doc" data-preview-title="🥞 《老八煎饼摊》 · 官方 Wiki 与玩家帮助" data-preview-path="01 · 玩家中心 / 老八煎饼摊" data-preview-desc="全部隐藏配方解锁表、特殊熟客对话彩蛋、无尽模式高分技巧与云存档恢复指南。">
+                          <svg class="fs-cite__icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="2" width="10" height="12" rx="1.8"/><path d="M5.5 5.5h5M5.5 8h5M5.5 10.5h3"/></svg>
+                          <span>🥞 《老八煎饼摊》 · 官方 Wiki 与玩家帮助</span>
+                        </a>
+                      </li>
+                      <li>上手速查：
+                        <a class="fs-cite" href="#wiki-doc" data-goto-view="wiki-doc" data-preview-title="3 分钟上手指南与核心玩法技巧" data-preview-path="01 · 玩家中心 / 快速上手" data-preview-desc="手机与电脑网页即点即玩操作说明、手柄键位映射与常见卡顿排查。">
+                          <svg class="fs-cite__icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="2" width="10" height="12" rx="1.8"/><path d="M5.5 5.5h5M5.5 8h5M5.5 10.5h3"/></svg>
+                          <span>3 分钟上手指南与核心玩法技巧</span>
+                        </a>
+                      </li>
+                    </ul>
+                  </div>
+                </aside>
+                <a class="fs-btn fs-btn--green" href="https://lumiogames.cn/?entry=wiki" target="_blank" rel="noopener">前往官网在线玩游戏</a>
+              </div>
+
+              <div class="fs-col">
+                <aside class="fs-callout fs-callout--blue">
+                  <span class="fs-callout__emoji" aria-hidden="true">💡</span>
+                  <div class="fs-callout__body">
+                    <div class="fs-callout__title">我是开发者 · 看开发与发行实战</div>
+                    <p>按从立项到收款的顺序整理，覆盖个人、个体户、国内公司和海外主体。</p>
+                    <ul class="fs-callout__list">
+                      <li>
+                        <a class="fs-cite" href="#wiki-doc" data-goto-view="wiki-doc" data-preview-title="⚙️ 01 · 跨平台架构、引擎与工具链沉淀" data-preview-path="02 · 开发者中心" data-preview-desc="WebGL / 小游戏 / Steam 多端同源工程结构、LGUI 与 Bowerbird 资产管理规范。">
+                          <svg class="fs-cite__icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="2" width="10" height="12" rx="1.8"/><path d="M5.5 5.5h5M5.5 8h5M5.5 10.5h3"/></svg>
+                          <span>⚙️ 01 · 跨平台架构、引擎与工具链沉淀</span>
+                        </a>
+                      </li>
+                      <li>
+                        <a class="fs-cite" href="#wiki-doc" data-goto-view="wiki-doc" data-preview-title="🤖 02 · Vibe Coding 与 AI 研发工作流" data-preview-path="02 · 开发者中心" data-preview-desc="如何用多 Agent 规范驱动（Spec-Driven）稳定产出可商用的游戏系统与 UI。">
+                          <svg class="fs-cite__icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="2" width="10" height="12" rx="1.8"/><path d="M5.5 5.5h5M5.5 8h5M5.5 10.5h3"/></svg>
+                          <span>🤖 02 · Vibe Coding 与 AI 研发工作流</span>
+                        </a>
+                      </li>
+                      <li>
+                        <a class="fs-cite" href="#wiki-doc" data-goto-view="wiki-doc" data-preview-title="🔑 03 · 开发者账号注册与认证实战" data-preview-path="02 · 开发者中心" data-preview-desc="点击体验深度实战正文页 → TapTap、微信小游戏、抖音、Steam 账号开通与验资实测。">
+                          <svg class="fs-cite__icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="2" width="10" height="12" rx="1.8"/><path d="M5.5 5.5h5M5.5 8h5M5.5 10.5h3"/></svg>
+                          <span>🔑 03 · 开发者账号注册与认证实战（点我预览正文页）</span>
+                        </a>
+                      </li>
+                      <li>
+                        <a class="fs-cite" href="#wiki-doc" data-goto-view="wiki-doc" data-preview-title="🚀 04 · 游戏发布、上架与合规避坑实战" data-preview-path="02 · 开发者中心" data-preview-desc="软著申请、ICP 备案、无版号试玩边界、年龄分级与海外税务表格填写详解。">
+                          <svg class="fs-cite__icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="2" width="10" height="12" rx="1.8"/><path d="M5.5 5.5h5M5.5 8h5M5.5 10.5h3"/></svg>
+                          <span>🚀 04 · 游戏发布、上架与合规避坑实战</span>
+                        </a>
+                      </li>
+                      <li>
+                        <a class="fs-cite" href="#wiki-doc" data-goto-view="wiki-doc" data-preview-title="💰 05 · 商业化、收款、财税与增长宣发" data-preview-path="02 · 开发者中心" data-preview-desc="IAA 激励视频接入、内购合规、美区收款银行卡与独立游戏冷启动买量测算。">
+                          <svg class="fs-cite__icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="2" width="10" height="12" rx="1.8"/><path d="M5.5 5.5h5M5.5 8h5M5.5 10.5h3"/></svg>
+                          <span>💰 05 · 商业化、收款、财税与增长宣发</span>
+                        </a>
+                      </li>
+                    </ul>
+                  </div>
+                </aside>
+              </div>
+            </div>
+
+            <!-- 热门速查子页卡片 (::: subpages) -->
+            <h2 style="font-size:19px;font-weight:800;margin:28px 0 10px" id="sec-hot">🔥 本周高频查阅手册</h2>
+            <div class="fs-subpages">
+              <a class="fs-subcard" href="#wiki-doc" data-goto-view="wiki-doc">
+                <div class="fs-subcard__head"><span>02 · 账号与上架</span><span class="status-pill status-pill--verified" style="font-size:10.5px;padding:1px 7px">🟢 已实测</span></div>
+                <div class="fs-subcard__title">TapTap 开发者账号与无版号测试</div>
+                <div class="fs-subcard__desc">个人/企业注册材料、篝火测试免版号边界与提审避坑清单（点此查看内页效果）。</div>
+              </a>
+              <a class="fs-subcard" href="#wiki-doc" data-goto-view="wiki-doc">
+                <div class="fs-subcard__head"><span>00 · 平台帮助</span><span class="status-pill status-pill--verified" style="font-size:10.5px;padding:1px 7px">🟢 已实测</span></div>
+                <div class="fs-subcard__title">Lumio SDK 5 分钟接入云存档</div>
+                <div class="fs-subcard__desc">零后端配置实现玩家跨设备存档同步、排行榜与成就上报。</div>
+              </a>
+              <a class="fs-subcard" href="#wiki-doc" data-goto-view="wiki-doc">
+                <div class="fs-subcard__head"><span>01 · 玩家中心</span><span class="status-pill status-pill--official" style="font-size:10.5px;padding:1px 7px">🟡 官方图鉴</span></div>
+                <div class="fs-subcard__title">《老八煎饼摊》全配方与熟客图鉴</div>
+                <div class="fs-subcard__desc">32 种特殊煎饼配方、隐藏成就触发条件与存档找回 FAQ。</div>
+              </a>
+            </div>
+          </article>
+
+          <!-- 视图 2：知识库深度实战内页（展示宽表格 + Callout + 博客文章双向联动） -->
+          <article class="view-pane view-pane--wiki-doc">
+            <div class="wiki-toolbar">
+              <nav class="crumb" aria-label="面包屑">
+                <a href="#wiki-home" data-goto-view="wiki-home">知识库</a>
+                <span class="crumb__sep">/</span>
+                <a href="#wiki-home" data-goto-view="wiki-home">02 · 开发者中心</a>
+                <span class="crumb__sep">/</span>
+                <span class="crumb__cur">TapTap 开发者账号与上架实战</span>
+              </nav>
+            </div>
+
+            <header class="wiki-doc-header">
+              <h1 class="wiki-doc-title">TapTap 开发者账号注册与无版号上架实战</h1>
+              <div class="wiki-meta-row">
+                <span class="status-pill status-pill--verified">🟢 已实测（2026-12 复核）</span>
+                <span>预计阅读 6 分钟</span>
+                <span>·</span>
+                <span>适用主体：个人 / 个体户 / 企业</span>
+              </div>
+            </header>
+
+            <aside class="fs-callout fs-callout--amber">
+              <span class="fs-callout__emoji" aria-hidden="true">⚠️</span>
+              <div class="fs-callout__body">
+                <div class="fs-callout__title">2026 审核红线提醒（省流版）</div>
+                <p>没有国产网络游戏版号时，<b>严禁开启任何充值内购（IAP）</b>；但个人与企业开发者均可免费开通厂商号，创建<b>「测试服 / 篝火测试」</b>收集真实玩家预约与评价。也可以先发到
+                  <a class="fs-cite" href="#wiki-home" data-goto-view="wiki-home" data-preview-title="Lumio 创作中心 · 一键网页发布" data-preview-path="00 · 官方介绍与生态导航" data-preview-desc="支持 HTML5 / WebGL 游戏免安装秒开试玩，先验证核心玩法留存再决定重度发行投入。">
+                    <svg class="fs-cite__icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="2" width="10" height="12" rx="1.8"/><path d="M5.5 5.5h5M5.5 8h5M5.5 10.5h3"/></svg>
+                    <span>Lumio 创作中心在线试玩</span>
+                  </a>
+                  验证留存率。
+                </p>
+              </div>
+            </aside>
+
+            <h2 style="font-size:20px;font-weight:800;margin:24px 0 10px" id="doc-h-compare">一、主流渠道合规门槛横向速查（宽表固定首列）</h2>
+            <span class="proto-note"><b>3</b>增强型宽表格：手机/窄屏可横向丝滑滚动，首列自动吸顶不迷路</span>
+            <div class="fs-table-wrap">
+              <table class="fs-table">
+                <thead>
+                  <tr>
+                    <th>分发平台</th>
+                    <th>个人可否注册</th>
+                    <th>无版号可否公开试玩</th>
+                    <th>无版号可否变现</th>
+                    <th>核验状态</th>
+                    <th>注册费用</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td>Lumio Games</td>
+                    <td>✅ 秒开即发</td>
+                    <td>✅ Web 秒开试玩</td>
+                    <td>🟡 创作者激励计划</td>
+                    <td><span class="status-pill status-pill--verified">🟢 已实测</span></td>
+                    <td>免费</td>
+                  </tr>
+                  <tr>
+                    <td>TapTap 国内站</td>
+                    <td>✅ 身份证实名</td>
+                    <td>✅ 测试服 / 篝火测试</td>
+                    <td>❌ 正式商业化需版号</td>
+                    <td><span class="status-pill status-pill--verified">🟢 已实测</span></td>
+                    <td>免费</td>
+                  </tr>
+                  <tr>
+                    <td>微信小游戏</td>
+                    <td>✅ 个人主体可开</td>
+                    <td>✅ 需软著 + 小游戏备案</td>
+                    <td>✅ 纯广告（IAA）可收款</td>
+                    <td><span class="status-pill status-pill--verified">🟢 已实测</span></td>
+                    <td>免费（认证可选）</td>
+                  </tr>
+                  <tr>
+                    <td>Steam (Global)</td>
+                    <td>✅ 护照 / 身份证 + W-8BEN</td>
+                    <td>✅ 全球直接正式发售</td>
+                    <td>✅ 买断 / DLC / 内购全开</td>
+                    <td><span class="status-pill status-pill--official">🟡 官方口径</span></td>
+                    <td>$100 / 款（可退还）</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+
+            <h2 style="font-size:20px;font-weight:800;margin:26px 0 10px" id="doc-h-steps">二、注册材料与极速过审清单</h2>
+            <aside class="fs-callout fs-callout--green">
+              <span class="fs-callout__emoji" aria-hidden="true">✅</span>
+              <div class="fs-callout__body">
+                <div class="fs-callout__title">实测最快 1 个工作日下号技巧</div>
+                <p>厂商名称不要带“工作室 / 网络科技”等需营业执照核验的后缀（个人开发者直接填独立制作人昵称即可一次过审）。准备 5 张无第三方水印的实机横屏截图（1920×1080）。</p>
+              </div>
+            </aside>
+            <h3 style="font-size:16.5px;font-weight:800;margin:18px 0 6px" id="doc-h2-1">2.1 个人开发者身份证与手持实名规范</h3>
+            <p style="font-size:14.5px;line-height:1.7;color:var(--ink)">正反面需四角完整露出、无反光遮挡；银行卡绑定建议优先使用四大行一类储蓄卡，避免后续广告分成结算退票。</p>
+            <h3 style="font-size:16.5px;font-weight:800;margin:18px 0 6px" id="doc-h2-2">2.2 个体户与公司营业执照对公验资</h3>
+            <p style="font-size:14.5px;line-height:1.7;color:var(--ink)">经营范围需包含“软件开发”或“数字内容服务”，小额打款验资通常在 2 小时内到账。</p>
+            <h3 style="font-size:16.5px;font-weight:800;margin:18px 0 6px" id="doc-h2-3">2.3 厂商主页头图与品牌视觉规范</h3>
+            <p style="font-size:14.5px;line-height:1.7;color:var(--ink)">严禁在图标和头图中出现“官方正版”“Steam 移植”等未授权字样，否则必触发人工打回。</p>
+
+            <h2 style="font-size:20px;font-weight:800;margin:26px 0 10px" id="doc-h-bonfire">三、篝火测试与无版号测试服配置</h2>
+            <h3 style="font-size:16.5px;font-weight:800;margin:16px 0 6px" id="doc-h3-1">3.1 限量测试 vs 不限量删档测试选择</h3>
+            <p style="font-size:14.5px;line-height:1.7;color:var(--ink)">首轮核心玩法验证强烈建议开 2000~5000 人限量测试，配合玩家群收集崩溃日志与留存漏斗。</p>
+            <h3 style="font-size:16.5px;font-weight:800;margin:16px 0 6px" id="doc-h3-2">3.2 TapSDK 防沉迷与实名认证必接项</h3>
+            <p style="font-size:14.5px;line-height:1.7;color:var(--ink)">即便无版号纯免费试玩，国内渠道提审 APK 也必须集成合规实名防沉迷模块，接入耗时约 30 分钟。</p>
+            <h3 style="font-size:16.5px;font-weight:800;margin:16px 0 6px" id="doc-h3-3">3.3 WebGL 转移动端 WebView 帧率调优</h3>
+            <p style="font-size:14.5px;line-height:1.7;color:var(--ink)">关闭高开销后处理抗锯齿，音频统一使用压缩 OGG/AAC 流式加载，首屏冷启动控制在 2.5 秒以内。</p>
+            <h3 style="font-size:16.5px;font-weight:800;margin:16px 0 6px" id="doc-h3-4">3.4 测试期更新包热更与公告推送节奏</h3>
+            <p style="font-size:14.5px;line-height:1.7;color:var(--ink)">每次热修补丁同步发一条开发者日志，TapTap 社区算法会给活跃回复的测试帖额外推荐权重。</p>
+
+            <h2 style="font-size:20px;font-weight:800;margin:26px 0 10px" id="doc-h-audit">四、常见提审驳回 Top 12 避坑手册</h2>
+            <h3 style="font-size:16.5px;font-weight:800;margin:16px 0 6px" id="doc-h4-1">4.1 隐私政策弹窗早于 SDK 初始化问题</h3>
+            <p style="font-size:14.5px;line-height:1.7;color:var(--ink)">必须在玩家点击“同意隐私政策”之后才能调用设备标识符、崩溃统计或网络权限请求。</p>
+            <h3 style="font-size:16.5px;font-weight:800;margin:16px 0 6px" id="doc-h4-2">4.2 开源字体与 AI 生成美术素材版权声明</h3>
+            <p style="font-size:14.5px;line-height:1.7;color:var(--ink)">提审备注附上商用免费字体清单（如思源黑体 / Inter）及自研 AI 资产生成工作流说明可大幅降低版权质询率。</p>
+            <h3 style="font-size:16.5px;font-weight:800;margin:16px 0 6px" id="doc-h4-3">4.3 敏感词库过滤与玩家自定义昵称防护</h3>
+            <p style="font-size:14.5px;line-height:1.7;color:var(--ink)">单机含排行榜昵称输入时同样需要接入基础词库校验，可直接使用 Lumio SDK 内置的文本安全接口。</p>
+            <h3 style="font-size:16.5px;font-weight:800;margin:16px 0 6px" id="doc-h4-4">4.4 账号注销入口与云存档清除合规</h3>
+            <p style="font-size:14.5px;line-height:1.7;color:var(--ink)">设置面板内需提供明确的“删除本地与云端存档 / 注销账号”二级确认按钮。</p>
+
+            <h2 style="font-size:20px;font-weight:800;margin:26px 0 10px" id="doc-h-monetize">五、后续转正：软著、版号与 IAA 商业化衔接</h2>
+            <h3 style="font-size:16.5px;font-weight:800;margin:16px 0 6px" id="doc-h5-1">5.1 计算机软件著作权（软著）30 天下证材料</h3>
+            <p style="font-size:14.5px;line-height:1.7;color:var(--ink)">鉴别材料提取前后各 30 页源码，注意剔除第三方库版权头并保持软件简称与提审包名完全一致。</p>
+            <h3 style="font-size:16.5px;font-weight:800;margin:16px 0 6px" id="doc-h5-2">5.2 同步分发微信小游戏开启激励视频（IAA）</h3>
+            <p style="font-size:14.5px;line-height:1.7;color:var(--ink)">同一套工程导出小游戏包体，拿到软著与小游戏备案后即可合法接入激励视频广告回收买量成本。</p>
+            <h3 style="font-size:16.5px;font-weight:800;margin:16px 0 6px" id="doc-h5-3">5.3 海外双线并行：Steam Playtest 与美区收款</h3>
+            <p style="font-size:14.5px;line-height:1.7;color:var(--ink)">利用本知识库多语言能力同步准备英文商店页，在等待国内商业化周期时先行获取 Steam 愿望单与海外营收。</p>
+
+            <!-- 核心亮点：知识库 ↔ Blog 同站双向联动！ -->
+            <section class="wiki-blog-bridge" id="doc-h-related">
+              <span class="proto-note"><b>4</b>同站合流红利：知识库底部自动回链关联的 Blog 踩坑文章，SEO 权重双向互哺</span>
+              <div class="wiki-blog-bridge__head">
+                <div class="wiki-blog-bridge__title">🔗 关联的技术博客实战复盘（来自同一站点 Blog 模块）</div>
+                <a href="#blog-home" data-goto-view="blog-home" style="font-size:12.5px;font-weight:700;color:var(--primary-d);text-decoration:none">去博客看更多 →</a>
+              </div>
+              <div class="wiki-blog-bridge__grid">
+                <a class="bridge-card" href="#blog-post" data-goto-view="blog-post">
+                  <span class="bridge-card__tag">📝 博客实战 · 发行复盘（点我查看博客文章页！）</span>
+                  <span class="bridge-card__t">《老八煎饼摊》首周双端发布踩坑记：从 WebGL 包体瘦身到首日留存 42%</span>
+                  <span class="bridge-card__m">2026-11-28 · 8 分钟阅读</span>
+                </a>
+                <a class="bridge-card" href="#blog-post" data-goto-view="blog-post">
+                  <span class="bridge-card__tag">📝 博客实战 · AI 工作流</span>
+                  <span class="bridge-card__t">我们如何用多 Agent 规范驱动（LumioAgentSpec）三天跑通一套跨端 UI</span>
+                  <span class="bridge-card__m">2026-12-03 · 11 分钟阅读</span>
+                </a>
+              </div>
+            </section>
+
+            <!-- 文末嵌入式多端订阅卡：邮箱直投 + 微信/QQ/飞书机器人自动推送群 -->
+            <section class="sub-inline-card" aria-label="订阅更新推送">
+              <div class="sub-inline__top">
+                <div>
+                  <h3 class="sub-inline__title">📬 订阅 Lumio 实战更新（不刷屏承诺）</h3>
+                  <p class="sub-inline__desc">新博客发布或知识库重大政策更新时，每日最多汇总推送 1 次；随时可一键退订。</p>
+                </div>
+              </div>
+              <form class="sub-form-row" data-demo-sub-form>
+                <input type="email" class="sub-email-input" placeholder="输入常用邮箱（如 dev@studio.com）…" required>
+                <button type="submit" class="sub-submit-btn">免费邮件订阅</button>
+              </form>
+              <div class="sub-channels-row">
+                <span>不想看邮件？进机器人每日推送群：</span>
+                <button type="button" class="sub-chan-pill" data-open-subscribe="wechat">💬 微信群推送</button>
+                <button type="button" class="sub-chan-pill" data-open-subscribe="qq">🐧 QQ 群机器人</button>
+                <button type="button" class="sub-chan-pill" data-open-subscribe="feishu">🐦 飞书话题群</button>
+                <button type="button" class="sub-chan-pill" data-open-subscribe="rss">📡 RSS</button>
+              </div>
+            </section>
+
+            <nav class="doc-pager" aria-label="上下篇文档" style="margin-top:24px">
+              <a class="doc-pager__link doc-pager__link--prev" href="#wiki-home" data-goto-view="wiki-home">
+                <span class="doc-pager__label">← 上一篇</span>
+                <span class="doc-pager__title">🏠 欢迎来到 Vibe Games: All You Need</span>
+              </a>
+              <a class="doc-pager__link doc-pager__link--next" href="#wiki-home" data-goto-view="wiki-home">
+                <span class="doc-pager__label">下一篇 →</span>
+                <span class="doc-pager__title">微信小游戏个人软著与 ICP 备案全流程</span>
+              </a>
+            </nav>
+          </article>
+        </div>
+
+        <!-- ==================== 右栏：大纲 TOC + 商业化广告/导流区 ==================== -->
+        <aside class="wiki-right" aria-label="本页目录与推荐">
+
+          <!-- 1. 本页目录 TOC（支持 20+ 超长大纲：智能折叠非当前 H3 + 限高内滚自动居中，绝不把下方广告顶出屏幕！） -->
+          <section class="side-card toc is-smart-fold" id="wiki-toc-card">
+            <span class="proto-note"><b>6</b>超长大纲解法：默认智能折叠子级（滚到哪章展开哪章）+ 限高内滚，保证下方热游和广告永远首屏露头！</span>
+            <div class="toc__head-row">
+              <div class="side-card__title">📑 本页大纲 <span class="toc__count" id="wiki-toc-count">4</span></div>
+              <button type="button" class="toc__mode-btn" id="wiki-toc-mode-btn" hidden>展开全部</button>
+            </div>
+            <nav class="toc__list" id="wiki-toc-list"></nav>
+          </section>
+
+          <!-- 2. 创作中心导流卡（方案 A 与 方案 C 在右栏展示；方案 B 已移到左上） -->
+          <div class="wiki-right__studio-card">
+            <span class="proto-note"><b>A1</b>右栏吸顶导流：看完大纲顺眼看到创作中心与点关注</span>
+            <section class="hub-card" aria-label="Lumio 创作中心">
+              <div class="hub-card__eyebrow">
+                <svg class="lumio-mark" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="26" height="26"><rect width="100" height="100" rx="29" fill="#6D63E8"/><rect x="25" y="22" width="16" height="16" rx="4" fill="#fff"/><rect x="25" y="42" width="16" height="16" rx="4" fill="#fff"/><rect x="25" y="62" width="16" height="16" rx="4" fill="#fff"/><rect x="45" y="62" width="16" height="16" rx="4" fill="#fff" fill-opacity=".6"/><rect x="65" y="62" width="16" height="16" rx="4" fill="#5de2c6"/></svg>
+                <span>Lumio 创作中心</span>
+              </div>
+              <div class="hub-card__title">一起做出好玩的游戏</div>
+              <div class="hub-card__chips">
+                <a class="hub-chip" href="https://lumiogames.cn/studio/#community" target="_blank" rel="noopener">💬 社群</a>
+                <a class="hub-chip" href="https://lumiogames.cn/studio/#follow" target="_blank" rel="noopener">🔔 关注</a>
+                <a class="hub-chip" href="https://lumiogames.cn/studio/#github" target="_blank" rel="noopener">🐙 GitHub</a>
+                <a class="hub-chip" href="#wiki-home" data-goto-view="wiki-home">📘 文档</a>
+              </div>
+              <a class="hub-card__cta" href="https://lumiogames.cn/studio/?entry=wiki" target="_blank" rel="noopener">进入创作中心 →</a>
+            </section>
+          </div>
+
+          <!-- 3. 平台实时热门游戏推荐（复用 hub-play，面向玩家即点即玩） -->
+          <section class="hub-play" aria-label="开发者新作，点开就玩">
+            <div class="hub-play__head"><span class="hub-play__title">🎮 开发者新作，点开就玩</span></div>
+            <div class="hub-play__list" data-games-list></div>
+            <a class="hub-play__more" href="https://lumiogames.cn/?entry=wiki" target="_blank" rel="noopener">全部在线游戏 →</a>
+          </section>
+
+          <!-- 4. 可配置自定义推广 / 广告位（方案 B 与 方案 C 默认展示） -->
+          <div class="wiki-right__ad-slot">
+            <span class="proto-note"><b>B2</b>可配置推广位：支持活动、新游买量或公众号关注</span>
+            <div class="wiki-ad-card">
+              <span class="wiki-ad-card__badge">推广 · Lumio 创作者激励</span>
+              <div class="wiki-ad-card__title">带 AI 游戏参赛瓜分创作奖金</div>
+              <div class="wiki-ad-card__desc">支持 WebGL 一键托管与免费云存档 SDK，提交作品即可获得首页曝光推荐。</div>
+              <a class="wiki-ad-card__cta" href="https://lumiogames.cn/studio/?entry=wiki" target="_blank" rel="noopener">查看活动详情 →</a>
+            </div>
+          </div>
+
+        </aside>
+      </div>
+    </div>
+
+    <!-- >>>>>>>>>>>> 视图 3：技术博客页签主页（对齐线上真实 home.ts：桌面左导流+右文章网格，手机零废话直出文章流！） <<<<<<<<<<<< -->
+    <div class="view-pane view-pane--blog-home">
+      <div class="body">
+        <aside class="home-hub" aria-label="Lumio 平台">
+          <div class="hub-rail home-hub__rail">
+            <section class="hub-card" aria-label="Lumio 创作中心">
+              <div class="hub-card__eyebrow">
+                <svg class="lumio-mark" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="26" height="26"><rect width="100" height="100" rx="29" fill="#6D63E8"/><rect x="25" y="22" width="16" height="16" rx="4" fill="#fff"/><rect x="25" y="42" width="16" height="16" rx="4" fill="#fff"/><rect x="25" y="62" width="16" height="16" rx="4" fill="#fff"/><rect x="45" y="62" width="16" height="16" rx="4" fill="#fff" fill-opacity=".6"/><rect x="65" y="62" width="16" height="16" rx="4" fill="#5de2c6"/></svg>
+                <span>Lumio 创作中心</span>
+              </div>
+              <div class="hub-card__title">一起做出好玩的游戏</div>
+              <div class="hub-card__chips">
+                <a class="hub-chip" href="https://lumiogames.cn/studio/#community" target="_blank" rel="noopener">💬 社群</a>
+                <a class="hub-chip" href="https://lumiogames.cn/studio/#follow" target="_blank" rel="noopener">🔔 关注</a>
+                <a class="hub-chip" href="https://lumiogames.cn/studio/#github" target="_blank" rel="noopener">🐙 GitHub</a>
+                <a class="hub-chip" href="#wiki-home" data-goto-view="wiki-home">📘 知识库</a>
+              </div>
+              <a class="hub-card__cta" href="https://lumiogames.cn/studio/" target="_blank" rel="noopener">进入创作中心 →</a>
+            </section>
+
+            <section class="hub-play" aria-label="开发者新作，点开就玩">
+              <div class="hub-play__head"><span class="hub-play__title">🎮 开发者新作，点开就玩</span></div>
+              <div class="hub-play__list" data-games-list></div>
+              <a class="hub-play__more" href="https://lumiogames.cn/?entry=blog" target="_blank" rel="noopener">全部游戏 →</a>
+            </section>
+          </div>
+          <!-- 飞书同款可拖拽调宽分隔线（支持 220px ~ 500px 无级拉宽，双击恢复默认） -->
+          <div class="wiki-resizer" data-wiki-resizer title="左右拖拽可拉宽目录栏查看完整长标题（双击恢复默认宽度）" role="separator" aria-orientation="vertical"></div>
+        </aside>
+
+        <main class="content">
+          <span class="proto-note"><b>5</b>已对齐线上真实 Blog 首页：手机端砍掉无意义大头图，首屏直接列出干货文章流 + 标签速筛</span>
+          <div class="sec-head" style="margin-bottom:14px;flex-wrap:wrap;gap:8px 12px">
+            <h2 class="sec-title" style="white-space:nowrap;flex-shrink:0">最新文章</h2>
+            <div style="display:flex;gap:6px;flex-wrap:wrap">
+              <span class="tag-inline">全部</span>
+              <span class="tag-inline s-mint">AI 工作流</span>
+              <span class="tag-inline">发行复盘</span>
+              <span class="tag-inline">渲染架构</span>
+            </div>
+          </div>
+
+          <div class="grid">
+            <article class="card">
+              <a class="card__link" href="#blog-post" data-goto-view="blog-post">
+                <div class="thumb t-amber">
+                  <div class="thumb__grid" aria-hidden="true"></div>
+                  <div class="thumb__art" aria-hidden="true"><div class="orb"></div></div>
+                  <span class="badge">发行复盘</span>
+                  <span class="badge badge--pin">置顶</span>
+                </div>
+                <div class="card__body">
+                  <h3 class="card__title">《老八煎饼摊》首周双端发布踩坑记：WebGL 瘦身与留存 42%</h3>
+                  <p class="card__dek">点此预览博客文章内页 → 记录在 Lumio 与 TapTap 测试服同步上线时的首包优化与转化实测。</p>
+                  <div class="card__meta"><span>2026-11-28</span><span>8 分钟</span></div>
+                </div>
+              </a>
+            </article>
+
+            <article class="card">
+              <a class="card__link" href="#blog-post" data-goto-view="blog-post">
+                <div class="thumb t-mint">
+                  <div class="thumb__grid" aria-hidden="true"></div>
+                  <div class="thumb__art" aria-hidden="true"><div class="cube c-mint float" style="--s:38px;left:50%;top:46%;margin:-19px 0 0 -19px"><i class="f-t"></i><i class="f-l"></i><i class="f-r"></i></div></div>
+                  <span class="badge">AI 工程化</span>
+                </div>
+                <div class="card__body">
+                  <h3 class="card__title">为什么我们把 53 篇游戏发行经验沉淀成了结构化 AI 知识库？</h3>
+                  <p class="card__dek">当博客用来记录踩坑故事，常青手册就需要一棵飞书式的结构化知识树。</p>
+                  <div class="card__meta"><span>2026-12-06</span><span>6 分钟</span></div>
+                </div>
+              </a>
+            </article>
+
+            <article class="card">
+              <a class="card__link" href="#blog-post" data-goto-view="blog-post">
+                <div class="thumb t-blue">
+                  <div class="thumb__grid" aria-hidden="true"></div>
+                  <div class="thumb__art" aria-hidden="true"><div class="cube float" style="--s:36px;left:50%;top:46%;margin:-18px 0 0 -18px"><i class="f-t"></i><i class="f-l"></i><i class="f-r"></i></div></div>
+                  <span class="badge">架构与 UI</span>
+                </div>
+                <div class="card__body">
+                  <h3 class="card__title">让 AI Coding Agent 不再写崩游戏界面：LGUI 声明式布局实践</h3>
+                  <p class="card__dek">用多 Agent 规范驱动（LumioAgentSpec）三天跑通跨引擎响应式游戏 UI。</p>
+                  <div class="card__meta"><span>2026-11-15</span><span>12 分钟</span></div>
+                </div>
+              </a>
+            </article>
+          </div>
+        </main>
+      </div>
+    </div>
+
+    <!-- >>>>>>>>>>>> 视图 4：技术博客文章详情页（100% 保留你满意的线上 Blog 体验 + 反向联动知识库手册！） <<<<<<<<<<<< -->
+    <div class="view-pane view-pane--blog-post">
+      <div class="wsa-post lumio-post">
+        <div class="wsa-progress lumio-post__progress" role="progressbar" aria-label="阅读进度">
+          <div class="wsa-progress__bar" id="blog-progress-bar" style="width:28%"></div>
+        </div>
+
+        <main class="page post-page">
+          <nav class="crumb" aria-label="面包屑">
+            <a href="#blog-home" data-goto-view="blog-home">技术博客</a>
+            <span class="crumb__sep">/</span>
+            <a href="#blog-home" data-goto-view="blog-home">发行复盘</a>
+            <span class="crumb__sep">/</span>
+            <span class="crumb__cur">《老八煎饼摊》首周双端发布踩坑记：从 WebGL 包体瘦身到首日留存 42%</span>
+          </nav>
+
+          <div class="layout layout--post layout--hub">
+            <!-- 左栏：原汁原味保留现有 Blog 文章页吸顶引流列（因为博客没有文档树，左栏直接展示大号创作中心卡+4款热游！） -->
+            <aside class="hub-rail" aria-label="Lumio 平台">
+              <span class="proto-note"><b>7</b>博客文章页完整保留你现有的满意布局：左边不放目录树，整列吸顶放创作中心 + 4 款热游</span>
+              <section class="hub-card" aria-label="Lumio 创作中心">
+                <div class="hub-card__eyebrow">
+                  <svg class="lumio-mark" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="26" height="26"><rect width="100" height="100" rx="29" fill="#6D63E8"/><rect x="25" y="22" width="16" height="16" rx="4" fill="#fff"/><rect x="25" y="42" width="16" height="16" rx="4" fill="#fff"/><rect x="25" y="62" width="16" height="16" rx="4" fill="#fff"/><rect x="45" y="62" width="16" height="16" rx="4" fill="#fff" fill-opacity=".6"/><rect x="65" y="62" width="16" height="16" rx="4" fill="#5de2c6"/></svg>
+                  <span>Lumio 创作中心</span>
+                </div>
+                <div class="hub-card__title">一起做出好玩的游戏</div>
+                <div class="hub-card__chips">
+                  <a class="hub-chip" href="https://lumiogames.cn/studio/#community" target="_blank" rel="noopener">💬 社群</a>
+                  <a class="hub-chip" href="https://lumiogames.cn/studio/#follow" target="_blank" rel="noopener">🔔 关注</a>
+                  <a class="hub-chip" href="https://lumiogames.cn/studio/#github" target="_blank" rel="noopener">🐙 GitHub</a>
+                  <a class="hub-chip" href="#wiki-home" data-goto-view="wiki-home">📘 知识库</a>
+                </div>
+                <a class="hub-card__cta" href="https://lumiogames.cn/studio/" target="_blank" rel="noopener">进入创作中心 →</a>
+              </section>
+
+              <section class="hub-play" aria-label="开发者新作，点开就玩">
+                <div class="hub-play__head"><span class="hub-play__title">🎮 开发者新作，点开就玩</span></div>
+                <div class="hub-play__list" data-games-list></div>
+                <a class="hub-play__more" href="https://lumiogames.cn/?entry=blog" target="_blank" rel="noopener">全部游戏 →</a>
+              </section>
+            </aside>
+
+            <!-- 中栏：个人经验叙事正文 + 边听边读 + 反向回链知识库手册 + 打工人骰子评论区 -->
+            <article class="post-article">
+              <h1 class="post-title">《老八煎饼摊》首周双端发布踩坑记：从 WebGL 包体瘦身到首日留存 42%</h1>
+              <div class="post-tags">
+                <a class="tag-inline" href="#blog-home" data-goto-view="blog-home">发行复盘</a>
+                <a class="tag-inline s-mint" href="#blog-home" data-goto-view="blog-home">WebGL优化</a>
+                <a class="tag-inline" href="#blog-home" data-goto-view="blog-home">TapTap测试</a>
+              </div>
+              <div class="post-meta">
+                <span class="post-meta__author">
+                  <span class="post-meta__name"><b>Lumio</b></span>
+                </span>
+                <span class="m"><time datetime="2026-11-28">2026-11-28</time></span>
+                <span class="m">8 分钟阅读</span>
+              </div>
+
+              <!-- 保留线上招牌「边听边读」细条 -->
+              <div class="listen">
+                <button type="button" class="listen__btn" id="demo-listen-btn" aria-label="播放">
+                  <svg width="12" height="12" viewBox="0 0 16 16" fill="currentColor"><path d="M4 2.5v11l9.5-5.5z"/></svg>
+                </button>
+                <div class="listen__main">
+                  <div class="listen__line"><span class="listen__eyebrow">边听边读</span><span class="listen__t">煎饼摊打烊后的复盘 BGM · Lo-Fi Beat</span></div>
+                  <div class="listen__bar"><i style="width:35%"></i></div>
+                </div>
+                <span class="listen__time">02:14</span>
+              </div>
+
+              <div class="wsa-prose post-prose prose hf-prose">
+                <p>上个月底我们把 AI 辅助研发的经营小游戏《老八煎饼摊》同时推上了 <b>Lumio 网页秒玩端</b>和 <b>TapTap 篝火测试服</b>。这篇博客不讲枯燥的注册条款（具体的材料清单我全部整理进常青知识库了），专门记录我们团队真实踩过的三个工程与留存大坑。</p>
+
+                <!-- 博客正文内无缝引用知识库常青手册（同样享受飞书风卡片与悬停预览！） -->
+                <aside class="fs-callout fs-callout--purple">
+                  <span class="fs-callout__emoji" aria-hidden="true">📘</span>
+                  <div class="fs-callout__body">
+                    <div class="fs-callout__title">常青操作手册已沉淀至【知识库 Wiki】</div>
+                    <p>如果你正在准备开通厂商号或查无版号合规红线，直接看我们持续维护的标准手册：
+                      <a class="fs-cite" href="#wiki-doc" data-goto-view="wiki-doc" data-preview-title="TapTap 开发者账号注册与无版号上架实战" data-preview-path="02 · 开发者中心 / 账号与上架" data-preview-desc="含 2026 最新版号红线、个人身份证下号技巧、篝火测试配置及 15 平台横向速查表。">
+                        <svg class="fs-cite__icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="2" width="10" height="12" rx="1.8"/><path d="M5.5 5.5h5M5.5 8h5M5.5 10.5h3"/></svg>
+                        <span>TapTap 开发者账号注册与无版号上架实战</span>
+                      </a>
+                      、以及玩家向的
+                      <a class="fs-cite" href="#wiki-home" data-goto-view="wiki-home" data-preview-title="🥞 《老八煎饼摊》 · 官方 Wiki 与全配方图鉴" data-preview-path="01 · 玩家中心" data-preview-desc="面向玩家的 32 种配方解锁表与云存档 FAQ。">
+                        <svg class="fs-cite__icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="2" width="10" height="12" rx="1.8"/><path d="M5.5 5.5h5M5.5 8h5M5.5 10.5h3"/></svg>
+                        <span>🥞 《老八煎饼摊》官方玩家 Wiki</span>
+                      </a>。
+                    </p>
+                  </div>
+                </aside>
+
+                <h2 id="bp-1">第一个坑：移动端 WebGL 首包 38MB 导致前 5 秒流失一半玩家</h2>
+                <p>第一天买量测试时我们发现一个诡异数据：PC 浏览器进游戏转化率高达 89%，但微信和手机浏览器点开链接后有 47% 的人在 Loading 条走到一半时直接划走了。排查火焰图后发现罪魁祸首是未拆分的未压缩 WAV 音效与高分辨率图集……</p>
+
+                <h2 id="bp-2">第二个坑：把前 90 秒新手引导砍掉一半后，次留反而涨了 14%</h2>
+                <p>最初策划写了一套完整的 12 步对话教学，结果玩家根本不看字。后来我们改成“顾客直接拍桌子点单、摊坏第一张饼也不惩罚”，配合清爽的震动反馈，首日完局率立刻拉升到了 42%。</p>
+              </div>
+
+              <!-- 博客文末同样挂载一键邮件与多群机器人订阅条 -->
+              <section class="sub-inline-card" aria-label="订阅博客与知识库更新">
+                <div>
+                  <h3 class="sub-inline__title">📬 有新踩坑博客或政策更新时第一时间通知你</h3>
+                  <p class="sub-inline__desc">支持邮箱推送，或加入微信 / QQ / 飞书更新群接收机器人每日精选播报。</p>
+                </div>
+                <form class="sub-form-row" data-demo-sub-form>
+                  <input type="email" class="sub-email-input" placeholder="输入邮箱订阅最新文章…" required>
+                  <button type="submit" class="sub-submit-btn">订阅邮件推送</button>
+                </form>
+                <div class="sub-channels-row">
+                  <span>同步机器人推送通道：</span>
+                  <button type="button" class="sub-chan-pill" data-open-subscribe="wechat">💬 微信群</button>
+                  <button type="button" class="sub-chan-pill" data-open-subscribe="qq">🐧 QQ 群</button>
+                  <button type="button" class="sub-chan-pill" data-open-subscribe="feishu">🐦 飞书话题群</button>
+                  <button type="button" class="sub-chan-pill" data-open-subscribe="discord">👾 Discord</button>
+                </div>
+              </section>
+
+              <!-- 保留线上 Blog 标志性的免登录打工人骰子评论区 -->
+              <section class="cmt" style="margin-top:32px;padding:20px;border-radius:18px;border:1px solid var(--line);background:var(--card)">
+                <h3 style="margin:0 0 14px;font-size:17px;font-weight:800">读者评论 <span style="font-size:12.5px;color:var(--muted);font-weight:600">· 免登录，摇骰子随机游戏人身份</span></h3>
+                <div style="display:flex;gap:8px;align-items:center;margin-bottom:10px">
+                  <span id="demo-cmt-avatar" style="width:32px;height:32px;border-radius:50%;background:var(--accent-soft);color:var(--primary-d);display:grid;place-items:center;font-weight:800;font-size:13px">客</span>
+                  <input id="demo-cmt-name" type="text" value="打包等了一小时的客户端" style="height:34px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:var(--wiki-gray-bg);color:var(--ink);font-weight:600;font-size:13.5px;width:220px">
+                  <button type="button" class="ai-btn" id="demo-cmt-dice" title="随机换一个游戏打工人昵称">🎲 换身份</button>
+                </div>
+                <textarea placeholder="聊聊你的看法（博客保留轻松交流氛围，而知识库专注权威结构化查阅）…" style="width:100%;min-height:72px;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:var(--wiki-gray-bg);color:var(--ink);font:inherit;font-size:14px;box-sizing:border-box"></textarea>
+              </section>
+            </article>
+
+            <!-- 右栏：博客文章大纲 + 相关文章 & 关联知识库推荐 -->
+            <aside class="post-rail" aria-label="文章信息">
+              <section class="side-card toc">
+                <div class="side-card__title">📑 文章目录</div>
+                <nav class="toc__list">
+                  <a class="toc__link is-active" href="#bp-1">第一个坑：WebGL 首包 38MB 瘦身</a>
+                  <a class="toc__link" href="#bp-2">第二个坑：砍掉新手引导留存反涨</a>
+                </nav>
+              </section>
+
+              <section class="side-card" style="margin-top:12px">
+                <div class="side-card__title">🔗 关联知识库手册 &amp; 同系列</div>
+                <div style="display:flex;flex-direction:column;gap:8px">
+                  <a class="bridge-card" href="#wiki-doc" data-goto-view="wiki-doc">
+                    <span class="bridge-card__tag">📘 知识库常青手册</span>
+                    <span class="bridge-card__t">TapTap 开发者账号与无版号上架实战</span>
+                  </a>
+                  <a class="bridge-card" href="#blog-home" data-goto-view="blog-home">
+                    <span class="bridge-card__tag">📝 同系列博客</span>
+                    <span class="bridge-card__t">用 LumioAgentSpec 三天跑通跨端 UI</span>
+                  </a>
+                </div>
+              </section>
+            </aside>
+          </div>
+        </main>
+      </div>
+    </div>
+
+  </main>
+</div>
+
+<!-- ===================== 手机端：知识库 4 级目录侧滑抽屉 ===================== -->
+<div class="wiki-drawer-scrim" data-drawer-scrim></div>
+<aside class="wiki-drawer" data-drawer aria-label="手机知识库目录">
+  <div class="wiki-space-head">
+    <div class="wiki-space-badge">V</div>
+    <div class="wiki-space-meta">
+      <div class="wiki-space-title">Vibe Games: All You Need</div>
+    </div>
+    <button type="button" class="icon-btn" style="width:30px;height:30px" data-close-drawer aria-label="关闭目录">×</button>
+  </div>
+  <div class="drawer-tabs" role="tablist">
+    <button type="button" class="drawer-tab is-active" data-drawer-tab="tree">📚 知识库目录</button>
+    <button type="button" class="drawer-tab" data-drawer-tab="toc">📑 本页大纲 (<span id="mobile-toc-count">4</span>)</button>
+  </div>
+  <nav class="wiki-tree" data-wiki-tree-mobile></nav>
+  <nav class="toc__list" id="mobile-toc-list" style="display:none;flex:1;overflow-y:auto"></nav>
+  <div class="wiki-left__follow-foot">
+    <div class="follow-strip">
+      <div class="follow-strip__txt">🔔 关注更新与社群</div>
+      <div class="follow-strip__btns">
+        <a class="follow-pill" href="https://lumiogames.cn/studio/#follow" target="_blank" rel="noopener">+ 关注</a>
+      </div>
+    </div>
+  </div>
+</aside>
+
+<!-- ===================== 手机端：底部悬浮转化条（方案 C 额外合入单手 [☰ 目录] 按钮） ===================== -->
+<div class="hub-float__scrim" data-float-scrim></div>
+<div class="hub-float" data-float>
+  <section class="hub-float__sheet" aria-label="开发者新作，点开就玩">
+    <div class="hub-play__head"><span class="hub-play__title">🎮 开发者新作，点开就玩</span></div>
+    <div class="hub-play__list" data-games-list></div>
+    <a class="hub-play__more" href="https://lumiogames.cn/?entry=wiki" target="_blank" rel="noopener">全部游戏 →</a>
+  </section>
+  <div class="hub-float__bar">
+    <!-- 方案 C 专属：单手大拇指在底部直接点开目录树！ -->
+    <button type="button" class="hub-float__tree-btn" data-open-drawer>☰ 目录</button>
+    <svg class="lumio-mark" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="30" height="30"><rect width="100" height="100" rx="29" fill="#6D63E8"/><rect x="25" y="22" width="16" height="16" rx="4" fill="#fff"/><rect x="25" y="42" width="16" height="16" rx="4" fill="#fff"/><rect x="25" y="62" width="16" height="16" rx="4" fill="#fff"/><rect x="45" y="62" width="16" height="16" rx="4" fill="#fff" fill-opacity=".6"/><rect x="65" y="62" width="16" height="16" rx="4" fill="#5de2c6"/></svg>
+    <span class="hub-float__t">Lumio 创作中心</span>
+    <button type="button" class="hub-float__play" data-float-play aria-expanded="false">🎮 玩</button>
+    <a class="hub-float__go" href="https://lumiogames.cn/studio/?entry=wiki" target="_blank" rel="noopener">进入 →</a>
+    <button type="button" class="hub-float__min" data-float-min aria-label="收起">×</button>
+  </div>
+  <button type="button" class="hub-float__fab" data-float-fab aria-label="展开 Lumio 创作中心">
+    <svg class="lumio-mark" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="48" height="48"><rect width="100" height="100" rx="29" fill="#6D63E8"/><rect x="25" y="22" width="16" height="16" rx="4" fill="#fff"/><rect x="25" y="42" width="16" height="16" rx="4" fill="#fff"/><rect x="25" y="62" width="16" height="16" rx="4" fill="#fff"/><rect x="45" y="62" width="16" height="16" rx="4" fill="#fff" fill-opacity=".6"/><rect x="65" y="62" width="16" height="16" rx="4" fill="#5de2c6"/></svg>
+  </button>
+</div>
+
+<!-- ===================== 悬停文档引用摘要气泡 ===================== -->
+<div class="cite-popover" id="cite-popover" role="tooltip">
+  <div class="cite-popover__path" id="cite-pop-path"></div>
+  <div class="cite-popover__title" id="cite-pop-title"></div>
+  <div class="cite-popover__desc" id="cite-pop-desc"></div>
+</div>
+
+<!-- ===================== 多渠道订阅弹窗 (Email + 微信/QQ/飞书/Discord 机器人推送) ===================== -->
+<div class="sub-modal-scrim" id="sub-modal" role="dialog" aria-modal="true" aria-label="订阅更新通知">
+  <div class="sub-modal">
+    <div class="sub-modal__head">
+      <div class="sub-modal__title">🔔 订阅 Lumio 博客与知识库更新</div>
+      <button type="button" class="icon-btn" style="width:30px;height:30px" data-close-subscribe aria-label="关闭">×</button>
+    </div>
+    <p style="margin:0 0 12px;font-size:13px;color:var(--muted);line-height:1.55">任选你最常用的渠道。我们采用<b>「智能聚合日报」</b>机制：日常小修小补绝不刷屏，仅在新博客发布或重大实测更新时推送。</p>
+
+    <div style="padding:14px;border-radius:14px;border:1px solid var(--line-strong);background:var(--wiki-gray-bg)">
+      <div style="font-size:13.5px;font-weight:800;margin-bottom:6px">📧 方式一：邮件直投（支持随时一键退订）</div>
+      <div class="sub-check-group">
+        <label><input type="checkbox" checked> 📝 技术博客新文章（即刻推送）</label>
+        <label><input type="checkbox" checked> 📘 知识库重要更新汇总（日报/周报）</label>
+      </div>
+      <form class="sub-form-row" data-demo-sub-form>
+        <input type="email" class="sub-email-input" placeholder="your@email.com" required>
+        <button type="submit" class="sub-submit-btn">发送确认邮件</button>
+      </form>
+    </div>
+
+    <div style="margin-top:16px">
+      <div style="font-size:13.5px;font-weight:800">🤖 方式二：加入机器人自动播报群（不用飞书也能收）</div>
+      <div class="sub-bot-tabs">
+        <button type="button" class="sub-bot-tab is-active" data-bot-tab="wechat">💬 微信群</button>
+        <button type="button" class="sub-bot-tab" data-bot-tab="qq">🐧 QQ 群/频道</button>
+        <button type="button" class="sub-bot-tab" data-bot-tab="feishu">🐦 飞书话题群</button>
+        <button type="button" class="sub-bot-tab" data-bot-tab="discord">👾 Discord / RSS</button>
+      </div>
+      <div class="sub-bot-box" id="sub-bot-detail">
+        <div class="sub-qr-mock">💬</div>
+        <div style="font-size:12.5px;line-height:1.55;color:var(--ink)">
+          <b>企业微信外部互通微信群（官方 Webhook 零封号）</b><br>
+          <span style="color:var(--muted)">普通个人微信直接扫码进群。群内挂载官方推送机器人，每天 20:00 自动播报当日新博客与知识库干货卡片。</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ===================== 一框同时搜 Blog + 知识库 (⌘K 弹窗) ===================== -->
+<div class="search-modal-scrim" id="search-modal" role="dialog" aria-modal="true" aria-label="全站统一搜索">
+  <div class="search-modal">
+    <div class="search-modal__bar">
+      <svg width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="7" cy="7" r="4.5"></circle><path d="m10.5 10.5 3 3"></path></svg>
+      <input type="search" id="unified-search-input" placeholder="输入关键词，同时检索 53 篇知识库文档 + 全部技术博客…" autocomplete="off">
+      <button type="button" class="ai-btn" data-close-search>ESC</button>
+    </div>
+    <div class="search-modal__tabs">
+      <div class="search-scope-btns">
+        <button type="button" class="scope-btn is-active" data-scope="all">全部结果 (<span data-count-all>6</span>)</button>
+        <button type="button" class="scope-btn" data-scope="wiki">📘 知识库 (<span data-count-wiki>4</span>)</button>
+        <button type="button" class="scope-btn" data-scope="blog">📝 技术博客 (<span data-count-blog>2</span>)</button>
+      </div>
+      <div class="search-quick-chips">
+        <span>试搜：</span>
+        <button type="button" class="quick-chip" data-fill-q="TapTap">TapTap</button>
+        <button type="button" class="quick-chip" data-fill-q="老八煎饼摊">老八煎饼摊</button>
+        <button type="button" class="quick-chip" data-fill-q="版号">版号</button>
+      </div>
+    </div>
+    <div class="search-modal__list" id="unified-search-results"></div>
+  </div>
+</div>
+
+<!-- ===================== 手机 / 平板真机外框舞台 ===================== -->
+<div class="device-stage" data-stage>
+  <div class="device__caption" data-device-caption>iPhone 15 · 390 × 844（可在屏幕内滑动、点目录抽屉与底部悬浮条）</div>
+  <div class="device" data-device-frame></div>
+</div>
+
+<!-- ===================== 底部交互式原型控制栏 ===================== -->
+<div class="proto-bar" role="toolbar" aria-label="原型切换工具栏">
+  <div class="proto-bar__group">
+    <span class="proto-bar__label">UI布局</span>
+    <button type="button" class="is-on" data-set-scheme="d" title="全幅宽屏工作台 + 左上创作中心/目录树 + 右侧大纲/热游/广告 + 手机单手一体底栏">🌟 方案D·全幅+双翼(推荐)</button>
+    <button type="button" data-set-scheme="a" title="左纯目录+吸底关注 ｜ 右大纲+创作中心+游戏">方案A·右置</button>
+    <button type="button" data-set-scheme="b" title="有外框盒子 + 左上创作中心+目录 ｜ 右上大纲+游戏+自定义广告">方案B·盒式双翼</button>
+    <button type="button" data-set-scheme="c" title="全屏飞书宽画布 + 右侧单边集中导流">方案C·全幅右置</button>
+  </div>
+  <i class="proto-bar__sep"></i>
+  <div class="proto-bar__group">
+    <span class="proto-bar__label">页面</span>
+    <button type="button" class="is-on" data-set-view="wiki-home">🏠 知识库首页</button>
+    <button type="button" data-set-view="wiki-doc">📘 知识库长文</button>
+    <button type="button" data-set-view="blog-home">📝 博客主页</button>
+    <button type="button" data-set-view="blog-post">📰 博客文章页</button>
+  </div>
+  <i class="proto-bar__sep"></i>
+  <div class="proto-bar__group">
+    <span class="proto-bar__label">设备</span>
+    <button type="button" class="is-on" data-set-device="desktop">💻 电脑</button>
+    <button type="button" data-set-device="tablet">📟 平板</button>
+    <button type="button" data-set-device="phone">📱 手机</button>
+  </div>
+  <i class="proto-bar__sep"></i>
+  <div class="proto-bar__group">
+    <button type="button" data-open-search>🔍 测同搜</button>
+    <button type="button" data-open-subscribe>🔔 测订阅</button>
+    <button type="button" class="is-on" data-toggle-notes>标注</button>
+  </div>
+</div>
+
+<script>
+(function () {
+  var params = new URLSearchParams(location.search);
+  var EMBED = window.self !== window.top || params.get('embed') === '1';
+  if (EMBED) document.documentElement.classList.add('is-embed');
+
+  // 1. 飞书同款 4 级知识库目录树数据（对应你的截图1 & 截图2）
+  var TREE_DATA = [
+    { id: 'home', title: '🏠 首页 · Vibe Games: All You Need', view: 'wiki-home' },
+    {
+      id: 'sec-00', title: '00 · 🏛️ 官方介绍与生态导航', view: 'wiki-home', open: true,
+      children: [
+        { id: 'ai-prompt', title: '🧭 先看这里｜省流 AI 提示词 & 15 平台速查', view: 'wiki-doc' },
+        { id: 'lumio-intro', title: '✨ Lumio 创作中心与 SDK 快速接入', view: 'wiki-doc' }
+      ]
+    },
+    {
+      id: 'sec-01', title: '01 · 🎮 玩家中心 · 游戏 Wiki 与帮助', view: 'wiki-home', open: false,
+      children: [
+        {
+          id: 'game-laoba', title: '🥞 《老八煎饼摊》 · 官方 Wiki', view: 'wiki-home', open: true,
+          children: [
+            { id: 'laoba-guide', title: '📖 3 分钟上手指南与核心技巧', view: 'wiki-doc' },
+            { id: 'laoba-recipe', title: '🧾 32 种全配方与隐藏熟客图鉴', view: 'wiki-doc' }
+          ]
+        },
+        { id: 'cloud-save-faq', title: '☁️ 玩家云存档同步与反馈入口', view: 'wiki-doc' }
+      ]
+    },
+    {
+      id: 'sec-02', title: '02 · 🛠️ 开发者中心 · 实战指南与踩坑沉淀', view: 'wiki-doc', open: true,
+      children: [
+        { id: 'dev-01', title: '⚙️ 01 · 跨平台架构、引擎与工具链', view: 'wiki-doc' },
+        { id: 'dev-02', title: '🤖 02 · Vibe Coding 与 AI 研发工作流', view: 'wiki-doc' },
+        {
+          id: 'dev-03', title: '🔑 03 · 开发者账号注册与认证实战', view: 'wiki-doc', open: true,
+          children: [
+            { id: 'taptap-doc', title: '📱 TapTap 账号与无版号上架实战', view: 'wiki-doc', activeOnDoc: true },
+            { id: 'wechat-doc', title: '💬 微信小游戏软著与 ICP 备案', view: 'wiki-doc' },
+            { id: 'steam-doc', title: '🌍 Steam 伙伴账号与 W-8BEN 税务', view: 'wiki-doc' }
+          ]
+        },
+        { id: 'dev-04', title: '🚀 04 · 游戏发布、上架与合规避坑', view: 'wiki-doc' },
+        { id: 'dev-05', title: '💰 05 · 商业化、收款、财税与增长宣发', view: 'wiki-doc' }
+      ]
+    }
+  ];
+
+  function renderTreeNodes(nodes, currentView, filterKw) {
+    var kw = (filterKw || '').trim().toLowerCase();
+    return '<ul>' + nodes.map(function (n) {
+      var hasKids = n.children && n.children.length > 0;
+      var childHtml = hasKids ? renderTreeNodes(n.children, currentView, kw) : '';
+      var selfMatch = !kw || n.title.toLowerCase().indexOf(kw) !== -1;
+      var kidMatch = childHtml.indexOf('wiki-node') !== -1;
+      if (kw && !selfMatch && !kidMatch) return '';
+
+      var isActive = (currentView === 'wiki-home' && n.id === 'home') ||
+                     (currentView === 'wiki-doc' && n.activeOnDoc);
+      var isOpen = kw ? true : Boolean(n.open);
+      var caret = hasKids
+        ? '<button type="button" class="wiki-node__caret" data-toggle-node aria-label="展开或收起"><svg width="11" height="11" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4l4 4-4 4"/></svg></button>'
+        : '<span class="wiki-node__leaf-pad"></span>';
+      var safeTitle = n.title.replace(/"/g, '&quot;');
+      return '<li class="wiki-node' + (isOpen ? ' is-open' : '') + '">' +
+        '<div class="wiki-node__row' + (isActive ? ' is-active' : '') + '" data-node-view="' + n.view + '" data-node-title="' + safeTitle + '" title="' + safeTitle + '">' +
+        caret +
+        '<span class="wiki-node__label">' + n.title + '</span>' +
+        '</div>' +
+        (hasKids ? childHtml : '') +
+        '</li>';
+    }).join('') + '</ul>';
+  }
+
+  var treeFilterVal = '';
+  function mountTrees() {
+    var curView = document.documentElement.getAttribute('data-view') || 'wiki-home';
+    var html = renderTreeNodes(TREE_DATA, curView, treeFilterVal);
+    document.querySelectorAll('[data-wiki-tree], [data-wiki-tree-mobile]').forEach(function (box) {
+      box.innerHTML = html;
+    });
+  }
+
+  document.addEventListener('click', function (ev) {
+    var caretBtn = ev.target.closest('[data-toggle-node]');
+    if (caretBtn) {
+      ev.stopPropagation();
+      var li = caretBtn.closest('.wiki-node');
+      if (li) li.classList.toggle('is-open');
+      return;
+    }
+    var row = ev.target.closest('.wiki-node__row');
+    if (row) {
+      var targetView = row.getAttribute('data-node-view') || 'wiki-doc';
+      setView(targetView);
+      closeDrawer();
+      return;
+    }
+  });
+
+  var filterInput = document.querySelector('[data-tree-filter]');
+  if (filterInput) {
+    filterInput.addEventListener('input', function () {
+      treeFilterVal = filterInput.value;
+      mountTrees();
+    });
+  }
+
+  // 2. 平台热门游戏列表填充（采用简洁内置 SVG 渐变封面，离线秒开不裂图）
+  var GAMES = [
+    { title: '老八煎饼摊 豪华版', author: 'Lumio', plays: '1,280 次游玩', c1: '#FFB86B', c2: '#F0658E', emoji: '🥞' },
+    { title: '帽王乱斗 联机测试版', author: 'Lumio', plays: '459 次游玩', c1: '#7C8CFF', c2: '#5DE2C6', emoji: '🎩' },
+    { title: '北京地铁跑酷 AI 版', author: 'alan.yge', plays: '310 次游玩', c1: '#4FA0E8', c2: '#8B9BFF', emoji: '🚇' },
+    { title: '星际火箭工厂', author: 'Fame', plays: '223 次游玩', c1: '#9B7FF0', c2: '#FFB86B', emoji: '🚀' }
+  ];
+  var gamesHtml = GAMES.map(function (g) {
+    var svgCover = 'data:image/svg+xml;utf8,' + encodeURIComponent(
+      '<svg xmlns="http://www.w3.org/2000/svg" width="88" height="88"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="' + g.c1 + '"/><stop offset="1" stop-color="' + g.c2 + '"/></linearGradient></defs><rect width="88" height="88" rx="18" fill="url(#g)"/><text x="44" y="56" font-size="38" text-anchor="middle">' + g.emoji + '</text></svg>'
+    );
+    return '<a class="hub-game" href="https://lumiogames.cn/?entry=wiki" target="_blank" rel="noopener">' +
+      '<img class="hub-game__cover" src="' + svgCover + '" alt="">' +
+      '<span class="hub-game__main"><span class="hub-game__t">' + g.title + '</span><span class="hub-game__a">@' + g.author + ' · ' + g.plays + '</span></span>' +
+      '<span class="hub-game__play" aria-hidden="true"><svg width="11" height="11" viewBox="0 0 16 16" fill="currentColor"><path d="M4 2.5v11l9.5-5.5z"/></svg></span></a>';
+  }).join('');
+  document.querySelectorAll('[data-games-list]').forEach(function (el) { el.innerHTML = gamesHtml; });
+
+  // 3. 布局方案 (A / B / C) 与 页面视图 (wiki-home / wiki-doc / blog-home) 切换
+  function setScheme(scheme) {
+    document.documentElement.setAttribute('data-scheme', scheme);
+    document.documentElement.classList.remove('tree-collapsed');
+    var expBtn = document.querySelector('[data-expand-tree]');
+    if (expBtn) expBtn.style.display = 'none';
+    document.querySelectorAll('[data-set-scheme]').forEach(function (b) {
+      b.classList.toggle('is-on', b.getAttribute('data-set-scheme') === scheme);
+    });
+    syncEmbedFrame();
+  }
+
+  function setView(view) {
+    document.documentElement.setAttribute('data-view', view);
+    document.querySelectorAll('[data-set-view]').forEach(function (b) {
+      b.classList.toggle('is-on', b.getAttribute('data-set-view') === view);
+    });
+    // 顶栏模块页签高亮 + 模拟域名入口提示
+    var isBlog = view === 'blog-home' || view === 'blog-post';
+    document.querySelectorAll('[data-tab-target]').forEach(function (tab) {
+      var t = tab.getAttribute('data-tab-target');
+      tab.classList.toggle('is-active', isBlog ? t === 'blog-home' : t === 'wiki-home');
+    });
+    var hostBadge = document.getElementById('entry-host-indicator');
+    if (hostBadge) {
+      hostBadge.textContent = isBlog ? '🌐 blog.lumiogames.cn（默认落博客页签）' : '🌐 wiki.lumiogames.cn（默认落知识库页签）';
+    }
+    var mCrumb = document.getElementById('mobile-crumb-text');
+    if (mCrumb) {
+      mCrumb.textContent = view === 'wiki-doc' ? '02 开发者中心 / TapTap 上架实战' : 'Vibe Games / 🏠 首页';
+    }
+    // 更新右栏 TOC 项以匹配当前页（含 20+ 节超长大纲实测）
+    buildPageToc(view);
+    mountTrees();
+    window.scrollTo({ top: 0, behavior: 'instant' });
+    syncEmbedFrame();
+  }
+
+  // 超长大纲构建 + 智能折叠 H3 + 滚动跟随自动居中 (Scroll-Spy)
+  var TOC_DATA = {
+    'wiki-home': [
+      { id: 'main-content', title: '省流 AI 提示词', subs: [] },
+      { id: 'main-content', title: '我是玩家 · 攻略与帮助', subs: [] },
+      { id: 'main-content', title: '我是开发者 · 发行实战', subs: [] },
+      { id: 'sec-hot', title: '本周高频查阅手册', subs: [] }
+    ],
+    'wiki-doc': [
+      { id: 'doc-h-compare', title: '一、主流渠道合规门槛速查', subs: [] },
+      { id: 'doc-h-steps', title: '二、注册材料与极速过审', subs: [
+        { id: 'doc-h2-1', title: '2.1 个人身份证与实名规范' },
+        { id: 'doc-h2-2', title: '2.2 企业营业执照对公验资' },
+        { id: 'doc-h2-3', title: '2.3 厂商主页头图视觉规范' }
+      ]},
+      { id: 'doc-h-bonfire', title: '三、篝火测试与无版号配置', subs: [
+        { id: 'doc-h3-1', title: '3.1 限量 vs 不限量删档选择' },
+        { id: 'doc-h3-2', title: '3.2 TapSDK 防沉迷必接项' },
+        { id: 'doc-h3-3', title: '3.3 WebGL 转移动端帧率调优' },
+        { id: 'doc-h3-4', title: '3.4 测试期热更与公告节奏' }
+      ]},
+      { id: 'doc-h-audit', title: '四、提审驳回 Top 12 避坑', subs: [
+        { id: 'doc-h4-1', title: '4.1 隐私弹窗早于 SDK 初始化' },
+        { id: 'doc-h4-2', title: '4.2 开源字体与 AI 美术版权' },
+        { id: 'doc-h4-3', title: '4.3 敏感词过滤与昵称防护' },
+        { id: 'doc-h4-4', title: '4.4 账号注销与云存档清除' }
+      ]},
+      { id: 'doc-h-monetize', title: '五、软著、版号与商业化衔接', subs: [
+        { id: 'doc-h5-1', title: '5.1 软著 30 天下证材料规范' },
+        { id: 'doc-h5-2', title: '5.2 微信小游戏开启 IAA 广告' },
+        { id: 'doc-h5-3', title: '5.3 海外 Steam 双线并行收款' }
+      ]},
+      { id: 'doc-h-related', title: '🔗 关联的技术博客实战复盘', subs: [] }
+    ]
+  };
+
+  var tocCard = document.getElementById('wiki-toc-card');
+  var tocList = document.getElementById('wiki-toc-list');
+  var tocCount = document.getElementById('wiki-toc-count');
+  var tocModeBtn = document.getElementById('wiki-toc-mode-btn');
+  var mobileTocList = document.getElementById('mobile-toc-list');
+  var mobileTocCount = document.getElementById('mobile-toc-count');
+
+  function updateTocOverflowMask() {
+    if (!tocCard || !tocList) return;
+    var hasOver = tocList.scrollHeight > tocList.clientHeight + 6;
+    tocCard.classList.toggle('has-overflow', hasOver);
+    var atBottom = !hasOver || (tocList.scrollTop + tocList.clientHeight >= tocList.scrollHeight - 6);
+    tocCard.classList.toggle('is-at-bottom', atBottom);
+  }
+
+  function buildPageToc(view) {
+    var groups = TOC_DATA[view] || TOC_DATA['wiki-home'];
+    var total = groups.reduce(function (sum, g) { return sum + 1 + g.subs.length; }, 0);
+    if (tocCount) tocCount.textContent = String(total);
+    if (mobileTocCount) mobileTocCount.textContent = String(total);
+    if (tocModeBtn) tocModeBtn.hidden = total <= 6;
+
+    var html = groups.map(function (g, idx) {
+      var subsHtml = g.subs.length
+        ? '<div class="toc-group__subs">' + g.subs.map(function (s) {
+            return '<a class="toc__link toc__link--sub" href="#' + s.id + '" data-toc-id="' + s.id + '">' + s.title + '</a>';
+          }).join('') + '</div>'
+        : '';
+      var badge = g.subs.length ? '<span class="toc-group__sub-badge">+' + g.subs.length + '</span>' : '';
+      return '<div class="toc-group' + (idx <= 1 ? ' is-active-group' : '') + '" data-toc-group="' + idx + '">' +
+        '<div class="toc-group__h2">' +
+          '<a class="toc__link' + (idx === 0 ? ' is-active' : '') + '" style="flex:1" href="#' + g.id + '" data-toc-id="' + g.id + '">' + g.title + '</a>' +
+          badge +
+        '</div>' +
+        subsHtml +
+      '</div>';
+    }).join('');
+
+    if (tocList) tocList.innerHTML = html;
+    if (mobileTocList) {
+      mobileTocList.innerHTML = groups.map(function (g) {
+        return '<a class="toc__link" href="#' + g.id + '" data-mobile-toc-jump="' + g.id + '">' + g.title + '</a>' +
+          g.subs.map(function (s) {
+            return '<a class="toc__link toc__link--sub" href="#' + s.id + '" data-mobile-toc-jump="' + s.id + '">' + s.title + '</a>';
+          }).join('');
+      }).join('');
+    }
+    setTimeout(updateTocOverflowMask, 30);
+  }
+
+  if (tocModeBtn && tocCard) {
+    tocModeBtn.addEventListener('click', function () {
+      var smart = tocCard.classList.toggle('is-smart-fold');
+      tocModeBtn.textContent = smart ? '展开全部' : '智能折叠';
+      setTimeout(updateTocOverflowMask, 30);
+    });
+  }
+  if (tocList) tocList.addEventListener('scroll', updateTocOverflowMask, { passive: true });
+
+  // 正文滚动时：自动高亮对应小节 + 自动展开当前阅读章节的 H3 + 大纲框内部自动跟随居中
+  window.addEventListener('scroll', function () {
+    if (document.documentElement.getAttribute('data-view') !== 'wiki-doc' || !tocList) return;
+    var links = Array.prototype.slice.call(tocList.querySelectorAll('[data-toc-id]'));
+    if (!links.length) return;
+    var activeLink = links[0];
+    links.forEach(function (a) {
+      var el = document.getElementById(a.getAttribute('data-toc-id'));
+      if (el && el.getBoundingClientRect().top < 150) activeLink = a;
+    });
+    links.forEach(function (a) { a.classList.toggle('is-active', a === activeLink); });
+    var activeGroup = activeLink.closest('.toc-group');
+    tocList.querySelectorAll('.toc-group').forEach(function (g) {
+      g.classList.toggle('is-active-group', g === activeGroup);
+    });
+    // 让高亮项保持在限高 TOC 框内部可视区域，不触发整页跳动
+    var topInBox = activeLink.offsetTop - tocList.offsetTop;
+    var targetScroll = topInBox - tocList.clientHeight / 2 + activeLink.offsetHeight / 2;
+    if (Math.abs(tocList.scrollTop - targetScroll) > 36) {
+      tocList.scrollTop = Math.max(0, targetScroll);
+    }
+    updateTocOverflowMask();
+  }, { passive: true });
+
+  // 手机抽屉内「知识库目录 / 本页大纲」切换
+  document.querySelectorAll('[data-drawer-tab]').forEach(function (tab) {
+    tab.addEventListener('click', function () {
+      var mode = tab.getAttribute('data-drawer-tab');
+      document.querySelectorAll('[data-drawer-tab]').forEach(function (t) { t.classList.toggle('is-active', t === tab); });
+      var treeBox = document.querySelector('[data-wiki-tree-mobile]');
+      if (treeBox && mobileTocList) {
+        treeBox.style.display = mode === 'tree' ? '' : 'none';
+        mobileTocList.style.display = mode === 'toc' ? 'block' : 'none';
+      }
+    });
+  });
+  if (mobileTocList) {
+    mobileTocList.addEventListener('click', function (ev) {
+      if (ev.target.closest('[data-mobile-toc-jump]')) closeDrawer();
+    });
+  }
+
+  document.querySelectorAll('[data-set-scheme]').forEach(function (b) {
+    b.addEventListener('click', function () { setScheme(b.getAttribute('data-set-scheme')); });
+  });
+  document.querySelectorAll('[data-set-view]').forEach(function (b) {
+    b.addEventListener('click', function () { setView(b.getAttribute('data-set-view')); });
+  });
+  document.querySelectorAll('[data-tab-target]').forEach(function (b) {
+    b.addEventListener('click', function () { setView(b.getAttribute('data-tab-target')); });
+  });
+  document.addEventListener('click', function (ev) {
+    var jump = ev.target.closest('[data-goto-view]');
+    if (jump) {
+      ev.preventDefault();
+      setView(jump.getAttribute('data-goto-view'));
+    }
+  });
+
+  // 传统分界线骑跨侧栏折叠 / 展开（同一个按钮，位置直觉零迷路）
+  var edgeToggleBtn = document.querySelector('[data-toggle-tree]');
+  if (edgeToggleBtn) {
+    edgeToggleBtn.addEventListener('click', function () {
+      document.documentElement.classList.toggle('tree-collapsed');
+      syncEmbedFrame();
+    });
+  }
+
+  // 4. 明暗主题 + 多语言切换演示
+  var themeBtn = document.getElementById('ui-theme-toggle');
+  if (themeBtn) {
+    themeBtn.addEventListener('click', function () {
+      var cur = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+      document.documentElement.setAttribute('data-theme', cur);
+      syncEmbedFrame();
+    });
+  }
+
+  var I18N_DEMO = {
+    'zh-CN': {
+      title: '欢迎来到 Vibe Games: All You Need',
+      lead: '由 <b>Lumio Games</b> 长期维护的公开知识库——整理用 <b>AI 代码做游戏</b>从跨平台架构、Vibe Coding 研发，到账号注册、上架合规与商业化运营的实战经验，同时给玩家提供自研游戏的官方 Wiki 和使用帮助。'
+    },
+    'en': {
+      title: 'Welcome to Vibe Games: All You Need',
+      lead: 'Maintained by <b>Lumio Games</b> (blog.lumio.games / wiki.lumio.games) — A living knowledge base covering AI-native game architecture, Vibe Coding workflows, Steam/global publishing, tax compliance, and official game wikis.'
+    },
+    'ja': {
+      title: 'Vibe Games: All You Need へようこそ',
+      lead: '<b>Lumio Games</b> が運営する公開ナレッジベース。AI ゲーム開発アーキテクチャ、Vibe Coding 実践、グローバル配信・収益化ノウハウ、および公式ゲーム攻略 Wiki を網羅しています。'
+    },
+    'ko': {
+      title: 'Vibe Games: All You Need에 오신 것을 환영합니다',
+      lead: '<b>Lumio Games</b>가 운영하는 공식 지식 베이스 — AI 기반 게임 아키텍처, Vibe Coding 워크플로, 글로벌 출시 및 수익화 실전 가이드와 공식 게임 Wiki를 제공합니다.'
+    }
+  };
+  var langMenu = document.querySelector('[data-lang-menu]');
+  document.querySelectorAll('[data-pick-lang]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var code = btn.getAttribute('data-pick-lang');
+      var pack = I18N_DEMO[code] || I18N_DEMO['zh-CN'];
+      document.querySelector('[data-i18n-home-title]').textContent = pack.title;
+      document.querySelector('[data-i18n-home-lead]').innerHTML = pack.lead;
+      document.querySelectorAll('[data-pick-lang]').forEach(function (it) {
+        var active = it === btn;
+        it.classList.toggle('is-current', active);
+        it.lastElementChild.textContent = active ? '✓' : '';
+      });
+      if (langMenu) langMenu.removeAttribute('open');
+      syncEmbedFrame();
+    });
+  });
+  document.addEventListener('click', function (ev) {
+    if (langMenu && langMenu.hasAttribute('open') && !ev.target.closest('[data-lang-menu]')) {
+      langMenu.removeAttribute('open');
+    }
+  });
+
+  // 5. 行内 📄 文档引用悬停摘要预览 (Inline Link Preview)
+  var pop = document.getElementById('cite-popover');
+  document.addEventListener('mouseover', function (ev) {
+    var cite = ev.target.closest('.fs-cite[data-preview-title]');
+    if (!cite || !pop) return;
+    document.getElementById('cite-pop-path').textContent = '📘 ' + (cite.getAttribute('data-preview-path') || '知识库');
+    document.getElementById('cite-pop-title').textContent = cite.getAttribute('data-preview-title') || '';
+    document.getElementById('cite-pop-desc').textContent = cite.getAttribute('data-preview-desc') || '';
+    var r = cite.getBoundingClientRect();
+    var left = Math.min(window.innerWidth - 326, Math.max(12, r.left));
+    var top = r.bottom + 8 + 130 > window.innerHeight ? r.top - 126 : r.bottom + 8;
+    pop.style.left = left + 'px';
+    pop.style.top = Math.max(12, top) + 'px';
+    pop.classList.add('is-open');
+  });
+  document.addEventListener('mouseout', function (ev) {
+    if (ev.target.closest('.fs-cite') && pop) pop.classList.remove('is-open');
+  });
+
+  // 6. 一键复制干净 Markdown 给 AI
+  document.querySelectorAll('[data-copy-md]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var sample = '# TapTap 开发者账号注册与无版号上架实战\n\n> 状态：🟢 已实测（2026-12）\n\n- 个人与企业均可免费开通厂商号\n- 无版号可开启篝火测试/测试服，不可开启充值内购（IAP）\n- 来源：https://wiki.lumiogames.cn/dev-taptap-publishing.md';
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(sample).catch(function () {});
+      }
+      var old = btn.textContent;
+      btn.textContent = '✅ 已复制干净 MD（可直贴给 AI）';
+      btn.classList.add('ai-btn--copied');
+      setTimeout(function () { btn.textContent = old; btn.classList.remove('ai-btn--copied'); }, 2000);
+    });
+  });
+
+  // 7. 一框同搜（同时搜知识库 + 技术博客）
+  var SEARCH_INDEX = [
+    { kind: 'wiki', section: '02 · 开发者中心', title: 'TapTap 开发者账号注册与无版号上架实战', snippet: '个人身份证即可开通厂商号，无版号可申请测试服与篝火测试，附 15 平台门槛速查表。', target: 'wiki-doc' },
+    { kind: 'wiki', section: '00 · 官方导航', title: '🧭 先看这里｜省流 AI 提示词 & 15 平台速查', snippet: '直接复制省流诊断 Prompt 给你的 AI，一次性对比 TapTap、微信小游戏、Steam 版号与分成。', target: 'wiki-home' },
+    { kind: 'blog', section: '博客 · 发行复盘', title: '《老八煎饼摊》首周双端发布踩坑记：从 WebGL 瘦身到留存 42%', snippet: '记录我们在 Lumio 与 TapTap 测试服同步发版时遇到的首包加载、音频解码与转化漏斗实测数据。', target: 'blog-post' },
+    { kind: 'wiki', section: '01 · 玩家中心', title: '🥞 《老八煎饼摊》 · 官方 Wiki 与全配方攻略', snippet: '32 种隐藏煎饼配方、特殊熟客彩蛋触发条件、跨端云存档恢复 FAQ。', target: 'wiki-home' },
+    { kind: 'wiki', section: '02 · 开发者中心', title: '微信小游戏个人软著申请与 ICP 备案全流程', snippet: '无版号开通 IAA 激励视频广告变现的完整材料清单与审核周期实测。', target: 'wiki-doc' },
+    { kind: 'blog', section: '博客 · AI 工作流', title: '我们如何用多 Agent 规范驱动（LumioAgentSpec）三天跑通跨端 UI', snippet: '告别手写胶水代码，让 Coding Agent 基于 Markdown 规格书自动完成组件开发与对抗审查。', target: 'blog-post' }
+  ];
+  var searchModal = document.getElementById('search-modal');
+  var searchInput = document.getElementById('unified-search-input');
+  var searchList = document.getElementById('unified-search-results');
+  var searchScope = 'all';
+
+  function highlight(text, kw) {
+    if (!kw) return text;
+    var safe = kw.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    return text.replace(new RegExp('(' + safe + ')', 'gi'), '<mark>$1</mark>');
+  }
+
+  function renderSearchResults() {
+    var kw = (searchInput.value || '').trim();
+    var matched = SEARCH_INDEX.filter(function (it) {
+      if (!kw) return true;
+      return (it.title + ' ' + it.snippet + ' ' + it.section).toLowerCase().indexOf(kw.toLowerCase()) !== -1;
+    });
+    var wikiCount = matched.filter(function (i) { return i.kind === 'wiki'; }).length;
+    var blogCount = matched.filter(function (i) { return i.kind === 'blog'; }).length;
+    document.querySelector('[data-count-all]').textContent = String(matched.length);
+    document.querySelector('[data-count-wiki]').textContent = String(wikiCount);
+    document.querySelector('[data-count-blog]').textContent = String(blogCount);
+
+    var filtered = matched.filter(function (it) {
+      return searchScope === 'all' || it.kind === searchScope;
+    });
+    if (!filtered.length) {
+      searchList.innerHTML = '<div style="padding:28px;text-align:center;color:var(--muted);font-size:13.5px">没有找到匹配结果，试试点上方快捷词「TapTap」或「老八煎饼摊」</div>';
+      return;
+    }
+    searchList.innerHTML = filtered.map(function (it) {
+      var badgeCls = it.kind === 'wiki' ? 's-item__badge--wiki' : 's-item__badge--blog';
+      var badgeTxt = it.kind === 'wiki' ? '📘 知识库' : '📝 博客';
+      return '<div class="s-item" data-search-pick="' + it.target + '">' +
+        '<span class="s-item__badge ' + badgeCls + '">' + badgeTxt + '</span>' +
+        '<div><div class="s-item__title">' + highlight(it.title, kw) + ' <span style="font-weight:500;font-size:11.5px;color:var(--faint)">· ' + it.section + '</span></div>' +
+        '<div class="s-item__snippet">' + highlight(it.snippet, kw) + '</div></div></div>';
+    }).join('');
+  }
+
+  function openSearch() {
+    searchModal.classList.add('is-open');
+    renderSearchResults();
+    setTimeout(function () { searchInput.focus(); }, 30);
+  }
+  function closeSearch() { searchModal.classList.remove('is-open'); }
+
+  document.querySelectorAll('[data-open-search]').forEach(function (b) { b.addEventListener('click', openSearch); });
+  document.querySelectorAll('[data-close-search]').forEach(function (b) { b.addEventListener('click', closeSearch); });
+  searchModal.addEventListener('click', function (ev) { if (ev.target === searchModal) closeSearch(); });
+  searchInput.addEventListener('input', renderSearchResults);
+  document.querySelectorAll('[data-scope]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      searchScope = b.getAttribute('data-scope');
+      document.querySelectorAll('[data-scope]').forEach(function (x) { x.classList.toggle('is-active', x === b); });
+      renderSearchResults();
+    });
+  });
+  document.querySelectorAll('[data-fill-q]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      searchInput.value = b.getAttribute('data-fill-q');
+      renderSearchResults();
+    });
+  });
+  searchList.addEventListener('click', function (ev) {
+    var item = ev.target.closest('[data-search-pick]');
+    if (!item) return;
+    setView(item.getAttribute('data-search-pick'));
+    closeSearch();
+  });
+  document.addEventListener('keydown', function (ev) {
+    if ((ev.metaKey || ev.ctrlKey) && ev.key.toLowerCase() === 'k') {
+      ev.preventDefault();
+      openSearch();
+    } else if (ev.key === 'Escape') {
+      closeSearch();
+      closeDrawer();
+    }
+  });
+
+  // 8. 移动端目录抽屉 + 底部悬浮条交互
+  var drawer = document.querySelector('[data-drawer]');
+  var drawerScrim = document.querySelector('[data-drawer-scrim]');
+  function openDrawer() { drawer.classList.add('is-open'); drawerScrim.classList.add('is-open'); }
+  function closeDrawer() { drawer.classList.remove('is-open'); drawerScrim.classList.remove('is-open'); }
+  document.querySelectorAll('[data-open-drawer]').forEach(function (b) { b.addEventListener('click', openDrawer); });
+  document.querySelectorAll('[data-close-drawer]').forEach(function (b) { b.addEventListener('click', closeDrawer); });
+  drawerScrim.addEventListener('click', closeDrawer);
+
+  var fl = document.querySelector('[data-float]');
+  var flScrim = document.querySelector('[data-float-scrim]');
+  var playBtn = fl.querySelector('[data-float-play]');
+  function toggleSheet(open) {
+    fl.classList.toggle('is-open', open);
+    flScrim.classList.toggle('is-on', open);
+    playBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+  }
+  playBtn.addEventListener('click', function () { toggleSheet(!fl.classList.contains('is-open')); });
+  flScrim.addEventListener('click', function () { toggleSheet(false); });
+  fl.querySelector('[data-float-min]').addEventListener('click', function () { toggleSheet(false); fl.classList.add('is-min'); });
+  fl.querySelector('[data-float-fab]').addEventListener('click', function () { fl.classList.remove('is-min'); });
+
+  // 9. 标注开关
+  var notesBtn = document.querySelector('[data-toggle-notes]');
+  if (notesBtn) {
+    notesBtn.addEventListener('click', function () {
+      var on = !document.body.classList.contains('show-notes');
+      document.body.classList.toggle('show-notes', on);
+      notesBtn.classList.toggle('is-on', on);
+      syncEmbedFrame();
+    });
+  }
+
+  // 10. 电脑 / 平板 / 手机真机预览框切换（iframe 实时同步当前布局方案、页面、主题与标注状态）
+  var stage = document.querySelector('[data-stage]');
+  var frameBox = document.querySelector('[data-device-frame]');
+  var caption = document.querySelector('[data-device-caption]');
+  var embedIframe = null;
+  var currentDevice = 'desktop';
+
+  function fitDevice() {
+    if (currentDevice === 'desktop') return;
+    var targetW = currentDevice === 'tablet' ? 1024 : 414;
+    var targetH = currentDevice === 'tablet' ? 768 : 868;
+    var scale = Math.min(1, (window.innerHeight - 135) / targetH, (window.innerWidth - 36) / targetW);
+    frameBox.style.zoom = scale;
+  }
+
+  function syncEmbedFrame() {
+    if (EMBED || !embedIframe || !embedIframe.contentWindow) return;
+    embedIframe.contentWindow.postMessage({
+      type: 'wiki-proto-sync',
+      scheme: document.documentElement.getAttribute('data-scheme'),
+      view: document.documentElement.getAttribute('data-view'),
+      theme: document.documentElement.getAttribute('data-theme'),
+      notes: document.body.classList.contains('show-notes')
+    }, '*');
+  }
+
+  if (!EMBED) {
+    document.querySelectorAll('[data-set-device]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        currentDevice = btn.getAttribute('data-set-device');
+        document.querySelectorAll('[data-set-device]').forEach(function (b) { b.classList.toggle('is-on', b === btn); });
+        var active = currentDevice !== 'desktop';
+        stage.classList.toggle('is-on', active);
+        frameBox.classList.toggle('is-tablet', currentDevice === 'tablet');
+        caption.textContent = currentDevice === 'tablet'
+          ? 'iPad 横屏 / 紧凑笔记本 · 1000 × 744（中等宽度：自动收起右栏，保留左侧目录树与正文）'
+          : 'iPhone 15 · 390 × 844（手机端：对比方案 A/B 的顶部目录条 vs 方案 C 的底部单手一体坞！）';
+        document.documentElement.style.overflow = active ? 'hidden' : '';
+        if (active && !embedIframe) {
+          embedIframe = document.createElement('iframe');
+          embedIframe.title = '移动设备真机预览';
+          var url = new URL(location.href);
+          url.searchParams.set('embed', '1');
+          embedIframe.src = url.toString();
+          embedIframe.addEventListener('load', syncEmbedFrame);
+          frameBox.appendChild(embedIframe);
+        }
+        if (active) { fitDevice(); syncEmbedFrame(); }
+      });
+    });
+    window.addEventListener('resize', fitDevice);
+  } else {
+    window.addEventListener('message', function (ev) {
+      var d = ev.data;
+      if (!d || d.type !== 'wiki-proto-sync') return;
+      if (d.scheme) document.documentElement.setAttribute('data-scheme', d.scheme);
+      if (d.theme) document.documentElement.setAttribute('data-theme', d.theme);
+      if (typeof d.notes === 'boolean') document.body.classList.toggle('show-notes', d.notes);
+      if (d.view && d.view !== document.documentElement.getAttribute('data-view')) setView(d.view);
+    });
+  }
+
+  // 博客文章页打工人骰子随机昵称演示
+  var diceBtn = document.getElementById('demo-cmt-dice');
+  if (diceBtn) {
+    var ROLES = ['打包等了一小时的客户端', '凌晨被报警叫醒的服务端', '自己都通不了关的关卡策划', 'Shader 编译了一上午的 TA', 'Bug 被说无法复现的 QA', '等版号等到头秃的制作人'];
+    diceBtn.addEventListener('click', function () {
+      var inp = document.getElementById('demo-cmt-name');
+      var av = document.getElementById('demo-cmt-avatar');
+      var pick = ROLES[Math.floor(Math.random() * ROLES.length)];
+      if (inp) inp.value = pick;
+      if (av) av.textContent = pick.slice(-2, -1);
+    });
+  }
+
+  // 动态同步顶栏真实像素高度到 --nav-h（防止全幅模式下左栏顶部被顶栏遮挡）
+  var topNavEl = document.querySelector('.ui-public__nav.nav');
+  function syncNavHeight() {
+    if (!topNavEl) return;
+    var h = Math.ceil(topNavEl.getBoundingClientRect().height);
+    if (h > 30) document.documentElement.style.setProperty('--nav-h', h + 'px');
+  }
+  syncNavHeight();
+  if (window.ResizeObserver && topNavEl) {
+    new ResizeObserver(syncNavHeight).observe(topNavEl);
+  } else {
+    window.addEventListener('resize', syncNavHeight);
+  }
+
+  // 左栏目录宽度自由拖拽调节（220px ~ 500px，localStorage 记忆 + 双击恢复默认 306px）
+  var resizer = document.querySelector('[data-wiki-resizer]');
+  var leftAside = document.querySelector('.wiki-left');
+  var DEFAULT_LEFT_W = 306;
+  var MIN_LEFT_W = 220;
+  var MAX_LEFT_W = 500;
+  try {
+    var savedW = Number(localStorage.getItem('lumio_wiki_left_w'));
+    if (savedW >= MIN_LEFT_W && savedW <= MAX_LEFT_W) {
+      document.documentElement.style.setProperty('--wiki-left-w', savedW + 'px');
+    }
+  } catch (e) {}
+
+  if (resizer && leftAside) {
+    resizer.addEventListener('pointerdown', function (ev) {
+      if (ev.button !== 0) return;
+      ev.preventDefault();
+      resizer.setPointerCapture(ev.pointerId);
+      var startX = ev.clientX;
+      var startW = leftAside.getBoundingClientRect().width;
+      document.body.classList.add('is-resizing-wiki');
+
+      function onMove(moveEv) {
+        var nextW = Math.round(Math.min(MAX_LEFT_W, Math.max(MIN_LEFT_W, startW + (moveEv.clientX - startX))));
+        document.documentElement.style.setProperty('--wiki-left-w', nextW + 'px');
+      }
+      function onUp(upEv) {
+        document.body.classList.remove('is-resizing-wiki');
+        try { resizer.releasePointerCapture(upEv.pointerId); } catch (e) {}
+        resizer.removeEventListener('pointermove', onMove);
+        resizer.removeEventListener('pointerup', onUp);
+        resizer.removeEventListener('pointercancel', onUp);
+        var finalW = Math.round(leftAside.getBoundingClientRect().width);
+        try { localStorage.setItem('lumio_wiki_left_w', String(finalW)); } catch (e) {}
+      }
+      resizer.addEventListener('pointermove', onMove);
+      resizer.addEventListener('pointerup', onUp);
+      resizer.addEventListener('pointercancel', onUp);
+    });
+
+    resizer.addEventListener('dblclick', function () {
+      document.documentElement.style.setProperty('--wiki-left-w', DEFAULT_LEFT_W + 'px');
+      try { localStorage.removeItem('lumio_wiki_left_w'); } catch (e) {}
+    });
+  }
+
+  // 多渠道订阅弹窗 & 模拟提交反馈
+  var subModal = document.getElementById('sub-modal');
+  var BOT_INFO = {
+    wechat: { icon: '💬', title: '企业微信外部互通微信群（官方 Webhook 零封号）', desc: '普通个人微信直接扫码进群。群内挂载官方推送机器人，每天 20:00 自动播报当日新博客与知识库干货卡片。' },
+    qq: { icon: '🐧', title: 'QQ 开发者&玩家群 / QQ 频道机器人', desc: '通过官方机器人 / OneBot Webhook 自动同步更新速递，适合不用飞书的国内独立开发者与游戏玩家。' },
+    feishu: { icon: '🐦', title: '飞书话题群（保留现有飞书群无缝同步）', desc: '网站一发新文，自动通过飞书自定义机器人发送高颜值 Interactive Card 话题卡片到现有飞书群。' },
+    discord: { icon: '👾', title: '海外 Discord 频道推送 & 标准 RSS (/feed.xml)', desc: '海外站 lumio.games 自动推送到 Discord #announcements 频道，极客也可直接用 RSS 阅读器订阅。' }
+  };
+  function selectBotTab(key) {
+    var info = BOT_INFO[key] || BOT_INFO.wechat;
+    document.querySelectorAll('[data-bot-tab]').forEach(function (b) {
+      b.classList.toggle('is-active', b.getAttribute('data-bot-tab') === key);
+    });
+    var box = document.getElementById('sub-bot-detail');
+    if (box) {
+      box.innerHTML = '<div class="sub-qr-mock">' + info.icon + '</div>' +
+        '<div style="font-size:12.5px;line-height:1.55;color:var(--ink)"><b>' + info.title + '</b><br><span style="color:var(--muted)">' + info.desc + '</span></div>';
+    }
+  }
+  document.querySelectorAll('[data-bot-tab]').forEach(function (b) {
+    b.addEventListener('click', function () { selectBotTab(b.getAttribute('data-bot-tab')); });
+  });
+  document.addEventListener('click', function (ev) {
+    var openSub = ev.target.closest('[data-open-subscribe]');
+    if (openSub && subModal) {
+      ev.preventDefault();
+      var chan = openSub.getAttribute('data-open-subscribe');
+      if (chan && BOT_INFO[chan]) selectBotTab(chan);
+      subModal.classList.add('is-open');
+      return;
+    }
+    if (ev.target.closest('[data-close-subscribe]') || ev.target === subModal) {
+      if (subModal) subModal.classList.remove('is-open');
+    }
+  });
+  document.querySelectorAll('[data-demo-sub-form]').forEach(function (form) {
+    form.addEventListener('submit', function (ev) {
+      ev.preventDefault();
+      var btn = form.querySelector('button[type="submit"]');
+      var inp = form.querySelector('input[type="email"]');
+      if (!btn || !inp) return;
+      var old = btn.textContent;
+      btn.textContent = '✅ 已发送验证邮件！';
+      btn.style.background = '#2EA121';
+      inp.value = '';
+      setTimeout(function () { btn.textContent = old; btn.style.background = ''; }, 2600);
+    });
+  });
+
+  buildPageToc(document.documentElement.getAttribute('data-view') || 'wiki-home');
+  mountTrees();
+  if (params.get('scheme')) setScheme(params.get('scheme'));
+  if (params.get('view')) setView(params.get('view'));
+  if (params.get('theme')) document.documentElement.setAttribute('data-theme', params.get('theme'));
+  if (params.get('notes') === '0') {
+    document.body.classList.remove('show-notes');
+    if (notesBtn) notesBtn.classList.remove('is-on');
+  }
+  if (params.get('collapsed') === '1') document.documentElement.classList.add('tree-collapsed');
+  if (!EMBED && params.get('device')) {
+    var dBtn = document.querySelector('[data-set-device="' + params.get('device') + '"]');
+    if (dBtn) dBtn.click();
+  }
+})();
+</script>
+</body>
+</html>

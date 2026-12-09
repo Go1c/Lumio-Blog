@@ -68,7 +68,7 @@ A paragraph with id ^block-1
     expect(r.html).toContain('shiki');
     expect(r.html).toContain('katex');
     expect(r.html).toContain('mermaid');
-    expect(r.html).toContain('<table>');
+    expect(r.html).toContain('<div class="fs-table-wrap"><table class="fs-table">');
     expect(r.html).toContain('task-x');
     expect(r.html).toContain('cm-highlight');
     expect(r.html).toContain('cm-tag');

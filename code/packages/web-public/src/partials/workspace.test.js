@@ -1,0 +1,123 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { createSearchRequest, highlightParts, resultPath, sectionOf, subscribeEmail } from '../../public/workspace.js';
+import { activeHeadingIndex, mountTreeResizer } from '../../public/wiki.js';
+
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
+
+describe('unified search', () => {
+  it('uses section or the published URL, including older locale-prefixed search hits', () => {
+    vi.stubGlobal('location', { origin: 'https://blog.example' });
+    const legacy = { slug: 'guide', url: '/ja/docs/public-guide.html' };
+    expect(sectionOf(legacy)).toBe('docs');
+    expect(resultPath(legacy, '/ja')).toBe(legacy.url);
+    expect(resultPath({ slug: 'A/B', section: 'docs' }, '/ko')).toBe('/ko/docs/A%2FB.html');
+    expect(resultPath({ slug: 'C++', type: 'tag' }, '/ko')).toBe('/ko/tags/C%2B%2B.html');
+    expect(resultPath({ slug: 'report', url: '//elsewhere.example/file' }, '')).toBe('/posts/report.html');
+    expect(sectionOf({ slug: 'report' })).toBe('posts');
+  });
+
+  it('keeps only match spans highlighted and treats special characters and HTML as plain text', () => {
+    expect(highlightParts('The C++ and c++ SDK', 'C++', false)).toEqual(['The ', 'C++', ' and ', 'c++', ' SDK']);
+    expect(highlightParts('use <mark>rendering</mark> <b>today</b>', 'render', true))
+      .toEqual(['use ', 'rendering', ' <b>today</b>']);
+    expect(highlightParts('unmatched', '[x]', false)).toEqual(['unmatched']);
+  });
+
+  it('debounces the locale-aware request and prevents slow or closed searches from replacing current results', async () => {
+    vi.useFakeTimers();
+    const publish = vi.fn();
+    const requests = [];
+    vi.stubGlobal('fetch', vi.fn((url, init) => new Promise(resolve => requests.push({ url, init, resolve }))));
+    const search = createSearchRequest(() => new URLSearchParams({ lang: 'ja', prefix: '/ja' }), publish);
+    search.update('old');
+    await vi.advanceTimersByTimeAsync(180);
+    search.update('game');
+    search.update('games & tools');
+    expect(requests[0].init.signal.aborted).toBe(true);
+    await vi.advanceTimersByTimeAsync(180);
+    expect(requests).toHaveLength(2);
+    expect(requests[1].url).toBe('/api/search?q=games+%26+tools&lang=ja&prefix=%2Fja');
+    requests[1].resolve({ ok: true, json: async () => ({ hits: [{ slug: 'new' }] }) });
+    await vi.advanceTimersByTimeAsync(0);
+    requests[0].resolve({ ok: true, json: async () => ({ hits: [{ slug: 'old' }] }) });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(publish).toHaveBeenLastCalledWith('', [{ slug: 'new' }]);
+
+    search.update('closed');
+    search.cancel();
+    await vi.advanceTimersByTimeAsync(200);
+    expect(requests).toHaveLength(2);
+    search.update('');
+    expect(publish).toHaveBeenLastCalledWith('startSearch', []);
+  });
+
+  it('distinguishes failed requests from an empty successful search', async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce({ ok: false }).mockResolvedValueOnce({ ok: true, json: async () => ({ hits: [] }) }));
+    const publish = vi.fn();
+    const search = createSearchRequest(() => new URLSearchParams(), publish);
+    search.update('offline');
+    await vi.advanceTimersByTimeAsync(180);
+    expect(publish).toHaveBeenLastCalledWith('searchFailed', []);
+    search.update('absent');
+    await vi.advanceTimersByTimeAsync(180);
+    expect(publish).toHaveBeenLastCalledWith('', []);
+  });
+});
+
+describe('email subscription', () => {
+  it('posts the email and source as JSON and confirms only a successful acknowledgement', async () => {
+    const send = vi.fn().mockResolvedValueOnce({ ok: true, json: async () => ({ ok: true, already: true }) })
+      .mockResolvedValueOnce({ ok: false }).mockResolvedValueOnce({ ok: true, json: async () => ({ ok: false }) });
+    vi.stubGlobal('fetch', send);
+    await subscribeEmail('reader@example.com', 'wiki');
+    expect(send).toHaveBeenCalledWith('/api/subscribe', {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ email: 'reader@example.com', source: 'wiki' }),
+    });
+    await expect(subscribeEmail('reader@example.com', 'modal')).rejects.toThrow();
+    await expect(subscribeEmail('reader@example.com', 'blog')).rejects.toThrow();
+  });
+});
+
+describe('Wiki navigation', () => {
+  it('restores the saved width, clamps pointer and keyboard resizing, and resets on double click', () => {
+    const key = 'lumio_wiki_left_w';
+    const saved = new Map([[key, '365']]);
+    vi.stubGlobal('localStorage', { getItem: k => saved.get(k), setItem: (k, v) => saved.set(k, v), removeItem: k => saved.delete(k) });
+    const attrs = new Map();
+    const handle = Object.assign(new EventTarget(), {
+      setPointerCapture: vi.fn(),
+      setAttribute: (k, v) => attrs.set(k, String(v)), getAttribute: k => attrs.get(k),
+    });
+    const root = { style: { setProperty: vi.fn() }, classList: { add: vi.fn(), remove: vi.fn() } };
+    mountTreeResizer(root, { querySelector: () => handle, getBoundingClientRect: () => ({ width: 365 }) });
+    const fire = (type, props = {}) => handle.dispatchEvent(Object.assign(new Event(type, { cancelable: true }), props));
+    expect(root.style.setProperty).toHaveBeenLastCalledWith('--wiki-left-w', '365px');
+    fire('pointerdown', { button: 0, pointerId: 4, clientX: 100 });
+    fire('pointermove', { pointerId: 5, clientX: 900 });
+    expect(attrs.get('aria-valuenow')).toBe('365');
+    fire('pointermove', { pointerId: 4, clientX: 900 });
+    fire('lostpointercapture');
+    expect(saved.get(key)).toBe('500');
+    fire('keydown', { key: 'Home' });
+    fire('keydown', { key: 'ArrowLeft' });
+    expect(saved.get(key)).toBe('220');
+    fire('keydown', { key: 'ArrowRight' });
+    expect(saved.get(key)).toBe('230');
+    fire('dblclick');
+    expect(saved.has(key)).toBe(false);
+    expect(attrs.get('aria-valuenow')).toBe('306');
+  });
+
+  it('tracks the active heading across a long outline and skips missing targets', () => {
+    const heading = top => ({ getBoundingClientRect: () => ({ top }) });
+    const headings = Array.from({ length: 60 }, (_, i) => heading((i - 38) * 80));
+    expect(activeHeadingIndex(headings, 90)).toBe(39);
+    expect(activeHeadingIndex([heading(0), null, heading(120)], 90)).toBe(0);
+    expect(activeHeadingIndex(headings, 2000)).toBe(59);
+  });
+});

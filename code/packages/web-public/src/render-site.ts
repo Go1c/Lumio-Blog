@@ -23,6 +23,7 @@ import { renderArticles } from './templates/articles.js';
 import { renderColumns } from './templates/columns.js';
 import {
   DOC_CSS,
+  buildDocTree,
   hydrateDocNotes,
   renderDocPage,
   renderDocsIndex,
@@ -68,7 +69,7 @@ export interface RenderOptions {
   platformGamesByLocale?: Record<string, PromoGame[]>;
 }
 
-export const STATIC_ASSETS = ['og-default.png', 'feed.xsl', 'search.js', 'graph.js', 'comments.js', 'favicon.ico', '0ec7c152-58f4-4e25-a2b7-491de367b64b.txt'] as const;
+export const STATIC_ASSETS = ['og-default.png', 'feed.xsl', 'search.js', 'graph.js', 'comments.js', 'workspace.js', 'wiki.js', 'favicon.ico', '0ec7c152-58f4-4e25-a2b7-491de367b64b.txt'] as const;
 export const HTML_ALIAS_FILES = [
   { source: 'about.html', alias: 'about/index.html' },
   { source: 'feed.xml', alias: 'rss.xml' },
@@ -150,7 +151,7 @@ async function renderLocale(opts: RenderOptions, repo: NoteRepo, rows: NoteRow[]
   const byKey = new Map(visible.map((note) => [note.slug, notePath(note, opts.config)]));
   const bySource = new Map(visible.map((note) => [note.source_path, note]));
   function resolveRelativeLink(source: string, href: string, markdown = false): string {
-    if (!opts.config.i18n || /^(?:\/|[\w+.-]+:)/.test(href)) return href;
+    if (/^(?:\/|[\w+.-]+:)/.test(href)) return href;
     const match = /^([^?#]+\.(?:md|markdown))([?#].*)?$/i.exec(href);
     if (!match) return href;
     let path: string;
@@ -172,7 +173,6 @@ async function renderLocale(opts: RenderOptions, repo: NoteRepo, rows: NoteRow[]
       try {
         const wiki = /^\/posts\/([^/]+)\.html$/.exec(path!);
         if (wiki) target = byKey.get(decodeURIComponent(wiki[1]!));
-
       } catch { return original; }
       return attr + (target ? target + suffix : resolveRelativeLink(note.source_path, href)) + quote;
     }) }));
@@ -182,7 +182,6 @@ async function renderLocale(opts: RenderOptions, repo: NoteRepo, rows: NoteRow[]
   };
   const publicNotes = all.filter((n) => n.visibility === 'public');
   const blogNotes = publicNotes.filter((n) => !isDoc(n));
-  const docNotes = sortDocNotes(await hydrateDocNotes(publicNotes.filter(isDoc), opts.config.paths.vault));
 
   const directBlogNotes = all.filter((n) => n.visibility !== 'private' && !isDoc(n));
   const directDocNotes = sortDocNotes(
@@ -191,6 +190,8 @@ async function renderLocale(opts: RenderOptions, repo: NoteRepo, rows: NoteRow[]
       opts.config.paths.vault,
     ),
   );
+  const docNotes = directDocNotes.filter(doc => doc.visibility === 'public');
+  const tree = buildDocTree(docNotes, opts.config);
 
   await mkdir(opts.out, { recursive: true });
   await mkdir(join(opts.out, 'posts'), { recursive: true });
@@ -281,15 +282,19 @@ async function renderLocale(opts: RenderOptions, repo: NoteRepo, rows: NoteRow[]
   );
 
   // docs — 独立开发者文档命名空间(/docs/index.html 与 /docs/<slug>.html)
-  await writeFile(
-    join(opts.out, 'docs', 'index.html'),
-    renderDocsIndex(docNotes, opts.config),
-    'utf-8',
-  );
+  // A public overview can author /docs/index.html itself. Keep that entry point
+  // public when an unlisted note happens to use the reserved slug.
+  if (!docNotes.some(doc => publicSlug(doc) === 'index')) {
+    await writeFile(join(opts.out, 'docs', 'index.html'), renderDocsIndex(docNotes, opts.config, tree), 'utf-8');
+  }
   for (const doc of directDocNotes) {
+    if (publicSlug(doc) === 'index' && doc.visibility !== 'public') continue;
     await writeFile(
       join(opts.out, 'docs', staticHtmlFilename(publicSlug(doc))),
-      renderDocPage(doc, docNotes, opts.config, { byTag: allByTag }),
+      renderDocPage(doc, docNotes, opts.config, { byTag: allByTag, blogNotes, tree, linkedSlugs: new Set([
+        ...repo.backlinks(doc.slug).map(link => link.src_slug),
+        ...repo.outlinks(doc.slug).flatMap(link => link.dst_slug ? [link.dst_slug] : []),
+      ]) }),
       'utf-8',
     );
   }
@@ -315,7 +320,10 @@ async function renderLocale(opts: RenderOptions, repo: NoteRepo, rows: NoteRow[]
     });
     await writeFile(
       join(opts.out, 'posts', staticHtmlFilename(publicSlug(n))),
-      renderPost({ note: n, byTag: blogByTag, series, neighborhood }, opts.config),
+      renderPost({ note: n, byTag: allByTag, series, neighborhood, docNotes, linkedSlugs: new Set([
+        ...backlinksRaw.map(link => link.src_slug),
+        ...outlinksRaw.flatMap(link => link.dst_slug ? [link.dst_slug] : []),
+      ]) }, opts.config),
       'utf-8',
     );
   }

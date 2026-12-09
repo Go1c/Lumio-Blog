@@ -136,6 +136,59 @@ describe('NoteRepo.searchFTS', () => {
     expect(hits.map((h) => h.slug)).toEqual(['a']);
   });
 
+  it('classifies FTS hits by vault path and applies the section before limit and offset', () => {
+    for (const [slug, source_path] of Object.entries({
+      article: 'Posts/article.md', docker: 'Docker/build.md',
+      guide: 'Doc/games/guide.md', translated: 'ja/Doc/guide.md',
+    })) {
+      repo.upsert(makeNote({ slug, source_path, title: 'Platform guide' }), [], []);
+    }
+    const hits = repo.searchFTS('platform');
+    expect(Object.fromEntries(hits.map((h) => [h.slug, h.section]))).toEqual({
+      article: 'posts', docker: 'posts', guide: 'docs', translated: 'docs',
+    });
+    for (const section of ['docs', 'posts'] as const) {
+      const expected = hits.filter((h) => h.section === section);
+      expect(repo.searchFTS('platform', { section, limit: 2 })).toEqual(expected);
+      expect(repo.searchFTS('platform', { section, limit: 1, offset: 1 })).toEqual(expected.slice(1));
+    }
+  });
+
+  it('uses the configured docs folder for both filtering and returned URLs', () => {
+    const config = {
+      site: { title: 'Blog', url: 'https://blog.test' }, author: { name: 'Lumio' },
+      paths: { vault: 'vault', out: 'out', db: 'db' }, docs: { folder: ' /Manual/ ' },
+    };
+    repo.upsert(makeNote({ slug: 'guide', source_path: 'en\\Manual\\guide.md', title: 'Platform' }), [], []);
+    repo.upsert(makeNote({ slug: 'article', source_path: 'Doc/article.md', title: 'Platform' }), [], []);
+    expect(repo.searchFTS('platform', { section: 'docs', config })).toMatchObject([
+      { section: 'docs', slug: 'guide', url: '/docs/guide.html' },
+    ]);
+    expect(repo.searchFTS('platform', { section: 'posts', config })).toMatchObject([
+      { section: 'posts', slug: 'article', url: '/posts/article.html' },
+    ]);
+  });
+
+  it('paginates distinct FTS and CJK substring matches within the requested section', () => {
+    for (const [slug, title, updated_at] of [
+      ['exact', '游戏', '2025-01-01'], ['guide', '游戏平台', '2025-02-01'],
+      ['tips', '游戏攻略', '2025-03-01'], ['article', '游戏开发', '2025-04-01'],
+    ] as const) {
+      const folder = slug === 'article' ? 'Posts' : 'Doc';
+      repo.upsert(makeNote({ slug, title, updated_at, source_path: folder + '/' + slug + '.md' }), [], []);
+    }
+    expect(repo.searchFTS('游戏', { section: 'docs', limit: 2 })).toMatchObject([
+      { slug: 'exact', section: 'docs' }, { slug: 'tips', section: 'docs' },
+    ]);
+    expect(repo.searchFTS('游戏', { section: 'docs', limit: 2, offset: 1 })).toMatchObject([
+      { slug: 'tips', section: 'docs' }, { slug: 'guide', section: 'docs' },
+    ]);
+    expect(repo.searchFTS('游戏', { section: 'docs', offset: 3 })).toEqual([]);
+    expect(repo.searchFTS('游戏', { section: 'posts', limit: 1 })).toMatchObject([
+      { slug: 'article', section: 'posts' },
+    ]);
+  });
+
   it('filters by date range (fromDate/toDate)', () => {
     repo.upsert(
       makeNote({

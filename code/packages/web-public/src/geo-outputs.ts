@@ -1,5 +1,6 @@
 import { escHtml, legacyGeoHeader, translator } from '@opennote/ui/ssg';
 import { markdownLinks } from './locale-render.js';
+import { wikiOrigin } from './docs-settings.js';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { localePath, encodedSlug, localeSourcePath, platformLinks, docsFolderOf, isDocSourcePath, type NoteRow, type SiteConfig } from '@opennote/core';
@@ -22,7 +23,8 @@ function siteBase(config: SiteConfig): string {
 }
 
 function abs(config: SiteConfig, path: string): string {
-  return `${siteBase(config)}${localePath(config, '')}${path.startsWith('/') ? path : `/${path}`}`;
+  const origin = (path.startsWith('/docs/') ? wikiOrigin(config) : undefined) ?? siteBase(config);
+  return `${origin}${localePath(config, '')}${path.startsWith('/') ? path : `/${path}`}`;
 }
 
 /** 只有 markdown 笔记有可读原文;canvas / html 没有,跳过而不是导出乱码。 */

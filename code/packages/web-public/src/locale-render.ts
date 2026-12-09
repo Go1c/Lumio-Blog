@@ -1,4 +1,5 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
+import { wikiOrigin } from './docs-settings.js';
 import { activeLocale, forLocale, isDocSourcePath, docsFolderOf, localeSourcePath, notePath, publicSlug, type NoteRow, type PromoGame, type SiteConfig } from '@opennote/core';
 import { scriptValue, translator, type MessageKey } from '@opennote/ui/ssg';
 
@@ -54,11 +55,14 @@ export function alternateCatalog(config: SiteConfig, notes: NoteRow[], tags: {sl
   const pathIds = new Map<string, Map<string, string>>();
   for (const [key, locale] of Object.entries(config.i18n?.locales ?? {})) {
     const local = forLocale(config, key);
-    const origin = (locale.external_origin ?? config.site.url).replace(/\/+$/, '') + locale.path_prefix;
     const paths = new Map<string, string>();
     const urls = new Map<string, string>();
     const add = (path: string, id = path) => {
       if (paths.has(path)) return;
+      const docOrigin = path.startsWith('/docs/')
+        ? (locale.external_origin ? locale.external_docs_origin : wikiOrigin(local))
+        : undefined;
+      const origin = (docOrigin ?? locale.external_origin ?? config.site.url).replace(/\/+$/, '') + locale.path_prefix;
       paths.set(path, id);
       urls.set(id, urls.has(id) ? '' : origin + path);
     };

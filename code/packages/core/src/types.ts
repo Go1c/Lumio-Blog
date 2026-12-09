@@ -67,6 +67,10 @@ export interface Frontmatter {
   scheduled_at?: string;
   doc_order?: number;
   doc_group?: string;
+  doc_parent?: string;
+  doc_status?: string;
+  notify?: boolean;
+  changelog?: string;
   /** 原 yaml 文档里出现的、我们没显式认识的字段，原样保留 */
   [key: string]: unknown;
 }
@@ -196,6 +200,7 @@ export interface LocaleConfig extends PlatformLinks {
   vault_prefix?: string;
   docs_folder?: string;
   external_origin?: string;
+  external_docs_origin?: string;
   x_default?: boolean;
   site_title?: string;
   site_description?: string;
@@ -284,6 +289,27 @@ export interface DocsSettings {
   folder?: string;
   title?: string;
   description?: string;
+  url?: string;
+  hosts?: string[];
+  space_badge?: string;
+  promo_ad?: {
+    enabled?: boolean;
+    badge?: string;
+    title: string;
+    body?: string;
+    cta_label?: string;
+    cta_href: string;
+  };
+  channels?: {
+    wechat_title?: string;
+    wechat_desc?: string;
+    wechat_qr?: string;
+    qq_title?: string;
+    qq_desc?: string;
+    qq_url?: string;
+    feishu_url?: string;
+    discord_url?: string;
+  };
 }
 
 /** 平台游戏推荐配置(config.yaml platform_games)— 缺省值见 schema.ts platformGamesSchema。 */
@@ -448,6 +474,7 @@ export type SearchType = 'post' | 'note' | 'tag' | 'media';
 
 export interface SearchHit {
   url?: string;
+  section?: 'docs' | 'posts';
   type: SearchType;
   slug: string;
   title: string;
@@ -467,6 +494,7 @@ export interface SearchResponse {
   facets: {
     type: Record<SearchType, number>;
     tags: Record<string, number>;
+    section?: { docs: number; posts: number };
   };
 }
 

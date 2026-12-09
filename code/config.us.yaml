@@ -17,6 +17,15 @@ platform_games:
   source: hot
   limit: 4
   blocked: [g-vxidb3apsj, g-4xjezlg2mi, g-ltwlnhln4i]
+docs:
+  folder: en/Doc
+  title: "Vibe Games: All You Need"
+  space_badge: V
+  url: https://wiki.lumio.games
+  hosts:
+    - wiki.lumio.games
+    - docs.lumio.games
+    - doc.lumio.games
 i18n:
   default_locale: en
   browser_redirect: auto
@@ -83,3 +92,4 @@ i18n:
       vault_prefix: ""
       docs_folder: Doc
       external_origin: https://blog.lumiogames.cn
+      external_docs_origin: https://wiki.lumiogames.cn

@@ -38,6 +38,7 @@ import {
 import { createMediaStoreFromEnv, LocalMediaStore, type MediaStore } from './media-store.js';
 import type { BackupRunner } from './backup-runner.js';
 import { LoginRateLimiter, requestIp } from './login-rate-limit.js';
+import { dispatchDigest } from './digest-notifier.js';
 
 export interface RouteDeps {
   db: Database;
@@ -233,6 +234,34 @@ export function buildApp(deps: RouteDeps): Hono {
   // ---------- Admin (cookie 或 bearer admin) ----------
   const admin = new Hono();
   admin.use('*', actorMw('admin'));
+
+  admin.post('/digest/send', async (c) => {
+    const raw = await c.req.text();
+    let body: { dryRun?: unknown; since?: unknown; includeAllWikiUpdates?: unknown };
+    try {
+      body = raw === '' ? {} : JSON.parse(raw);
+    } catch {
+      return c.json({ error: { code: 'validation_failed' } }, 400);
+    }
+    if (!body || typeof body !== 'object' || Array.isArray(body)
+      || Object.keys(body).some((k) => !['dryRun', 'since', 'includeAllWikiUpdates'].includes(k))
+      || (body.dryRun !== undefined && typeof body.dryRun !== 'boolean')
+      || (body.includeAllWikiUpdates !== undefined && typeof body.includeAllWikiUpdates !== 'boolean')
+      || (body.since !== undefined && (typeof body.since !== 'string' || !Number.isFinite(Date.parse(body.since))))) {
+      return c.json({ error: { code: 'validation_failed' } }, 400);
+    }
+    const result = await dispatchDigest(deps, {
+      ...(body.dryRun !== undefined && { dryRun: body.dryRun }),
+      ...(body.since !== undefined && { since: body.since }),
+      ...(body.includeAllWikiUpdates !== undefined && { includeAllWikiUpdates: body.includeAllWikiUpdates }),
+    });
+    if ('ok' in result) {
+      audit.write({ actor: c.get('actor'), action: 'digest.send',
+        diff: JSON.stringify({ items: result.items.length, subscribers: result.subscriberCount, ok: result.ok }) });
+      if (!result.ok) return c.json(result, 502);
+    }
+    return c.json(result);
+  });
 
   admin.post('/auth/password', async (c) => {
     const body = await c.req
@@ -616,7 +645,7 @@ export function buildApp(deps: RouteDeps): Hono {
   // Buttondown 没配 → 把订阅落本地 subscribers 表(避免公开订阅表单 503)
   const subRepo = new SubscribersRepo(deps.db);
   newsletterRoutes.register(app, {
-    localFallback: async (email) => subRepo.subscribe({ email, source: 'newsletter-form' }),
+    localFallback: async (email) => subRepo.subscribe({ email: email.trim().toLowerCase(), source: 'newsletter-form' }),
   });
 
   // 标签 / 评论 / 订阅(本地)

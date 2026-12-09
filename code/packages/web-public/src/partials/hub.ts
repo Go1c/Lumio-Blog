@@ -40,19 +40,18 @@ const ICON_PAD = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" st
 const ICON_HEADPHONES = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 18v-6a9 9 0 0 1 18 0v6"/><path d="M21 19a2 2 0 0 1-2 2h-1v-6h3zM3 19a2 2 0 0 0 2 2h1v-6H3z"/></svg>';
 
 /** 创作中心卡(面向开发者)。 */
-export function renderHubCard(medium: HubMedium): string {
+export function renderHubCard(medium: HubMedium, compact = false): string {
   const community = platformLinks(renderContext()?.config).community;
   const chip = (anchor: string, icon: string, label: string) =>
     `<a class="hub-chip" href="${esc(studioHref(anchor))}" target="_blank" rel="noopener">${icon}${label}</a>`;
   return `
-    <section class="hub-card" aria-label="${msg('hubTitle')}">
+    <section class="hub-card${compact ? ' hub-card--compact' : ''}" aria-label="${msg('hubTitle')}">
       <div class="hub-card__eyebrow">${lumioMark(`lumio-g-card-${medium}`, 30)}<span>${msg('hubTitle')}</span></div>
       <div class="hub-card__title">${msg('hubTagline')}</div>
       <div class="hub-card__chips">
-        ${community ? `<a class="hub-chip" href="${esc(community)}" target="_blank" rel="noopener">${ICON_USERS}Discord</a>` : chip('#community', ICON_USERS, msg('community'))}
-        ${chip('#follow', ICON_BELL, msg('follow'))}
-        ${chip('#github', ICON_GITHUB, 'GitHub')}
-        ${chip('#docs', ICON_BOOK, msg('docs'))}
+        <button type="button" class="hub-chip" data-open-subscribe>${compact ? '🔔 ' : ICON_BELL}${msg('subscribeUpdates')}</button>
+        <a class="hub-chip" href="${esc(community || studioHref('#community'))}" target="_blank" rel="noopener">${compact ? '💬 ' : ICON_USERS}${!compact && community ? 'Discord' : msg('community')}</a>
+        ${compact ? '' : chip('#github', ICON_GITHUB, 'GitHub') + chip('#docs', ICON_BOOK, msg('docs'))}
       </div>
       <a class="hub-card__cta" href="${esc(studioHref())}" target="_blank" rel="noopener">${msg('enterStudio')}${ICON_ARROW}</a>
     </section>`;
@@ -90,7 +89,7 @@ export function renderHubRail(games: PromoGame[]): string {
 }
 
 /** 手机 / 平板底部悬浮条(≤900px 才显示)。 */
-export function renderHubFloat(games: PromoGame[]): string {
+export function renderHubFloat(games: PromoGame[], active?: string): string {
   const sheet = games.length ? renderHubPlay(games, 'mobile_float', 'hub-float__sheet') : '';
   const playBtn = games.length
     ? `<button type="button" class="hub-float__play" data-float-play aria-expanded="false">${ICON_PAD}${msg('playGames')}</button>`
@@ -100,7 +99,9 @@ export function renderHubFloat(games: PromoGame[]): string {
   <div class="hub-float" data-float>
     ${sheet}
     <div class="hub-float__bar">
-      ${lumioMark('lumio-g-float', 30)}
+      ${active === 'docs'
+        ? `<button type="button" class="hub-float__tree-btn" data-open-drawer aria-controls="wiki-drawer" aria-haspopup="dialog">☰ ${msg('expandTreeShort')}</button>`
+        : lumioMark('lumio-g-float', 30)}
       <span class="hub-float__t">${msg('hubTitle')}</span>
       ${playBtn}
       <a class="hub-float__go" href="${esc(studioHref())}" target="_blank" rel="noopener">${msg('enter')} →</a>
@@ -318,7 +319,7 @@ export const HUB_CSS = `
 .nav__studio:hover { filter: brightness(1.06); color: #fff; }
 
 /* —— 文章页三栏 —— */
-.shell:has(.layout--hub) { max-width: 1400px; }
+
 .layout.layout--hub {
   grid-template-columns: 216px minmax(0, 1fr) 248px;
   gap: 36px;
@@ -328,7 +329,7 @@ export const HUB_CSS = `
 
 /* —— 左栏:整列吸顶;4 款游戏 + 创作中心卡约 570px,普通屏幕放得下 —— */
 .hub-rail {
-  position: sticky; top: 22px;
+  position: sticky; top: calc(var(--nav-h) + 22px);
   display: flex; flex-direction: column; gap: 12px;
   min-width: 0;
 }

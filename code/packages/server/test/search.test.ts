@@ -7,12 +7,12 @@
  * - GET /api/search/suggest
  * - 公开端点排除 private/unlisted
  */
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Hono } from 'hono';
 import Database from 'better-sqlite3';
 import { runMigrations, NoteRepo } from '@opennote/db';
 import { register as registerSearch } from '../src/routes/search.js';
-import type { NoteRow, SearchResponse } from '@opennote/core';
+import type { NoteRow, SearchHit, SearchResponse } from '@opennote/core';
 
 let db: Database.Database;
 let app: Hono;
@@ -38,7 +38,7 @@ function makeNote(o: Partial<NoteRow>): NoteRow {
     rss_includable: o.rss_includable ?? 1,
     featured_on_home: o.featured_on_home ?? 0,
     short_id: null,
-    source_path: `posts/${o.slug ?? 'x'}.md`,
+    source_path: o.source_path ?? `posts/${o.slug ?? 'x'}.md`,
     created_at: now,
     updated_at: o.updated_at ?? now,
     published_at: o.published_at ?? now,
@@ -108,6 +108,8 @@ beforeEach(() => {
   registerSearch(app, { db });
 });
 
+afterEach(() => { vi.restoreAllMocks(); db.close(); });
+
 describe('GET /api/search', () => {
   it('returns SearchResponse on happy path with facets and snippets', async () => {
     const res = await app.request('/api/search?q=Monte');
@@ -139,6 +141,39 @@ describe('GET /api/search', () => {
     expect(slugs).toContain('mcts');
     expect(slugs).toContain('older-monte');
     expect(slugs).not.toContain('pasta');
+  });
+
+  it('counts public hits by section alongside the original tag/type facets and filters either section', async () => {
+    new NoteRepo(db).upsert(makeNote({ slug: 'manual', title: 'Monte guide', source_path: 'Doc/guide.md' }), ['manual'], []);
+    const query = async (extra: string) => (await app.request('/api/search?q=monte' + extra)).json();
+    const mixed = await query('');
+    expect(mixed.facets).toEqual({
+      type: { post: 0, note: 3, tag: 0, media: 0 }, tags: { ai: 2, algorithms: 1, manual: 1 },
+      section: { docs: 1, posts: 2 },
+    });
+    const docs = await query('&section=docs');
+    expect(docs.hits).toMatchObject([{ slug: 'manual', section: 'docs' }]);
+    expect(docs.facets).toMatchObject({ section: { docs: 1, posts: 0 }, tags: { manual: 1 }, type: { note: 1 } });
+    const posts = await query('&section=posts');
+    expect(posts.hits.map((h: SearchHit) => h.slug).sort()).toEqual(['mcts', 'older-monte']);
+    expect(posts.facets.section).toEqual({ docs: 0, posts: 2 });
+    expect((await query('&section=unknown')).facets).toEqual(mixed.facets);
+    expect((await (await app.request('/api/search?section=docs')).json()).facets.section).toEqual({ docs: 0, posts: 0 });
+  });
+
+  it('forwards section, honors an explicit hit section and paginates URL-derived matches on older repositories', async () => {
+    const post: SearchHit = { type: 'note', slug: 'post', title: '', snippets: [], score: 1 };
+    const rows = [
+      ...Array.from({ length: 102 }, (_, i) => ({ ...post, slug: 'post-' + i })),
+      { ...post, slug: 'explicit', section: 'docs' as const, url: '/posts/legacy.html' },
+      { ...post, slug: 'inferred', url: '/ja/docs/inferred.html' },
+    ];
+    const search = vi.spyOn(NoteRepo.prototype, 'searchFTS').mockImplementation((_q, opts = {}) =>
+      rows.slice(opts.offset ?? 0, (opts.offset ?? 0) + (opts.limit ?? 30)));
+    const res = await app.request('/api/search?q=guide&section=docs&offset=1&limit=1');
+    expect(await res.json()).toMatchObject({ hits: [{ slug: 'inferred', section: 'docs' }], total: 1,
+      facets: { section: { docs: 1, posts: 0 } } });
+    expect(search).toHaveBeenCalledWith('guide', expect.objectContaining({ section: 'docs', visibility: ['public'] }));
   });
 
   it('filters by from/to date', async () => {

@@ -1,10 +1,13 @@
 import { scriptValue } from '@opennote/ui/ssg';
-import { jsMessage, msg, prefix, contentLinks } from '../locale-render.js';
+import { jsMessage, msg, prefix } from '../locale-render.js';
 import { encodedSlug, type NoteRow, type SiteConfig } from '@opennote/core';
 import { layout, esc, getPlatformGames } from './layout.js';
 import { renderHubRail, renderPostMedia } from '../partials/hub.js';
 import { isoDate, tagsForSlug, truncateDescription } from '../partials/shared.js';
 import { renderArticleComments } from '../partials/article-comments.js';
+import { renderRelatedBridge, wikiProse } from '../partials/doc-links.js';
+import { renderInlineSubscribeCard } from '../partials/subscribe.js';
+import { stripHeadingAnchors } from '../partials/wiki-toc.js';
 import { type Neighborhood } from '../partials/backlinks-graph.js';
 import { isMarkdownNote } from '../geo-outputs.js';
 import { blogPostingEntity, breadcrumbEntity, type CrumbItem } from '../partials/jsonld.js';
@@ -15,6 +18,8 @@ export interface PostData {
   byTag: Map<string, NoteRow[]>;
   /** 同主标签下的其他文章(系列) */
   series: NoteRow[];
+  docNotes?: readonly NoteRow[];
+  linkedSlugs?: ReadonlySet<string>;
   /** 1-hop 邻居图(PR-F / A-2)。无邻居时图整体隐藏。 */
   neighborhood?: Neighborhood;
 }
@@ -64,7 +69,7 @@ export function renderPost(data: PostData, config: SiteConfig): string {
     ? `<span class="crumb__sep">/</span>
           <a href="${prefix()}/tags/${esc(encodeURIComponent(tags[0]))}.html">${esc(tags[0])}</a>`
     : '';
-  const postBody = contentLinks(renderPostBody(note));
+  const postBody = wikiProse(renderPostBody(note), note, data.docNotes ?? [], config);
 
   // 阅读进度条 + analytics view ping
   const progressScript = `<script>
@@ -165,6 +170,8 @@ export function renderPost(data: PostData, config: SiteConfig): string {
             ${renderPostMedia(note)}
 
             ${postBody}
+            ${renderRelatedBridge(note, data.docNotes ?? [], 'docs', byTag, data.linkedSlugs)}
+            ${renderInlineSubscribeCard(config, 'blog')}
             ${commentsHtml}
           </article>
 
@@ -219,20 +226,25 @@ export function renderPost(data: PostData, config: SiteConfig): string {
       (function(){
         var links = Array.prototype.slice.call(document.querySelectorAll('.toc__link'));
         if (!links.length) return;
-        var heads = links.map(function(link){ return document.querySelector(link.getAttribute('href') || ''); });
+        var heads = links.map(function(link){ return document.getElementById(link.getAttribute('href').slice(1)); });
+        function navOffset(){
+          var nav = document.querySelector('.ui-public__nav');
+          return (nav ? nav.getBoundingClientRect().height : 0) + 18;
+        }
         function spy(){
           var active = 0;
+          var offset = navOffset();
           heads.forEach(function(head, i){
-            if (head && head.getBoundingClientRect().top < 120) active = i;
+            if (head && head.getBoundingClientRect().top <= offset) active = i;
           });
           links.forEach(function(link, i){ link.classList.toggle('is-active', i === active); });
         }
-        links.forEach(function(link){
+        links.forEach(function(link, i){
           link.addEventListener('click', function(event){
-            var target = document.querySelector(link.getAttribute('href') || '');
+            var target = heads[i];
             if (!target) return;
             event.preventDefault();
-            window.scrollTo({ top: target.getBoundingClientRect().top + window.scrollY - 24, behavior: 'smooth' });
+            window.scrollTo({ top: target.getBoundingClientRect().top + window.scrollY - navOffset(), behavior: 'smooth' });
           });
         });
         window.addEventListener('scroll', spy, { passive: true });
@@ -422,7 +434,7 @@ function extractOutline(html: string): OutlineEntry[] {
   while ((m = re.exec(html))) {
     const level = (m[1] === '3' ? 3 : 2) as 2 | 3;
     const id = (m[2] ?? m[3] ?? '').trim();
-    const rawText = (m[4] ?? '').replace(/<[^>]+>/g, '').trim();
+    const rawText = stripHeadingAnchors(m[4] ?? '').replace(/<[^>]+>/g, '').trim();
     if (!id || !rawText) continue;
     out.push({ level, id, text: rawText });
   }

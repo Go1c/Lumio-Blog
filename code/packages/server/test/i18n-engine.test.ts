@@ -18,11 +18,13 @@ import { register as registerGraph } from '../src/routes/graph.js';
 const locales = [
   { key: 'en', lang: 'en', prefix: '', folder: 'en/', search: 'Search', font: '', tag: 'english' },
   { key: 'ja', lang: 'ja', prefix: '/ja', folder: 'ja/', search: '検索', font: 'JP', tag: 'japanese' },
-  { key: 'ko', lang: 'ko', prefix: '/ko', folder: 'ko/', search: '문서', font: 'KR', tag: 'korean' },
-  { key: 'zh', lang: 'zh-CN', prefix: '/zh', folder: '', search: '标签', font: 'SC', tag: 'chinese' },
+  { key: 'ko', lang: 'ko', prefix: '/ko', folder: 'ko/', search: '검색', font: 'KR', tag: 'korean' },
+  { key: 'zh', lang: 'zh-CN', prefix: '/zh', folder: '', search: '搜索', font: 'SC', tag: 'chinese' },
 ];
 const overseas = 'https://blog.lumio.games';
+const overseasWiki = 'https://wiki.lumio.games';
 const mainland = 'https://blog.lumiogames.cn';
+const mainlandWiki = 'https://wiki.lumiogames.cn';
 
 function alternates(html: string): Record<string, string> {
   return Object.fromEntries([...html.matchAll(/<link rel="alternate" hreflang="([^"]+)" href="([^"]+)"/g)]
@@ -106,6 +108,7 @@ describe('two deployments of one multilingual vault', { timeout: 30_000 }, () =>
       registerPublicRedirects(app, { db: handle, config: cfg });
       registerPublicStatic(app, cfg.paths.out, cfg);
       apps.set(cfg.site.url, app);
+      if (cfg.docs?.url) apps.set(new URL(cfg.docs.url).origin, app);
     }
   }, 60_000);
   afterAll(async () => { db?.close(); peer?.close(); if (work) await rm(work, { recursive: true, force: true }); });
@@ -135,7 +138,8 @@ describe('two deployments of one multilingual vault', { timeout: 30_000 }, () =>
       '/columns/index.html', '/cli/index.html', '/feed/index.html', '/posts/shared.html', '/docs/faq.html', '/404.html']) {
       const html = await page(us, prefix + path);
       expect(html, path).toContain('<html lang="' + key + '"');
-      expect(html, path).toContain(search);
+      const searchForm = html.match(/<form\b[^>]*role="search"[^>]*>[\s\S]*?<\/form>/)?.[0];
+      expect(searchForm, path).toContain(search);
       expect(html, path).toContain('href="https://lumio.games/discord"');
       expect(html, path).not.toContain('https://lumiogames.cn');
       expect(html, path).toContain('property="og:image" content="' + overseas + '/og-default.png"');
@@ -184,7 +188,7 @@ describe('two deployments of one multilingual vault', { timeout: 30_000 }, () =>
     for (const type of ['Organization', 'WebSite', 'TechArticle', 'FAQPage', 'BreadcrumbList', 'BlogPosting']) {
       expect(entities.find((e) => e['@type'] === type), type).toMatchObject({ inLanguage: key });
     }
-    expect(await page(us, prefix + '/docs/faq.md')).toContain(base + '/docs/faq.html');
+    expect(await page(us, prefix + '/docs/faq.md')).toContain(overseasWiki + prefix + '/docs/faq.html');
     const raw = await page(us, prefix + '/posts/shared.md');
     expect(raw).toContain('[archive](' + prefix + '/articles/index.html)');
     expect(raw).toContain('[reference](' + prefix + '/docs/faq.md#details)');
@@ -205,7 +209,7 @@ describe('two deployments of one multilingual vault', { timeout: 30_000 }, () =>
       }
     }
     const en = await page(us, 'posts/walkthrough.html');
-    const jaUrl = overseas + '/ja/docs/' + encodeURIComponent('手引き') + '.html';
+    const jaUrl = overseasWiki + '/ja/docs/' + encodeURIComponent('手引き') + '.html';
     expect(alternates(en)).toEqual({ en: overseas + '/posts/walkthrough.html', ja: jaUrl, 'x-default': overseas + '/posts/walkthrough.html' });
     const solo = await page(us, 'posts/exclusive.html');
     expect(alternates(solo)).toEqual({ en: overseas + '/posts/exclusive.html', 'x-default': overseas + '/posts/exclusive.html' });
@@ -225,10 +229,10 @@ describe('two deployments of one multilingual vault', { timeout: 30_000 }, () =>
           .replace(/<script[^>]*>[\s\S]*?<\/script>/g, '');
         for (const [, raw] of html.matchAll(/<a\s[^>]*?href="([^"]+)"/g)) {
           const url = new URL(raw!, overseas + prefix + path);
-          if (url.origin !== overseas || checked.has(url.pathname)) continue;
-          checked.add(url.pathname);
+          if (![overseas, overseasWiki].includes(url.origin) || checked.has(url.origin + url.pathname)) continue;
+          checked.add(url.origin + url.pathname);
           expect(url.pathname.startsWith(prefix + '/'), path + ' -> ' + url).toBe(true);
-          expect((await apps.get(overseas)!.request(url.href)).status, path + ' -> ' + url).toBeLessThan(400);
+          expect((await apps.get(url.origin)!.request(url.href)).status, path + ' -> ' + url).toBeLessThan(400);
         }
       }
     }
@@ -274,7 +278,7 @@ describe('two deployments of one multilingual vault', { timeout: 30_000 }, () =>
       const html = await readFile(join(out, 'fr/docs/manuel.html'), 'utf8');
       for (const text of ['Guide pratique', 'Search', 'Manuel', 'Journal',
         overseas + '/fr-card.png', 'https://games.example/', 'https://studio.example/', 'https://chat.example/']) expect(html).toContain(text);
-      expect(alternates(html)).toEqual({ fr: overseas + '/fr/docs/manuel.html', 'x-default': overseas + '/fr/docs/manuel.html' });
+      expect(alternates(html)).toEqual({ fr: overseasWiki + '/fr/docs/manuel.html', 'x-default': overseasWiki + '/fr/docs/manuel.html' });
     } finally { handle.close(); }
   });
 
@@ -383,24 +387,29 @@ describe('two deployments of one multilingual vault', { timeout: 30_000 }, () =>
   });
 
   it('preserves mainland URLs and collects only local, published pages in each root sitemap', async () => {
-    for (const [cfg, prefixes] of [[cn, ['']], [us, ['', '/ja', '/ko', '/zh']]] as const) {
+    for (const [cfg, wikiUrl, prefixes] of [[cn, mainlandWiki, ['']], [us, overseasWiki, ['', '/ja', '/ko', '/zh']]] as const) {
       const sitemap = await page(cfg, 'sitemap.xml');
       const robots = await page(cfg, 'robots.txt');
-      const app = apps.get(cfg.site.url)!;
       const urls = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]!);
       expect(new Set(urls).size).toBe(urls.length);
       for (const url of urls) {
-        expect(new URL(url).origin).toBe(cfg.site.url);
-        expect((await app.request(url)).status, url).toBe(200);
+        const expectedOrigin = new URL(url).pathname.replace(/^\/(?:ja|ko|zh)(?=\/)/, '').startsWith('/docs/') ? wikiUrl : cfg.site.url;
+        expect(new URL(url).origin).toBe(expectedOrigin);
+        expect((await apps.get(expectedOrigin)!.request(url)).status, url).toBe(200);
       }
       for (const pre of prefixes) {
         expect(urls).toContain(cfg.site.url + pre + '/');
-        expect(urls).toContain(cfg.site.url + pre + '/docs/faq.html');
+        expect(urls).toContain(wikiUrl + pre + '/docs/faq.html');
         expect(urls).toContain(cfg.site.url + pre + '/posts/shared.html');
         expect(robots).toContain(cfg.site.url + pre + '/llms.txt');
       }
       expect(robots).toContain('Sitemap: ' + cfg.site.url + '/sitemap.xml');
       expect(sitemap).not.toMatch(/preview|private-version/);
+      for (const host of cfg.docs?.hosts ?? []) {
+        const res = await apps.get(cfg.site.url)!.request('/', { headers: { host } });
+        expect(res.status, host).toBe(200);
+        expect(await res.text(), host).toContain('<link rel="canonical" href="' + wikiUrl + '/docs/index.html">');
+      }
     }
     const cnRoot = await page(cn, 'index.html');
     expect(cnRoot).toContain('href="https://lumiogames.cn/"');

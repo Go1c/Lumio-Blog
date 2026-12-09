@@ -71,9 +71,10 @@ export function renderHome(data: HomeData, config: SiteConfig): string {
 
 /** 首页左栏:创作中心卡 + 平台游戏推荐(替换原来的装饰大图),与文章页左栏同一套组件 */
 export const HOME_MOBILE_CSS = `
+.sec-title { white-space: nowrap; flex-shrink: 0; }
 .body:has(.home-hub) { grid-template-columns: 246px minmax(0, 1fr); }
 .home-hub { padding: 30px 0 30px 30px; min-width: 0; }
-.home-hub__rail { position: sticky; top: 22px; }
+.home-hub__rail { position: sticky; top: calc(var(--nav-h) + 22px); }
 .home-hub__h1 {
   position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
   overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;

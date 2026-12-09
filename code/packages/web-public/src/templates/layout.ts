@@ -5,8 +5,11 @@ import {
   type PublicLayoutOpts,
 } from '@opennote/ui/ssg';
 import { renderContext } from '../locale-render.js';
-import type { PromoGame, SiteConfig } from '@opennote/core';
+import { localePath, type PromoGame, type SiteConfig } from '@opennote/core';
 import { hubRuntime, renderHubFloat } from '../partials/hub.js';
+import { renderSearchModal } from '../partials/unified-search.js';
+import { renderSubscribeModal } from '../partials/subscribe.js';
+import { webUrl, wikiOrigin } from '../docs-settings.js';
 
 export const esc = escFromUi;
 
@@ -22,6 +25,7 @@ export interface LayoutOpts {
   active?: string;
   /** 当前页面路径,用于 canonical / Open Graph URL */
   path?: string;
+  canonicalOrigin?: string;
   /** 分享图路径或绝对 URL */
   image?: string;
   /** schema.org 实体,noindex 页面会被 publicLayout 丢弃 */
@@ -79,20 +83,29 @@ body.ui-public.lumio-public {
   color: var(--ink);
   color-scheme: light;
 }
-html[data-theme="dark"] body.ui-public.lumio-public {
+html[data-theme="dark"], html[data-theme="dark"] body.ui-public.lumio-public {
   --primary: #8B9BFF;
-  --primary-d: #9DA9FF;
+  --primary-d: #A3B0FF;
   --secondary: #5DE2C6;
   --accent: #FFB86B;
   --bg: #0D111E;
   --ink: #EEF2FF;
-  --muted: #9AA8C7;
-  --faint: #6F7E9F;
-  --line: #27314D;
+  --muted: #A0AECB;
+  --faint: #92A0BE;
+  --line: #25304D;
   --card: #151B2E;
+  --ink-2: #CDD7EF;
+  --ink-3: #AAB7D4;
+  --ink-4: #92A0BE;
+  --bg-soft: #1B2440;
+  --bg-sunk: #101625;
+  --code-bg: #11182B;
+  --surface: #182036;
   --accent-soft: rgba(139,155,255,.18);
-  --accent-2: #9DA9FF;
-  --line-strong: #364469;
+  --accent-2: #A3B0FF;
+  --line-strong: #384873;
+  --shadow-card: 0 2px 6px rgba(0,0,0,.4), 0 14px 36px -14px rgba(0,0,0,.7);
+  --shadow-pop: 0 22px 54px -14px rgba(0,0,0,.82);
   color: var(--ink);
   color-scheme: dark;
 }
@@ -107,6 +120,9 @@ html[data-theme="dark"] body.ui-public.lumio-public {
  *   - callout fold 切换
  */
 export function layout(o: LayoutOpts): string {
+  const origin = wikiOrigin(o.config);
+  const blogOrigin = webUrl(o.config.site.url);
+  const blogHome = origin && blogOrigin ? new URL(localePath(o.config, '/'), blogOrigin).href : undefined;
   const extraScripts = `<script type="module">
     if (document.querySelector('.mermaid')) {
       const m = await import('https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.esm.min.mjs');
@@ -137,12 +153,19 @@ export function layout(o: LayoutOpts): string {
     dictionaryHref: scriptUrl('i18n.js'),
     extraHead: `${LUMIO_CONTRAST_HEAD}${o.extraHead ?? ''}`,
     extraScripts,
-    afterShell: `${renderHubFloat(getPlatformGames())}\n  ${hubRuntime()}`,
+    afterShell: `${renderHubFloat(getPlatformGames(), o.active)}
+      ${renderSearchModal(o.config)}
+      ${renderSubscribeModal(o.config)}
+      <aside class="cite-popover" hidden aria-hidden="true"><small data-cite-path></small><strong data-cite-title></strong><span data-cite-desc></span></aside>
+      <script type="module" src="${scriptUrl('workspace.js')}"${origin && blogHome ? ` data-wiki-origin="${esc(origin)}" data-blog-home="${esc(blogHome)}"` : ''}></script>
+      ${o.active === 'docs' ? `<script type="module" src="${scriptUrl('wiki.js')}"></script>` : ''}
+      ${hubRuntime()}`,
   };
   if (o.noindex) opts.noindex = true;
   if (o.robots) opts.robots = o.robots;
   if (o.active) opts.active = o.active;
   if (o.path) opts.path = o.path;
+  if (o.canonicalOrigin) opts.canonicalOrigin = o.canonicalOrigin;
   if (o.image) opts.image = o.image;
   if (o.jsonLd?.length) opts.jsonLd = o.jsonLd;
   if (o.article) opts.article = o.article;

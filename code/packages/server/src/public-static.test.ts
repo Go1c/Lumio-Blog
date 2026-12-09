@@ -143,10 +143,9 @@ describe('public static serving end-to-end', () => {
         rewriteRequestPath: rewritePublicRequestPath,
       }));
 
-      // /docs -> 301 -> /docs/index.html (200)
       const docsSlash = await app.request('http://localhost/docs');
-      expect(docsSlash.status).toBe(301);
-      expect(docsSlash.headers.get('location')).toBe('/docs/index.html');
+      expect(docsSlash.status).toBe(200);
+      expect(await docsSlash.text()).toContain('快速开始：Lumio Games');
 
       const docsIndex = await app.request('http://localhost/docs/index.html');
       expect(docsIndex.status).toBe(200);

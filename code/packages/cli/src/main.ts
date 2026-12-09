@@ -1,15 +1,12 @@
 #!/usr/bin/env node
 import { mkdir, writeFile } from 'node:fs/promises';
-import { dirname, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { openDb } from '@opennote/db';
-import { syncAll } from '@opennote/sync';
-import { renderSite } from '@opennote/web-public';
-import { loadConfig } from '@opennote/server';
+import { parseArgs } from 'node:util';
+import { importFeishuDirectory, reportFilename } from './feishu-import.js';
 
-const cmd = process.argv[2];
-const args = process.argv.slice(3);
+const [cmd, ...args] = process.argv.slice(process.argv[2] === '--' ? 3 : 2);
 
 function log(msg: string): void {
   console.log(`[opennote] ${msg}`);
@@ -76,6 +73,9 @@ visibility: private
 }
 
 async function syncOnce(): Promise<void> {
+  const [{ openDb }, { syncAll }, { renderSite }, { loadConfig }] = await Promise.all([
+    import('@opennote/db'), import('@opennote/sync'), import('@opennote/web-public'), import('@opennote/server'),
+  ]);
   const cfgPath = process.env.OPENNOTE_CONFIG ?? './config.yaml';
   const config = await loadConfig(cfgPath);
   const dbPath = resolveCfgPaths(cfgPath, config.paths.db);
@@ -94,6 +94,43 @@ async function syncOnce(): Promise<void> {
   });
   await renderSite({ db, out, config: { ...config, paths: { ...config.paths, vault } } });
   log(`同步完成 → +${stats.added} ~${stats.modified} -${stats.removed} (${stats.duration_ms}ms)`);
+}
+
+const feishuUsage = `opennote import-feishu --input <feishu-export-dir> --out <vault-doc-dir> [--catalog <catalog.json>] [--strict]
+
+Each .xml becomes <slug>.md in its original folder unless targetPath overrides it.
+The optional catalog defaults to <input>/catalog.json. Key it by document ID
+(or XML filename stem for unwrapped exports), for example
+  {"docToken":{"slug":"welcome","title":"Welcome","targetPath":"start/welcome.md","doc_order":1}}
+Entries also accept doc_status and doc_parent. Downloaded images and whiteboard
+previews can be referenced by local path or by a unique token/ID filename stem.
+
+  --attachments-dir <dir>         Store SHA-256 files here (default <out>/_attachments)
+  --strip-promo-header <text/xml> Remove a matching leading block
+  --strict                       Fail before writing on missing cites or media
+
+The migration report is written to <out>/${reportFilename}.`;
+
+async function importFeishu(): Promise<void> {
+  const { values } = parseArgs({ args, options: {
+    input: { type: 'string' }, out: { type: 'string' }, catalog: { type: 'string' },
+    strict: { type: 'boolean' }, 'attachments-dir': { type: 'string' },
+    'strip-promo-header': { type: 'string' }, help: { type: 'boolean', short: 'h' },
+  } });
+  if (values.help) {
+    console.log(feishuUsage);
+    return;
+  }
+  if (!values.input || !values.out) throw new Error(feishuUsage);
+  const report = await importFeishuDirectory({
+    inputDir: values.input, outDir: values.out, strict: values.strict ?? false,
+    ...(values.catalog && { catalogPath: values.catalog }),
+    ...(values['attachments-dir'] && { attachmentsDir: values['attachments-dir'] }),
+    ...(values['strip-promo-header'] && { stripPromoHeader: values['strip-promo-header'] }),
+  });
+  for (const warning of report.warnings) console.warn(`[opennote] ${warning.page}: ${warning.message}`);
+  const unit = report.localizedAssets === 1 ? 'asset' : 'assets';
+  log(`Converted ${report.converted}/${report.pages} pages, localized ${report.localizedAssets} ${unit}. Report: ${join(values.out, reportFilename)}`);
 }
 
 /**
@@ -130,6 +167,8 @@ async function main(): Promise<void> {
       return init();
     case 'sync':
       return syncOnce();
+    case 'import-feishu':
+      return importFeishu();
     case 'serve':
       return serve();
     case 'version':
@@ -143,6 +182,7 @@ async function main(): Promise<void> {
 usage:
   opennote init [dir]      新建 vault
   opennote sync            一次性同步（不起 server）
+  opennote import-feishu --input <export-dir> --out <vault-doc-dir> [--catalog <catalog.json>] [--strict]
   opennote serve           起本地 server（含 watcher）
   opennote version
 

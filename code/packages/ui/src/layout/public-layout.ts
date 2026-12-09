@@ -34,6 +34,7 @@ export interface PublicLayoutOpts {
   body: string;
   /** 当前页面路径,用于 canonical / Open Graph URL */
   path?: string;
+  canonicalOrigin?: string;
   /** 分享图路径或绝对 URL */
   image?: string;
   /** 当前导航项,匹配 nav item id(home / posts / notes / docs / tags / about) */
@@ -67,7 +68,6 @@ interface NavItem {
 }
 
 const navItems = (msg: ReturnType<typeof translator>): NavItem[] => [
-  { id: 'home', label: msg('home'), href: '/' },
   { id: 'articles', label: msg('articles'), href: '/articles/index.html' },
   { id: 'docs', label: msg('docs'), href: '/docs/index.html' },
   { id: 'columns', label: msg('columns'), href: '/columns/index.html' },
@@ -164,7 +164,7 @@ export function publicLayout(o: PublicLayoutOpts): string {
     + (cjk ? '&family=Noto+Sans+' + cjk + ':wght@400;500;700;900' : '')
     + '&family=JetBrains+Mono:wght@400;500;600;700&display=swap';
   const description = o.description || o.config.site.description || '';
-  const canonicalUrl = absoluteUrl(o.config.site.url, prefix + normalizePath(o.path));
+  const canonicalUrl = absoluteUrl(o.canonicalOrigin ?? o.config.site.url, prefix + normalizePath(o.path));
   const imageUrl = absoluteUrl(o.config.site.url, o.image || o.config.site.default_og_image || '/og-default.png');
   const navigation = languageNavigation(o.config, o.verifiedUrls ?? {}, canonicalUrl);
   const ogType = normalizePath(o.path) === '/' ? 'website' : 'article';
@@ -176,7 +176,10 @@ export function publicLayout(o: PublicLayoutOpts): string {
   const jsonLd = isNoindex ? '' : jsonLdScript(o.jsonLd ?? []);
   const articleTags = articleMetaTags(o.article);
   const brand = o.config.site.title || 'Lumio';
+  const wiki = o.active === 'docs';
+  const secondaryLinks = navItems(msg).filter((link) => link.id !== 'docs' || wiki);
   const footerLinks = [
+    ...secondaryLinks.filter((link) => link.id !== 'docs'),
     { href: links.platform + '/', label: msg('gamesSite') },
     ...(links.community ? [{ href: links.community, label: 'Discord' }] : []),
     ...(o.config.features?.graph === false ? [] : [{ href: '/graph/index.html', label: msg('graph') }]),
@@ -238,18 +241,25 @@ export function publicLayout(o: PublicLayoutOpts): string {
   <a class="skip-link" href="#main-content">${msg('skip')}</a>
   ${navigation.banner}
   <div class="shell">
-    <nav class="ui-public__nav nav" aria-label="${msg('mainNav')}">
+    <nav class="ui-public__nav nav" aria-label="${msg('mainNav')}" data-module="${wiki ? 'docs' : 'blog'}">
       <a href="${prefix}/" class="ui-public__brand brand" aria-label="${escHtml(brand)} ${msg('home')}">
         ${BRAND_MARK_SVG}
         <span class="lumio-word">Lumio<small>GAMES</small></span>
       </a>
+      <div class="nav__module-tabs" role="tablist" aria-label="${msg('mainNav')}">
+        <a class="nav__tab${wiki ? '' : ' is-active'}" href="${prefix}/" role="tab" aria-selected="${!wiki}">📝 ${msg('techBlog')}</a>
+        <a class="nav__tab${wiki ? ' is-active' : ''}" href="${prefix}/docs/index.html" role="tab" aria-selected="${wiki}">📘 ${msg('wikiTab')}</a>
+      </div>
       <ul class="ui-public__nav-list nav__links">
-        ${navItems(msg).map((it) => `<li><a class="ui-public__nav-link nav__link${o.active === it.id ? ' is-active' : ''}" href="${prefix}${it.href}"${o.active === it.id ? ' aria-current="page"' : ''}>${it.label}</a></li>`).join('\n        ')}
+        ${secondaryLinks.map((it) => `<li><a class="ui-public__nav-link nav__link${o.active === it.id ? ' is-active' : ''}" href="${prefix}${it.href}"${o.active === it.id ? ' aria-current="page"' : ''}>${it.label}</a></li>`).join('\n        ')}
       </ul>
       <div class="nav__spacer"></div>
-      <form class="search" action="${prefix}/search/index.html" role="search">
+      <form class="search search-trigger" action="${prefix}/search/index.html" role="search">
+        <button type="submit" class="search-trigger__open" aria-label="${escHtml(msg('searchBothHint'))}">
         <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="7" cy="7" r="4.5"></circle><path d="m10.5 10.5 3 3"></path></svg>
-        <input type="search" name="q" placeholder="${msg('searchHint')}" aria-label="${msg('searchHint')}">
+        </button>
+        <input type="search" name="q" placeholder="${escHtml(msg('searchBothHint'))}" aria-label="${escHtml(msg('searchBothHint'))}">
+        <kbd class="search-trigger__kbd" aria-hidden="true">⌘K</kbd>
       </form>
       <a class="nav__ext-link" href="${escHtml(links.platform)}/" target="_blank" rel="noopener">${msg('official')}</a>
       <a class="nav__studio" href="${escHtml(links.studio)}" target="_blank" rel="noopener">${msg('studio')}<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg></a>

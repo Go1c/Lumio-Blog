@@ -23,6 +23,9 @@ const platformLinks = {
   default_og_image: z.string().min(1).optional(),
 };
 const vaultFolder = z.string().regex(/^(?:[^./\\][^/\\]*(?:\/[^./\\][^/\\]*)*)?$/);
+const originUrl = webUrl.refine((s) => {
+  try { return new URL(s).origin === s.replace(/\/$/, ''); } catch { return false; }
+}, 'Expected an origin');
 const localeSchema = z.object({
   ...platformLinks,
   label: z.string().min(1), short_label: z.string().min(1).optional(), show_in_switcher: z.boolean().optional(),
@@ -30,9 +33,8 @@ const localeSchema = z.object({
   hreflang: languageTag.optional(), content_lang: languageTag,
   path_prefix: z.string().regex(/^(?:\/[a-zA-Z0-9_-]+)*$/),
   vault_prefix: vaultFolder.optional(), docs_folder: vaultFolder.optional(),
-  external_origin: webUrl.refine((s) => {
-    try { return new URL(s).origin === s.replace(/\/$/, ''); } catch { return false; }
-  }, 'Expected an origin').optional(),
+  external_origin: originUrl.optional(),
+  external_docs_origin: originUrl.optional(),
   x_default: z.boolean().optional(), platform_games_locale: languageTag.optional(),
   site_title: z.string().optional(), site_description: z.string().optional(),
   author_bio: z.string().optional(), docs_title: z.string().optional(), docs_description: z.string().optional(),
@@ -92,6 +94,10 @@ export const frontmatterSchema = z
     scheduled_at: z.string().optional(),
     doc_order: z.number().int().optional(),
     doc_group: z.string().optional(),
+    doc_parent: z.string().optional(),
+    doc_status: z.string().optional(),
+    notify: z.boolean().optional(),
+    changelog: z.string().optional(),
   })
   .passthrough();
 
@@ -132,6 +138,27 @@ export const docsConfigSchema = z
     folder: z.string().min(1).default('Doc'),
     title: z.string().optional(),
     description: z.string().optional(),
+    url: webUrl.optional(),
+    hosts: z.array(z.string().min(1)).optional(),
+    space_badge: z.string().optional(),
+    promo_ad: z.object({
+      enabled: z.boolean().optional(),
+      badge: z.string().optional(),
+      title: z.string(),
+      body: z.string().optional(),
+      cta_label: z.string().optional(),
+      cta_href: z.string(),
+    }).passthrough().optional(),
+    channels: z.object({
+      wechat_title: z.string().optional(),
+      wechat_desc: z.string().optional(),
+      wechat_qr: z.string().optional(),
+      qq_title: z.string().optional(),
+      qq_desc: z.string().optional(),
+      qq_url: z.string().optional(),
+      feishu_url: z.string().optional(),
+      discord_url: z.string().optional(),
+    }).passthrough().optional(),
   })
   .passthrough();
 

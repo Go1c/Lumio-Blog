@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { defaultFeatures, frontmatterSchema, platformGamesSchema, siteConfigSchema } from './schema.js';
+import { defaultFeatures, docsConfigSchema, frontmatterSchema, platformGamesSchema, siteConfigSchema } from './schema.js';
 
 describe('siteConfigSchema', () => {
   it('preserves render-facing home, theme, and seo settings from config.yaml', () => {
@@ -110,6 +110,48 @@ describe('siteConfigSchema', () => {
     });
     expect(withNull.docs).toBeUndefined();
   });
+});
+
+describe('wiki configuration and frontmatter', () => {
+  it('round-trips wiki settings and preserves extra config keys', () => {
+    const docs = {
+      url: 'https://wiki.lumiogames.cn', space_badge: 'V',
+      promo_ad: {
+        enabled: false, badge: '活动', title: '创作中心', body: '发布游戏',
+        cta_label: '进入', cta_href: '/studio/', campaign: 'welcome',
+      },
+      channels: {
+        wechat_title: '微信', wechat_desc: '更新', wechat_qr: '/wechat.png',
+        qq_title: 'QQ', qq_desc: '玩家群', qq_url: 'https://example.org/qq',
+        feishu_url: 'https://example.org/feishu', discord_url: 'https://example.org/discord',
+      },
+      custom_setting: true,
+    };
+    expect(docsConfigSchema.parse(docs)).toEqual({ ...docs, folder: 'Doc' });
+    expect(docsConfigSchema.parse({
+      url: 'http://localhost:8787', promo_ad: { title: 'Play', cta_href: '/' }, channels: {},
+    })).toMatchObject({ url: 'http://localhost:8787', channels: {} });
+  });
+
+  it.each([
+    { url: 'ftp://example.org' }, { url: '/wiki' }, { url: 'https://' },
+    { space_badge: 7 }, { promo_ad: { title: 'Play' } }, { promo_ad: { cta_href: '/' } },
+    { promo_ad: { title: 'Play', cta_href: '/', enabled: 'yes' } }, { channels: { wechat_qr: 5 } },
+  ])('rejects invalid wiki settings %j', (docs) => {
+    expect(docsConfigSchema.safeParse(docs).success).toBe(false);
+  });
+
+  it('preserves parent slug, custom status and digest metadata', () => {
+    const fields = { doc_parent: 'welcome', doc_status: '实测通过', notify: false, changelog: '更新了平台列表' };
+    expect(frontmatterSchema.parse(fields)).toEqual(fields);
+    expect(frontmatterSchema.parse({})).toEqual({});
+  });
+
+  it.each([{ doc_parent: 1 }, { doc_status: false }, { notify: 'false' }, { changelog: [] }])(
+    'rejects invalid wiki frontmatter %j', (fields) => {
+      expect(frontmatterSchema.safeParse(fields).success).toBe(false);
+    },
+  );
 });
 
 describe('locale configuration', () => {

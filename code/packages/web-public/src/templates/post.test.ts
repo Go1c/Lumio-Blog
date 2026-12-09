@@ -90,6 +90,16 @@ describe('renderPost post meta', () => {
     expect(html).not.toMatch(/\d+(\.\d+)?k 阅读/);
     expect(html).toContain('1 分钟');
   });
+
+  it('strips heading anchor # symbols from post TOC links', () => {
+    const anchored = {
+      ...note,
+      body_html: '<h2 id="pitfall">第一个坑<a class="heading-anchor" href="#pitfall" aria-hidden="true">#</a></h2><p>Body</p>',
+    };
+    const html = renderPost({ note: anchored, byTag: new Map(), series: [] }, config);
+    expect(html).toContain('class="toc__link" href="#pitfall">第一个坑</a>');
+    expect(html).not.toContain('第一个坑#</a>');
+  });
 });
 
 describe('renderPost cover image (题图)', () => {
@@ -267,5 +277,25 @@ describe('article description truncation (PR-2a)', () => {
     expect(metaMatch).toBeTruthy();
     expect(metaMatch![1]!.length).toBeLessThanOrEqual(160);
     expect(metaMatch![1]!.endsWith('。')).toBe(true);
+  });
+});
+
+describe('Blog and Wiki references', () => {
+  it('decorates guide links in prose and selects linked and shared-tag public guides for the bridge', () => {
+    const post = { ...note, body_html: '<p><a href="/docs/manual.html">Guide</a></p>' };
+    const guide = { ...post, slug: 'manual', title: 'Manual', summary: 'A guide', source_path: 'Doc/Manual.md', body_html: '' };
+    const tagged = { ...guide, slug: 'accounts', title: 'Accounts' };
+    const unlisted = { ...guide, slug: 'secret', visibility: 'unlisted' as const };
+    const unrelated = { ...guide, slug: 'other' };
+    const html = renderPost({ note: post, byTag: new Map([['SDK', [post, tagged, unlisted]]]), series: [],
+      docNotes: [unlisted, unrelated, tagged, guide] }, config);
+    const bridge = html.split('<section class="wiki-blog-bridge">')[1]!.split('</section>')[0]!;
+    expect(bridge).toContain('关联知识库常青手册');
+    expect(bridge).toContain('/docs/manual.html');
+    expect(bridge).toContain('/docs/accounts.html');
+    expect(bridge).not.toMatch(/\/(secret|other)\.html/);
+    expect(html).toContain('data-preview-title="Manual" data-preview-desc="A guide"');
+    expect(html).toContain('data-source="blog"');
+    expect(html).not.toContain('data-open-drawer');
   });
 });

@@ -274,6 +274,42 @@ describe('renderSite GEO outputs', () => {
 });
 
 describe('renderSite developer docs namespace (/docs/)', () => {
+  it('publishes localized Wiki canonicals, translations, Markdown, and playable games on the dual-wing pages', async () => {
+    const out = await mkdtemp(join(tmpdir(), 'opennote-wiki-locales-'));
+    const docs = { title: 'Studio Wiki', url: 'https://wiki.example' };
+    const local: SiteConfig = { ...config, docs, i18n: {
+      default_locale: 'en', browser_redirect: 'off', locales: {
+        en: { label: 'English', html_lang: 'en', og_locale: 'en_US', path_prefix: '', content_lang: 'en' },
+        ja: { label: '日本語', html_lang: 'ja', og_locale: 'ja_JP', path_prefix: '/ja', content_lang: 'ja' },
+      },
+    } };
+    const en = { ...note({ slug: 'landing-en', title: 'Welcome', source_path: 'en/Doc/index.md',
+      body_html: '<h2>Guides</h2><div class="fs-subpages-slot" data-wiki-subpages="1"></div>' }), url_slug: 'index', lang: 'en' };
+    const guide = { ...note({ slug: 'guide-en', title: 'Publish', source_path: 'en/Doc/guide.md' }), lang: 'en', translation_key: 'guide' };
+    const ja = { ...note({ slug: 'guide-ja', title: '公開手順', source_path: 'ja/Doc/guide.md' }), lang: 'ja', translation_key: 'guide' };
+    const hidden = { ...en, slug: 'hidden-ja', title: 'Unlisted workspace', source_path: 'ja/Doc/index.md', lang: 'ja', visibility: 'unlisted' as const };
+    const game = { gameKey: 'jump', title: 'Jump!', oneLiner: '', coverUrl: null, authorName: '', authorHandle: null, plays: 2, url: 'https://games.example/g/jump' };
+    await renderSite({ db: fakeDb([en, guide, ja, hidden]), out, config: local, platformGamesByLocale: { en: [game], ja: [game] } });
+    const read = (path: string) => readFile(join(out, path), 'utf8');
+    const landing = await read('docs/index.html');
+    expect(landing).toContain('<h1 class="wiki-doc-title">Welcome</h1>');
+    expect(landing).toContain('class="fs-subcard" href="/docs/guide-en.html"');
+    expect(landing).toContain('type="text/markdown" href="/docs/index.md"');
+    const listing = await read('ja/docs/index.html');
+    expect(listing).not.toContain('Unlisted workspace');
+    const japanese = await read('ja/docs/guide-ja.html');
+    expect(japanese).toContain('rel="canonical" href="https://wiki.example/ja/docs/guide-ja.html"');
+    expect(japanese).toContain('hreflang="en" href="https://wiki.example/docs/guide-en.html"');
+    for (const page of [listing, japanese, landing]) {
+      const rail = page.split('<aside class="wiki-right"')[1]!.split('</aside>')[0]!;
+      expect(rail).toContain('Jump!');
+      expect(rail).toContain('https://games.example/g/jump');
+    }
+    expect(await read('ja/docs/guide-ja.md')).toContain('https://wiki.example/ja/docs/guide-ja.html');
+    expect(await read('sitemap.xml')).toContain('<loc>https://wiki.example/ja/docs/guide-ja.html</loc>');
+    expect(await read('ja/index.html')).toContain('rel="canonical" href="https://blog.lumio.games/ja/"');
+  });
+
   it('splits Doc/ notes into /docs/ while keeping /, /articles/, /columns/, /folders/, /feed.xml blog-only', async () => {
     const out = await mkdtemp(join(tmpdir(), 'opennote-docs-out-'));
     const vault = await mkdtemp(join(tmpdir(), 'opennote-docs-vault-'));
@@ -297,7 +333,7 @@ describe('renderSite developer docs namespace (/docs/)', () => {
     );
     await writeFile(
       join(vault, 'Doc', 'LumioGames', '05-faq.md'),
-      '---\ntitle: Lumio Games FAQ\nslug: lumio-faq\ndoc_group: 常见问题\ndoc_order: 5\n---\n\n### 1. 免费吗？\n\n免费。\n',
+      '---\ntitle: Lumio Games FAQ\nslug: lumio-faq\ndoc_group: 常见问题\ndoc_order: 5\ndoc_status: verified\ndoc_parent: lumio-quickstart\n---\n\n### 1. 免费吗？\n\n免费。\n',
       'utf-8',
     );
     await writeFile(
@@ -325,7 +361,7 @@ describe('renderSite developer docs namespace (/docs/)', () => {
       summary: '快速上手指南。',
       source_path: 'Doc/LumioGames/01-quickstart.md',
       body_html:
-        '<h2 id="step1">第一步</h2><p>详见 <a href="05-faq.md">常见问题</a>。</p>',
+        '<h2 id="step1">第一步</h2><p>详见 <a href="05-faq.md">常见问题</a>。</p><div class="fs-subpages-slot" data-wiki-subpages="1"></div>',
       body_text: '初始化模板。',
       rss_includable: 1, // 即使未设 false,也不得进入博客 RSS feed.xml
       updated_at: '2026-12-04T00:00:00.000Z',
@@ -352,7 +388,7 @@ describe('renderSite developer docs namespace (/docs/)', () => {
       title: '渲染优化日志',
       summary: '博客文章摘要。',
       source_path: 'GameDev/devlog.md',
-      body_html: '<h2 id="bg">背景</h2><p>博客正文。</p>',
+      body_html: '<h2 id="bg">背景</h2><p><a href="../Doc/LumioGames/05-faq.md">博客正文。</a></p>',
       body_text: '博客正文。',
       updated_at: '2026-12-03T00:00:00.000Z',
     });
@@ -415,13 +451,19 @@ describe('renderSite developer docs namespace (/docs/)', () => {
 
     const quickstartHtml = await readFile(join(out, 'docs', 'lumio-quickstart.html'), 'utf-8');
     expect(quickstartHtml).toContain('"@type":"TechArticle"');
-    expect(quickstartHtml).toContain('href="/docs/lumio-faq.html">常见问题</a>');
+    expect(quickstartHtml).toMatch(/href="\/docs\/lumio-faq.html" class="fs-cite"[^>]*><svg[^>]*>[\s\S]*?<\/svg>常见问题<\/a>/);
     expect(quickstartHtml).toContain('href="/docs/lumio-quickstart.md"');
+    expect(quickstartHtml).toContain('class="fs-subpages"><a class="fs-subcard" href="/docs/lumio-faq.html"');
+    expect(quickstartHtml).toContain('class="bridge-card" href="/posts/render-devlog.html"');
 
     const faqHtml = await readFile(join(out, 'docs', 'lumio-faq.html'), 'utf-8');
     expect(faqHtml).toContain('"@type":"TechArticle"');
     expect(faqHtml).toContain('"@type":"FAQPage"');
     expect(faqHtml).toContain('1. 免费吗？');
+    expect(faqHtml).toContain('🟢 已实测');
+    const post = await readFile(join(out, 'posts', 'render-devlog.html'), 'utf8');
+    expect(post).toContain('class="bridge-card" href="/docs/lumio-faq.html"');
+    expect(post).toContain('data-preview-title="Lumio Games FAQ"');
 
     const quickstartMd = await readFile(join(out, 'docs', 'lumio-quickstart.md'), 'utf-8');
     expect(quickstartMd).toContain('- 来源: https://blog.lumiogames.cn/docs/lumio-quickstart.html');
@@ -468,6 +510,21 @@ describe('static assets', () => {
 });
 
 describe('composeStyles', () => {
+  it('shares a full-width sticky header and keeps the Wiki outline, drawer, and sticky table cells usable', () => {
+    const css = composeStyles('');
+    const rules = (selector: string) => css.slice(css.indexOf(selector + ' {')).split('}')[0];
+    expect(rules('.shell')).toContain('max-width: 100%');
+    expect(rules('.shell')).toContain('border-radius: 0');
+    expect(rules('.ui-public__nav.nav')).toContain('position: sticky');
+    expect(rules('.body, .post-page')).toContain('max-width: 1520px');
+    expect(rules('.language-menu summary')).toMatch(/width: 36px;\s+height: 36px/);
+    expect(rules('.wiki-right .toc__list')).toContain('max-height: clamp(190px, 31vh, 290px)');
+    expect(rules('.wiki-edge-toggle')).toContain('right: -13px');
+    expect(css).toMatch(/@media \(max-width: 900px\)\s*\{\s*\.wiki-grid, html\.tree-collapsed \.wiki-grid \{ display: block/);
+    expect(css).toContain('html[data-theme="dark"] .search.search-trigger { background: #1B2440');
+    expect(rules('body.ui-public.lumio-public .post-prose .fs-table-wrap :is(td,th):first-child')).toContain('background: var(--wiki-panel)');
+  });
+
   it('keeps Lumio text tokens scoped after global dark-mode fallback', () => {
     const styles = composeStyles('');
     const darkFallbackIndex = styles.indexOf('@media (prefers-color-scheme: dark)');

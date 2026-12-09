@@ -31,6 +31,7 @@ import { remarkInlineTags } from './plugins/inline-tags.js';
 import { remarkBlockIds } from './plugins/block-ids.js';
 import { remarkObsidianTasks } from './plugins/tasks.js';
 import { remarkMermaid } from './plugins/mermaid.js';
+import { remarkWikiBlocks, rehypeWikiButtons, rehypeWikiTables } from './plugins/wiki-blocks.js';
 
 const SHIKI_IDLE_DISPOSE_MS = 60_000;
 
@@ -273,6 +274,7 @@ export async function renderMarkdown(opts: RenderMarkdownOptions): Promise<Rende
     const baseProcessor = unified()
       .use(remarkParse)
       .use(remarkFrontmatter, ['yaml'])
+      .use(remarkWikiBlocks)
       .use(remarkComments, { mode: 'hidden' })
       .use(remarkEmbeds, { resolveLink: opts.resolveLink, collectedLinks })
       .use(remarkWikilinks, { resolveLink: opts.resolveLink, collectedLinks })
@@ -286,7 +288,9 @@ export async function renderMarkdown(opts: RenderMarkdownOptions): Promise<Rende
       .use(remarkMath)
       .use(remarkBreaks)
       .use(remarkRehype, { allowDangerousHtml: true })
+      .use(rehypeWikiButtons)
       .use(rehypeRaw)
+      .use(rehypeWikiTables)
       .use(rehypeSlug)
       .use(rehypeAutolinkHeadings, {
         behavior: 'append',

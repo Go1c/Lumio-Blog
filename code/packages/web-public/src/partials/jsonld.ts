@@ -1,4 +1,5 @@
 import { translator } from '@opennote/ui/ssg';
+import { wikiOrigin } from '../docs-settings.js';
 import { encodedSlug, localePath, platformLinks, GLOBAL_PLATFORM, type NoteRow, type SiteConfig } from '@opennote/core';
 
 /**
@@ -17,7 +18,8 @@ export function siteBase(config: SiteConfig): string {
 /** 站内路径 → 绝对 URL */
 export function absoluteUrl(config: SiteConfig, path: string): string {
   if (/^https?:\/\//i.test(path)) return path;
-  const base = siteBase(config);
+  const origin = path.startsWith('/docs/') ? wikiOrigin(config) : undefined;
+  const base = origin ? origin + localePath(config, '') : siteBase(config);
   return `${base}${path.startsWith('/') ? path : `/${path}`}`;
 }
 

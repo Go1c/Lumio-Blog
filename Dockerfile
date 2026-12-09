@@ -21,7 +21,7 @@ RUN apt-get update \
 # ── Node side: Lumio-Blog ──────────────────────────────────────────
 COPY code/package.json code/pnpm-lock.yaml code/pnpm-workspace.yaml code/tsconfig.base.json ./
 COPY code/packages ./packages
-COPY code/config.yaml ./config.yaml
+COPY code/config.yaml code/config.cn.yaml code/config.us.yaml ./
 
 RUN pnpm install --no-frozen-lockfile --prod=false \
   && pnpm build \

@@ -64,15 +64,13 @@ describe('registerPublicRedirects', () => {
     expect(res.headers.get('location')).toBe('/');
   });
 
-  it('redirects /docs, /docs/, and Stage-1 /folders/Doc.html to /docs/index.html with 301', async () => {
+  it('redirects the Stage-1 /folders/Doc.html to /docs/index.html with 301', async () => {
     const app = new Hono();
     registerPublicRedirects(app);
 
-    for (const path of ['/docs', '/docs/', '/folders/Doc.html']) {
-      const res = await app.request(path);
-      expect(res.status, `GET ${path}`).toBe(301);
-      expect(res.headers.get('location')).toBe('/docs/index.html');
-    }
+    const res = await app.request('/folders/Doc.html');
+    expect(res.status).toBe(301);
+    expect(res.headers.get('location')).toBe('/docs/index.html');
 
     // Non-doc folder falls through cleanly
     const otherFolder = await app.request('/folders/GameDev.html');

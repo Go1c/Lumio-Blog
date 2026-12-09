@@ -12,7 +12,7 @@ export interface AboutStats {
 }
 
 export function renderAbout(config: SiteConfig, stats?: AboutStats): string {
-  const description = config.author.bio ?? `${msg('techBlog', config.site.title)}`;
+  const description = config.author.bio ?? `${msg('techBlogBy', config.site.title)}`;
   const authorName = config.author.name || 'Lumio';
   const authorInitial = authorName.charAt(0).toUpperCase();
   const bio = config.author.bio

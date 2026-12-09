@@ -13,6 +13,32 @@ const config = {
 } as const;
 
 describe('publicLayout SEO metadata', () => {
+  it.each([
+    ['en', 'Tech Blog', 'Wiki', 'Search Wiki &amp; Blog…'],
+    ['zh-CN', '技术博客', '知识库', '搜索知识库与博客…'],
+    ['ja', '技術ブログ', 'ナレッジベース', 'Wiki・ブログを検索…'],
+    ['ko', '기술 블로그', '위키', '위키 및 블로그 검색…'],
+  ])('renders the localized Wiki header, tab destinations and search fallback in %s', (lang, blog, wiki, hint) => {
+    const html = publicLayout({ title: 'Wiki', description: '', body: '', active: 'docs', path: '/docs/index.html',
+      canonicalOrigin: 'https://wiki.example', config: { ...config, site: { ...config.site, language: lang },
+        activeLocale: lang, i18n: { default_locale: 'default', locales: {
+          default: { label: 'Default', html_lang: 'en', og_locale: 'en_US', path_prefix: '', content_lang: 'en' },
+          [lang]: { label: 'Language name', html_lang: lang, og_locale: lang, path_prefix: '/localized', content_lang: lang },
+        } } } });
+    expect(html).toContain('<link rel="canonical" href="https://wiki.example/localized/docs/index.html">');
+    expect(html).toContain('class="nav__tab" href="/localized/" role="tab" aria-selected="false">📝 ' + blog);
+    expect(html).toContain('class="nav__tab is-active" href="/localized/docs/index.html" role="tab" aria-selected="true">📘 ' + wiki);
+    expect(html).toContain('class="search search-trigger" action="/localized/search/index.html"');
+    expect(html).toContain('placeholder="' + hint + '"');
+    expect(html).toContain('<kbd class="search-trigger__kbd" aria-hidden="true">⌘K</kbd>');
+    const summary = html.match(/<summary ([^>]+)>(.*?)<\/summary>/s);
+    expect(summary?.[1]).toMatch(/aria-label="[^"]*Language name".*title="[^"]*Language name"/);
+    expect(summary?.[2]).toMatch(/^<svg class="language-menu__globe"[^>]*>.*<\/svg>$/);
+    expect(summary?.[2]).not.toMatch(/<span|caret/);
+    expect(html).toContain('data-language="' + lang + '"');
+    expect(html).toContain('class="language-menu__check"');
+  });
+
   it('emits social-card image tags with dimensions when an image is provided', () => {
     const html = publicLayout({
       title: 'Hello · Lumio Blog',

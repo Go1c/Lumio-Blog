@@ -5,6 +5,7 @@ import { SubscribersRepo } from '@opennote/db';
 import { AuthService, getSessionToken } from '../auth.js';
 import { TokenService, requireToken } from '../tokens.js';
 import { AuditLog } from '../audit.js';
+import { isSubscriberEmail, subscriberSalt, verifyUnsubscribeToken } from '../digest-notifier.js';
 
 export interface SubscribersDeps {
   db: Database;
@@ -16,7 +17,8 @@ export function register(app: Hono, deps: SubscribersDeps): void {
   const auth = new AuthService(deps.db);
   const tokens = new TokenService(deps.db);
   const audit = new AuditLog(deps.db);
-  const salt = deps.ipSalt ?? process.env.OPENNOTE_SUBSCRIBERS_SALT ?? 'opennote-default-salt';
+  let salt: string | undefined;
+  const getSalt = () => salt ??= subscriberSalt(deps.db, deps.ipSalt);
   const limiter = new RateLimiter(5, 60_000);
 
   // ---------------- public ----------------
@@ -24,16 +26,48 @@ export function register(app: Hono, deps: SubscribersDeps): void {
   app.post('/api/subscribe', async (c) => {
     const ip = clientIp(c);
     if (!limiter.allow(ip)) return c.json({ error: { code: 'rate_limited' } }, 429);
-    const body = (await c.req.json().catch(() => null)) as { email?: string } | null;
-    const email = body?.email?.trim().toLowerCase();
-    if (!email || !/.+@.+\..+/.test(email)) {
+    const contentType = c.req.header('content-type') ?? '';
+    let body: { email?: unknown; source?: unknown } | null;
+    if (/^(application\/x-www-form-urlencoded|multipart\/form-data)\b/i.test(contentType)) {
+      const form = await c.req.formData().catch(() => null);
+      body = { email: form?.get('email'), source: form?.get('source') };
+    } else {
+      body = await c.req.json().catch(() => null);
+    }
+    const email = typeof body?.email === 'string' ? body.email.trim().toLowerCase() : '';
+    if (!isSubscriberEmail(email)) {
       return c.json({ error: { code: 'validation_failed', field: 'email' } }, 400);
     }
-    const r = repo.subscribe({ email, source: 'web', ip_hash: hashIp(ip, salt) });
+    const source = typeof body?.source === 'string' ? body.source.trim() : '';
+    const r = repo.subscribe({ email, source: source || 'web', ip_hash: hashIp(ip, getSalt()) });
     return c.json({ ok: true, already: r.already });
   });
 
+  function unsubscribeSigned(c: Context): boolean {
+    const email = (c.req.query('email') ?? '').trim();
+    const token = c.req.query('token');
+    if (!isSubscriberEmail(email) || !token || !verifyUnsubscribeToken(email, token, getSalt())) return false;
+    // Hono also matches HEAD against GET. Mail clients can probe a link before the reader clicks it.
+    if (c.req.method === 'HEAD') return true;
+    // Newsletter fallback in earlier versions preserved casing. A signed link covers those rows too.
+    deps.db.prepare(`UPDATE subscribers SET unsubscribed_at = ?
+      WHERE unsubscribed_at IS NULL AND (email = ? COLLATE NOCASE OR email = ?)`)
+      .run(new Date().toISOString(), email, email.toLowerCase());
+    return true;
+  }
+
+  app.get('/api/unsubscribe', (c) => {
+    c.header('Cache-Control', 'no-store');
+    c.header('Referrer-Policy', 'no-referrer');
+    if (!unsubscribeSigned(c)) return c.text('Invalid unsubscribe link.', 400);
+    return c.html('<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Unsubscribed</title></head><body><main><h1>You have been unsubscribed.</h1><p lang="zh-CN">已取消订阅，您将不再收到每日更新邮件。</p></main></body></html>');
+  });
+
   app.post('/api/unsubscribe', async (c) => {
+    // Mail clients POST the signed List-Unsubscribe URL. The original JSON API remains available.
+    if (c.req.query('token') !== undefined && !/application\/json/i.test(c.req.header('content-type') ?? '')) {
+      return unsubscribeSigned(c) ? c.json({ ok: true }) : c.text('Invalid unsubscribe link.', 400);
+    }
     const body = (await c.req.json().catch(() => null)) as { email?: string } | null;
     const email = body?.email?.trim().toLowerCase();
     if (!email) return c.json({ error: { code: 'validation_failed', field: 'email' } }, 400);

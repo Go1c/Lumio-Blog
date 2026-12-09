@@ -1,6 +1,34 @@
-# Lumio-Blog 部署说明
+# Lumio-Blog + Wiki 一体化部署说明（双机自有服务器 + Jenkins）
 
-## 架构
+> **生产基线（2026-12 更新）**：现网已全面迁回自有服务器并接入统一 Jenkins 流水线（`https://jenkins.lumio.games/job/lumio-blog/`，流水线定义在仓库根目录 `Jenkinsfile`）。**历史 Zeabur 环境早已退役停用**，推送 GitHub 后请在 Jenkins 一键触发构建、容器预检与双机原子发布。
+
+## 现网双站拓扑与多域名路由
+
+| 站点 | 承载主机 | 配置文件 | 博客入口 (`site.url`) | 知识库多入口 (`docs.hosts`，唯一 Canonical 锁定 `wiki.*`) |
+| --- | --- | --- | --- | --- |
+| **中国大陆站 (CN)** | `lumio-cn` (`180.97.221.28`)<br>`/data/blog-lumiogames-cn` | `/app/code/config.cn.yaml` | `https://blog.lumiogames.cn` | `wiki.lumiogames.cn`（Canonical）<br>`docs.lumiogames.cn`、`doc.lumiogames.cn` |
+| **海外国际站 (US)** | `lumio-us` (`206.187.198.104`)<br>`/www1/blog-lumio` | `/app/code/config.us.yaml` | `https://blog.lumio.games` | `wiki.lumio.games`（Canonical）<br>`docs.lumio.games`、`doc.lumio.games` |
+
+### Jenkins 一键发布流程
+1. 代码提交并推送至 `Go1c/Lumio-Blog`（`main` 分支）。
+2. 打开 `https://jenkins.lumio.games/job/lumio-blog/` → **Build with Parameters**（默认 `COMMIT=main`、`TARGET=both`、`DEPLOY=true`）。
+3. 流水线在 `lumio-us` 的 `linux-sub2api` rootless 构建节点执行：
+   - 构建生产镜像 `lumio/blog:sha-<40位SHA>`；
+   - 启动隔离临时容器分别校验 `config.cn.yaml` 与 `config.us.yaml` 的 `/api/health`、`blog.*`、`wiki.*`、`docs.*`、`doc.*`、`/llms.txt`；
+   - 经单用途受限 SSH 投递镜像至 `lumio-us` 与 `lumio-cn`，由目标机 `/opt/lumio/bin/deploy-blog-preloaded.sh` 自动冷备 SQLite/配置、同步最新 `config.*.yaml`、切换容器并做健康验收（失败自动回滚旧镜像）及飞书通知。
+
+### 订阅与每日合并推送环境变量（写于各主机 `compose/.env.app`）
+- 后台密码：`OPENNOTE_PASSWORD`
+- 邮件通道（可选）：`RESEND_API_KEY`、`RESEND_FROM`
+- 群机器人通道（可选，双命名均兼容）：
+  - 企业微信外部互通客户群：`WECOM_WEBHOOK_URL`（或 `LUMIO_WECOM_WEBHOOK`）
+  - 飞书群：`FEISHU_WEBHOOK_URL`（或 `LUMIO_FEISHU_WEBHOOK`）
+  - QQ 群/频道：`QQ_WEBHOOK_URL`（或 `LUMIO_QQ_WEBHOOK`）
+  - Discord：`DISCORD_WEBHOOK_URL`（或 `LUMIO_DISCORD_WEBHOOK`）
+
+---
+
+## FNS 增量同步架构
 
 ```
 Obsidian (本地)

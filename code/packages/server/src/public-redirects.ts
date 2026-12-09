@@ -15,7 +15,6 @@ export interface PublicRedirectOptions {
 /**
  * 公开 301 跳转:
  * - /home、/home/ → /
- * - /docs、/docs/ → /docs/index.html
  * - /folders/<docsFolder>.html → /docs/index.html(兼容阶段一归档入口)
  * - /posts/<doc-slug>.html → /docs/<doc-slug>.html(兼容阶段一文档链接,零权重流失)
  * - /posts/<doc-slug>.md → /docs/<doc-slug>.md
@@ -29,7 +28,6 @@ export function registerPublicRedirects(app: Hono, opts: PublicRedirectOptions =
     const path = c.req.path.slice(prefix.length);
     const docs = prefix + '/docs/index.html';
     if (path === '/home' || path === '/home/') return c.redirect(prefix + '/', 301);
-    if (path === '/docs' || path === '/docs/') return c.redirect(docs, 301);
     const folder = /^\/folders\/(.+)\.html$/.exec(path)?.[1];
     if (folder && safeDecode(folder) === localeSourcePath(docsFolderOf(config), config)) return c.redirect(docs, 301);
     const post = /^\/posts\/([^/]+)\.(html|md)$/i.exec(path);

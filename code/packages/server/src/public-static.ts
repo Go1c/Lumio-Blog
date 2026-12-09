@@ -1,5 +1,5 @@
 import { readFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { activeLocale, localeForPath, type SiteConfig } from '@opennote/core';
 import type { Hono } from 'hono';
 import { serveStatic } from '@hono/node-server/serve-static';
@@ -7,7 +7,7 @@ import { serveStatic } from '@hono/node-server/serve-static';
 const ARCHIVE_PREFIXES = ['/tags/', '/folders/'] as const;
 
 /**
- * 规范化 `/tags/*.html` 与 `/folders/*.html` 的静态文件查找路径:
+ * 将 /wiki 与 /docs 的入口和无扩展名路径映射到静态产物。归档路径另需规范化：
  * `renderSite` 按 `decodeURI(encodeURIComponent(name))` 落盘(例如 `游戏开发.html`、`AI Native.html`、
  * `C%2B%2B.html`、`rendering%2Frealtime.html`)。
  *
@@ -16,6 +16,11 @@ const ARCHIVE_PREFIXES = ['/tags/', '/folders/'] as const;
  * 或小写百分号编码(如 `/tags/rendering%2frealtime.html`),在此统一对齐到落盘文件名。
  */
 export function rewritePublicRequestPath(path: string): string {
+  const doc = /^\/(?:wiki|docs)(?:\/(.*?))?\/?$/.exec(path);
+  if (doc) {
+    const slug = doc[1] || 'index';
+    return '/docs/' + slug + (basename(slug).includes('.') ? '' : '.html');
+  }
   for (const prefix of ARCHIVE_PREFIXES) {
     if (!path.startsWith(prefix) || !path.endsWith('.html')) continue;
     const rawSegment = path.slice(prefix.length, -'.html'.length);
@@ -28,13 +33,36 @@ export function rewritePublicRequestPath(path: string): string {
   return path;
 }
 
+function hostname(host: string): string {
+  const trimmed = host.trim();
+  if (!trimmed) return '';
+  if (/^https?:\/\//i.test(trimmed) && URL.canParse(trimmed)) {
+    return new URL(trimmed).hostname.toLowerCase().replace(/\.$/, '');
+  }
+  return trimmed.toLowerCase().replace(/:\d+$/, '').replace(/\.$/, '');
+}
+
+function isWikiHost(host: string, config: SiteConfig): boolean {
+  const name = hostname(host);
+  if (!name) return false;
+  const docs = config.docs as { url?: string; hosts?: string[] } | undefined;
+  if (docs?.url && hostname(docs.url) === name) return true;
+  if (docs?.hosts?.some((entry) => hostname(entry) === name)) return true;
+  return (process.env.LUMIO_WIKI_HOSTS ?? '').split(',').some((entry) => hostname(entry) === name);
+}
+
 export function registerPublicStatic(app: Hono, out: string, config: SiteConfig): void {
   app.use('/*', serveStatic({
     root: out,
-    rewriteRequestPath: (path) => {
+    rewriteRequestPath: (path, c) => {
       const prefix = activeLocale(localeForPath(config, path))?.path_prefix ?? '';
       const rest = path.slice(prefix.length);
-      if (prefix && (!rest || rest === '/')) return prefix + '/index.html';
+      if (!rest || rest === '/' || rest === '/index.html') {
+        const host = c.req.header('x-forwarded-host')?.split(',')[0]?.trim()
+          || c.req.header('host') || new URL(c.req.url).host;
+        c.header('Vary', 'X-Forwarded-Host', { append: true });
+        return prefix + (isWikiHost(host, config) ? '/docs/index.html' : '/index.html');
+      }
       return prefix + rewritePublicRequestPath(rest);
     },
   }));

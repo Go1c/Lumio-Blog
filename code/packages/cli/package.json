@@ -2,13 +2,21 @@
   "name": "@opennote/cli",
   "version": "0.6.0",
   "type": "module",
+  "exports": {
+    "./feishu-import": {
+      "types": "./dist/feishu-import.d.ts",
+      "development": "./src/feishu-import.ts",
+      "default": "./dist/feishu-import.js"
+    }
+  },
   "bin": {
-    "opennote": "./src/main.ts"
+    "opennote": "./dist/main.js"
   },
   "scripts": {
     "start": "tsx src/main.ts",
     "build": "tsc -p tsconfig.json",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
   },
   "dependencies": {
     "@opennote/core": "workspace:*",

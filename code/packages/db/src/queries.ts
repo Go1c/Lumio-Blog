@@ -1,4 +1,4 @@
-import { VAULT_DEFAULT_LANG, publicSlug, localePath, notePath, type SiteConfig } from '@opennote/core';
+import { VAULT_DEFAULT_LANG, docsFolderOf, isDocSourcePath, publicSlug, localePath, notePath, type SiteConfig } from '@opennote/core';
 import type { Database } from 'better-sqlite3';
 import type {
   GraphData,
@@ -45,6 +45,13 @@ type SearchRow = {
   visibility: Visibility;
   updated_at: string;
 };
+
+function searchSection(sourcePath: string, docsFolder: string): 'docs' | 'posts' {
+  return isDocSourcePath(sourcePath, docsFolder) ? 'docs' : 'posts';
+}
+
+// SQLite functions belong to the connection. Multiple repositories may share one.
+const sectionFunctionRegistered = new WeakSet<Database>();
 
 export class NoteRepo {
   constructor(private db: Database) {}
@@ -319,6 +326,7 @@ export class NoteRepo {
     q: string,
     opts: {
       type?: 'post' | 'note' | 'tag' | 'media';
+      section?: 'docs' | 'posts';
       tags?: string[];
       lang?: string;
       config?: SiteConfig;
@@ -335,11 +343,20 @@ export class NoteRepo {
     const limit = Math.min(opts.limit ?? 30, 100);
     const offset = Math.max(opts.offset ?? 0, 0);
     const allowedVis = opts.visibility ?? ['public'];
+    const docsFolder = docsFolderOf(opts.config);
 
     const visPlaceholders = allowedVis.map(() => '?').join(',');
     const filters: string[] = [`n.visibility IN (${visPlaceholders})`];
     const filterParams: unknown[] = [...allowedVis];
 
+    if (opts.section) {
+      if (!sectionFunctionRegistered.has(this.db)) {
+        this.db.function('opennote_section', { deterministic: true }, searchSection);
+        sectionFunctionRegistered.add(this.db);
+      }
+      filters.push('opennote_section(n.source_path, ?) = ?');
+      filterParams.push(docsFolder, opts.section);
+    }
     if (opts.lang) {
       filters.push('n.lang = ?');
       filterParams.push(opts.lang);
@@ -359,22 +376,20 @@ export class NoteRepo {
     }
     const whereExtra = filters.length > 0 ? `AND ${filters.join(' AND ')}` : '';
 
-    const ftsRows = this.runFtsMatch(trimmed, whereExtra, filterParams, limit, offset);
-    const seen = new Set<string>(ftsRows.map((r) => r.slug));
-
-    // 中文降级 — FTS unicode61 对 CJK 不友好,再跑一次 LIKE 补充
-    let fallbackRows: SearchRow[] = [];
-    if (this.shouldRunLikeFallback(trimmed)) {
-      fallbackRows = this.runLikeFallback(
-        trimmed,
-        whereExtra,
-        filterParams,
-        limit,
-        offset,
-      ).filter((r) => !seen.has(r.slug));
+    const useFallback = this.shouldRunLikeFallback(trimmed);
+    // Existing searches offset each source separately. A section page needs
+    // its offset applied once, after merging the FTS and substring rankings.
+    const offsetAfterMerge = opts.section && useFallback ? offset : 0;
+    const sourceOffset = offset - offsetAfterMerge;
+    const sourceLimit = limit + offsetAfterMerge;
+    const fts = this.runFtsMatch(trimmed, whereExtra, filterParams, sourceLimit, sourceOffset);
+    let rows = fts;
+    if (useFallback) {
+      const seen = new Set(fts.map((r) => r.slug));
+      const fallback = this.runLikeFallback(trimmed, whereExtra, filterParams, sourceLimit, sourceOffset);
+      rows = fts.concat(fallback.filter((r) => !seen.has(r.slug)));
     }
-
-    const merged = [...ftsRows, ...fallbackRows].slice(0, limit);
+    const merged = rows.slice(offsetAfterMerge, sourceLimit);
 
     // 拉一次 tags
     const slugs = merged.map((r) => r.slug);
@@ -387,6 +402,7 @@ export class NoteRepo {
 
     return filtered.map((r) => ({
       type: 'note' as const,
+      section: searchSection(r.source_path, docsFolder),
       url: localePath(opts.config, notePath(r, opts.config)),
       slug: r.slug,
       title: r.n_title,

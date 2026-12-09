@@ -1,6 +1,7 @@
 import type { NoteRow, SiteConfig } from '@opennote/core';
 import { describe, expect, it } from 'vitest';
 import {
+  buildDocTree,
   extractFaqItems,
   isFaqDoc,
   parseDocFrontmatter,
@@ -104,7 +105,7 @@ describe('sortDocNotes', () => {
 });
 
 describe('renderDocsIndex', () => {
-  it('renders ordered groups, /docs/<slug>.html|.md links, and ascending CollectionPage JSON-LD', () => {
+  it('renders ordered groups, public article links, and ascending CollectionPage JSON-LD', () => {
     const docs = [
       docNote({
         slug: 'lumio-sdk-reference',
@@ -129,7 +130,7 @@ describe('renderDocsIndex', () => {
     expect(html).toContain('aria-current="page">文档</a>');
     expect(html.indexOf('快速开始')).toBeLessThan(html.indexOf('@lumiogames/sdk 开发参考'));
     expect(html).toContain('href="/docs/lumio-quickstart.html"');
-    expect(html).toContain('href="/docs/lumio-quickstart.md"');
+    expect(html).not.toMatch(/<a\b[^>]*href="[^"]*(?:\.md|\/llms\.txt)"/);
     expect(html).toContain('href="/docs/lumio-sdk-reference.html"');
 
     const entities = extractJsonLd(html);
@@ -193,7 +194,7 @@ describe('renderDocPage', () => {
     expect(html).toContain('href="/docs/index.html">开发者文档</a>');
     expect(html).toContain('<span class="crumb__cur">快速开始</span>');
     // Left doc navigation tree replaces blog recommendations / hub rail
-    expect(html).toContain('class="doc-nav"');
+    expect(html).toContain('class="wiki-left"');
     expect(html).not.toContain('class="hub-rail"');
     expect(html).not.toContain('开发者新作，点开就玩');
     // Prose + TOC (with heading anchor '#' stripped)
@@ -304,5 +305,114 @@ describe('rewriteDocLinks', () => {
     expect(out).toContain('href="https://github.com/LumioGames/LumioSDK/blob/main/README.md">GitHub</a>');
     expect(out).toContain('href="missing.md">Missing</a>');
     expect(out).toContain('href="#local-anchor">Anchor</a>');
+  });
+});
+
+describe('Wiki workspace', () => {
+  const leaf = docNote({ slug: 'internal-setup', url_slug: 'setup', title: 'Setup', source_path: 'ja/Doc/Platforms/Accounts/TapTap/2.md' });
+  const root = docNote({ slug: 'platforms', title: 'Platforms', source_path: 'ja/Doc/Platforms.md' });
+  const accounts = docNote({ slug: 'accounts', title: 'Accounts', source_path: 'ja/Doc/Platforms/Accounts/README.md' });
+  const tap = docNote({ slug: 'tap', title: 'TapTap', source_path: 'ja/Doc/Platforms/Accounts/TapTap/index.md' });
+  const glossary = docNote({ slug: 'glossary', title: 'Glossary', source_path: 'ja/Doc/Extra/Glossary.md', doc_parent: 'setup', doc_order: 0 });
+  const docs = [glossary, leaf, accounts, tap, root];
+  const docsConfig = { ...config, docs: { title: 'Studio handbook', url: 'https://wiki.example/', space_badge: 'V' } };
+
+  it('hydrates top-level parent and status scalars, preserving quoted hashes and ignoring nested fields', () => {
+    expect(parseDocFrontmatter("---\ndoc_parent: 'setup' # public slug\ndoc_status: \"Needs #2\" # review\nnested:\n  doc_status: official\n---\n"))
+      .toEqual({ doc_parent: 'setup', doc_status: 'Needs #2' });
+    expect(parseDocFrontmatter('---\ndoc_parent: null\ndoc_status: # no status\n---\n')).toEqual({});
+  });
+
+  it('merges all folder overview conventions, rehomes explicit children and sorts siblings naturally', () => {
+    const extra = docNote({ slug: 'ten', title: 'Ten', source_path: 'ja/Doc/Platforms/Accounts/TapTap/10.md' });
+    const first = docNote({ slug: 'first', source_path: 'ja/Doc/Platforms/Accounts/TapTap/Z.md', doc_order: -1 });
+    const tree = buildDocTree([extra, first, ...docs], config);
+    expect(tree.map(node => node.title)).toEqual(['Platforms']);
+    const taptap = tree[0]!.children[0]!.children[0]!;
+    expect(taptap.doc?.slug).toBe('tap');
+    expect(taptap.children.map(node => node.doc?.slug)).toEqual(['first', 'internal-setup', 'ten']);
+    expect(taptap.children[1]!.children[0]!.doc?.slug).toBe('glossary');
+    const malformed = buildDocTree([{ ...root, doc_parent: 'setup' }, ...docs.filter(d => d !== root)], config);
+    expect(malformed[0]?.doc?.slug).toBe('platforms');
+  });
+
+  it('opens the ancestor branch, keeps the parent title navigable, and renders direct subpages and status', () => {
+    const current = { ...leaf, doc_status: 'official',
+      body_html: '<p><a class="internal-link" href="/posts/tap.html#section">See TapTap</a></p><div class="fs-subpages-slot" data-wiki-subpages="1"></div>' };
+    const html = renderDocPage(current, docs, docsConfig);
+    const left = html.split('<aside class="wiki-left"')[1]!.split('</aside>')[0]!;
+    expect(left.match(/class="wiki-node is-open"/g)).toHaveLength(4);
+    expect(left).toMatch(/data-toggle-node[^>]*aria-expanded="true"/);
+    expect(left).toContain('title="Accounts" href="/docs/accounts.html"');
+    expect(left).toContain('title="Setup" href="/docs/setup.html" aria-current="page"');
+    expect(left).toContain('data-tree-filter');
+    expect(left).toContain('data-wiki-resizer');
+    expect(left).toContain('class="wiki-edge-toggle"');
+    expect(html).toContain('class="fs-subpages"><a class="fs-subcard" href="/docs/glossary.html"');
+    expect(html).not.toContain('fs-subpages-slot');
+    expect(html).toContain('class="internal-link fs-cite"');
+    expect(html).toContain('href="/docs/tap.html#section"');
+    expect(html).toContain('data-preview-title="TapTap"');
+    expect(html).toContain('data-preview-desc="快速上手 Lumio Games 开发与发布。"');
+    expect(html).toContain('data-preview-path="Platforms / Accounts / TapTap"');
+    expect(html).toContain('class="fs-cite__icon"');
+    expect(html).toContain('class="cite-popover"');
+    expect(html).toContain('🟡 官方口径');
+    expect(html).toContain('type="text/markdown" href="/docs/setup.md"');
+    expect(html).not.toMatch(/<a\b[^>]*href="[^"]*(?:\.md|\/llms\.txt)"/);
+    expect(html).toContain('class="doc-pager"');
+    expect(html).toContain('<link rel="canonical" href="https://wiki.example/docs/setup.html">');
+    expect(html).toContain('"@id":"https://wiki.example/docs/setup.html#tech-article"');
+  });
+
+  it('groups the entire outline, including leading h3, duplicate titles and headings without IDs', () => {
+    const groups = Array.from({ length: 24 }, (_, i) => `<h2 id="part-${i}">Part ${i}</h2><h3>Install</h3>`).join('');
+    const html = renderDocPage({ ...leaf, body_html: '<h3>Intro</h3>' + groups }, docs, config);
+    const right = html.split('<aside class="wiki-right"')[1]!.split('</aside>')[0]!;
+    expect(right).toContain('class="side-card toc is-smart-fold"');
+    expect(right).toContain('<span class="toc__count">49</span>');
+    expect(right.match(/class="toc-group__h2"/g)).toHaveLength(25);
+    expect(right.match(/class="toc-group__sub-badge">\+1/g)).toHaveLength(24);
+    expect(right).toContain('href="#install-23"');
+    expect(html).toContain('<h3 id="install-23">Install</h3>');
+    expect(right).toContain('data-toggle-toc');
+    const short = renderDocPage({ ...leaf, body_html: groups.slice(0, groups.indexOf('<h2 id="part-3"')) }, docs, config);
+    expect(short).not.toContain('data-toggle-toc');
+  });
+
+  it.each([['verified', '🟢 已实测'], ['pending', '🔵 待复核'], ['QA <check>', 'QA &lt;check&gt;']])('renders the %s badge', (status, text) => {
+    expect(renderDocPage({ ...leaf, doc_status: status }, docs, config)).toContain(text);
+  });
+
+  it('uses the same shell for the index and the article, including the dock, channels, ad and compact studio', () => {
+    const custom = { ...docsConfig, docs: { ...docsConfig.docs, channels: { wechat_title: '开发者群', wechat_qr: '/qr.png',
+      qq_desc: 'Daily digest', qq_url: 'https://qq.example/join', feishu_url: 'https://feishu.example/join', discord_url: 'https://discord.example/join' },
+      promo_ad: { badge: '活动', title: 'Jam', body: 'Build a game', cta_label: 'Enter', cta_href: 'https://jam.example' } } };
+    for (const html of [renderDocsIndex(docs, custom), renderDocPage(leaf, docs, custom)]) {
+      expect(html).toContain('class="wiki-grid"');
+      expect(html).toContain('class="wiki-space-badge">V');
+      expect(html).toContain('class="hub-card hub-card--compact"');
+      expect(html).toContain('class="wiki-ad-card"');
+      expect(html).toContain('class="wiki-ad-card__badge">活动');
+      expect(html).toContain('href="https://jam.example/"');
+      expect(html).toContain('id="lumio-search-modal"');
+      expect(html).toContain('data-search-scope="docs"');
+      expect(html).toContain('data-search-scope="posts"');
+      expect(html).toContain('id="lumio-sub-modal"');
+      expect(html).toContain('src="/qr.png"');
+      expect(html).toContain('https://qq.example/join');
+      expect(html).toContain('https://feishu.example/join');
+      expect(html).toContain('https://discord.example/join');
+      expect(html).toContain('class="hub-float__bar">\n      <button type="button" class="hub-float__tree-btn" data-open-drawer');
+      expect(html).toContain('data-drawer-tab="tree"');
+      expect(html).toContain('data-drawer-tab="toc"');
+      expect(html).toContain('data-open-subscribe="qq"');
+    }
+    const fallback = { ...docsConfig, docs: { ...docsConfig.docs, url: 'ftp://bad.example' },
+      home: { ads: [{ title: 'Fallback offer', cta_href: 'https://jam.example', enabled: true, variant: 'native' as const }] } };
+    expect(renderDocsIndex([], fallback)).toContain('Fallback offer');
+    expect(renderDocsIndex([], fallback)).toContain('rel="canonical" href="https://blog.lumiogames.cn/docs/index.html"');
+    expect(renderDocsIndex([], { ...fallback, docs: { ...custom.docs, promo_ad: { ...custom.docs.promo_ad, enabled: false } } }))
+      .not.toContain('class="wiki-ad-card"');
   });
 });
