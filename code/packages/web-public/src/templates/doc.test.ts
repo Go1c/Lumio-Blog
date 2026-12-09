@@ -185,6 +185,18 @@ describe('renderDocPage', () => {
   });
   const allDocs = [guide, faq, quickstart];
 
+  it.each([
+    ['快速开始', '快速开始 · Vibe Games: All You Need · Lumio Blog'],
+    ['🏠 首页 · Vibe Games: All You Need', '🏠 首页 · Vibe Games: All You Need · Lumio Blog'],
+    ['  VIBE GAMES: ALL YOU NEED overview  ', 'VIBE GAMES: ALL YOU NEED overview · Lumio Blog'],
+    ['🏠 首页 · Vibe Games: All You Need · LUMIO BLOG', '🏠 首页 · Vibe Games: All You Need · LUMIO BLOG'],
+    ['Lumio Blog quickstart', 'Lumio Blog quickstart · Vibe Games: All You Need'],
+  ])('appends only missing space and site names to the page title for "%s"', (title, expected) => {
+    const doc = docNote({ title });
+    const html = renderDocPage(doc, [doc], { ...config, docs: { title: ' Vibe Games: All You Need ' } });
+    expect(html).toContain(`<title>${expected}</title>`);
+  });
+
   it('renders doc nav tree instead of blog hub rail, breadcrumbs, markdown alternate, TOC, and TechArticle JSON-LD', () => {
     const byTag = new Map<string, NoteRow[]>([['开发者文档', [quickstart]]]);
     const html = renderDocPage(quickstart, allDocs, config, { byTag });

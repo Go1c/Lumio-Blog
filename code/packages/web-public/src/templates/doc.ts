@@ -360,8 +360,15 @@ export function renderDocPage(doc: DocNote, allDocs: DocNote[], config: SiteConf
     ? `<link rel="alternate" type="text/markdown" href="${prefix()}${esc(markdownHref)}" title="${esc(doc.title)} (Markdown)">`
     : '';
 
+  let title = doc.title.trim();
+  for (const suffix of [docsTitle, config.site.title.trim()]) {
+    if (!title.toLowerCase().includes(suffix.toLowerCase())) {
+      title += ` · ${suffix}`;
+    }
+  }
+
   return layout({
-    title: `${doc.title} · ${docsTitle} · ${config.site.title}`,
+    title,
     description: truncateDescription(doc.summary ?? ''),
     config,
     noindex,
