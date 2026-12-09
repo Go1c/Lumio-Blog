@@ -530,6 +530,8 @@ describe('composeStyles', () => {
     expect(css).toContain('.body:has(.home-hub) { grid-template-columns: var(--blog-left-w, 248px) minmax(0, 1fr); }');
     expect(css).toContain('.code-copy {');
     expect(css).toContain('padding-right: 78px');
+    expect(css).toContain('max-width: clamp(920px, 62vw, 1360px)');
+    expect(css).toContain('@media (min-width: 2400px)');
   });
 
   it('keeps Lumio text tokens scoped after global dark-mode fallback', () => {
