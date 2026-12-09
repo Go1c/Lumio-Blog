@@ -43,7 +43,7 @@ export function languageNavigation(config: SiteConfig, urls: Record<string, stri
   const suggestions = mode === 'banner' ? Object.fromEntries(local.map(([id, cfg]) =>
     [id, translator(cfg.html_lang)('suggestLanguage', cfg.label)])) : {};
   result.head = `<script>(function(current,langs,urls,mode,labels){
-    if (/bot|crawler|spider|slurp|bingpreview|discordbot|twitterbot|facebookexternalhit|slackbot|whatsapp|telegrambot|gptbot|claudebot|perplexitybot/i.test(navigator.userAgent)) return;
+    if (/bot|crawler|spider|slurp|bingpreview|yeti|daum|google-inspectiontool|googleother|chatgpt-user|claude-user|perplexity-user|discordbot|twitterbot|facebookexternalhit|slackbot|whatsapp|telegrambot|gptbot|claudebot|perplexitybot/i.test(navigator.userAgent)) return;
     try { if(localStorage.getItem('lumio_blog_lang')) return; } catch(e) {}
     var keys=Object.keys(langs), preferences=navigator.languages || [navigator.language], match;
     for(var pref of preferences) {

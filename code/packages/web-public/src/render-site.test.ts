@@ -308,7 +308,24 @@ describe('renderSite developer docs namespace (/docs/)', () => {
       expect(rail).toContain('https://games.example/g/jump');
     }
     expect(await read('ja/docs/guide-ja.md')).toContain('https://wiki.example/ja/docs/guide-ja.html');
-    expect(await read('sitemap.xml')).toContain('<loc>https://wiki.example/ja/docs/guide-ja.html</loc>');
+    const blogSitemap = await read('sitemap.xml');
+    expect(blogSitemap).toContain('<loc>https://blog.lumio.games/</loc>');
+    expect(blogSitemap).toContain('<loc>https://blog.lumio.games/ja/</loc>');
+    expect(blogSitemap).not.toContain('https://wiki.example/');
+    const wikiSitemap = await read('wiki-sitemap.xml');
+    expect(wikiSitemap).toContain('<loc>https://wiki.example/docs/index.html</loc>');
+    expect(wikiSitemap).toContain('<loc>https://wiki.example/docs/guide-en.html</loc>');
+    expect(wikiSitemap).toContain('<loc>https://wiki.example/ja/docs/index.html</loc>');
+    expect(wikiSitemap).toContain('<loc>https://wiki.example/ja/docs/guide-ja.html</loc>');
+    expect(wikiSitemap).not.toContain('https://blog.lumio.games/');
+    const blogRobots = await read('robots.txt');
+    expect(blogRobots).toContain('Sitemap: https://blog.lumio.games/sitemap.xml');
+    expect(blogRobots).not.toContain('https://wiki.example/');
+    const wikiRobots = await read('wiki-robots.txt');
+    expect(wikiRobots).toContain('Sitemap: https://wiki.example/sitemap.xml');
+    expect(wikiRobots).toContain('# llms.txt: https://wiki.example/llms.txt');
+    expect(wikiRobots).toContain('# llms.txt: https://wiki.example/ja/llms.txt');
+    expect(wikiRobots).not.toContain('https://blog.lumio.games/');
     expect(await read('ja/index.html')).toContain('rel="canonical" href="https://blog.lumio.games/ja/"');
   });
 

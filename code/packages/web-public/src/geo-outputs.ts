@@ -22,6 +22,12 @@ function siteBase(config: SiteConfig): string {
   return (config.site.url ?? '').trim().replace(/\/+$/, '');
 }
 
+export function hasSeparateWikiOrigin(config: SiteConfig): boolean {
+  const wiki = wikiOrigin(config);
+  const site = siteBase(config);
+  return Boolean(wiki && site && wiki !== site);
+}
+
 function abs(config: SiteConfig, path: string): string {
   const origin = (path.startsWith('/docs/') ? wikiOrigin(config) : undefined) ?? siteBase(config);
   return `${origin}${localePath(config, '')}${path.startsWith('/') ? path : `/${path}`}`;
@@ -149,6 +155,10 @@ export function renderLlmsTxt(
   lines.push(`- [${t('fullText')}](${abs(config, '/llms-full.txt')}): ${t('fullDescription')}`);
   lines.push(`- [RSS](${abs(config, '/feed.xml')}): ${t('feedUpdates')}`);
   lines.push(`- [Sitemap](${siteBase(config) + '/sitemap.xml'}): ${t('indexableUrls')}`);
+  if (hasSeparateWikiOrigin(config)) {
+    const docsTitle = config.docs?.title?.trim() || t('developerDocs');
+    lines.push(`- [Wiki Sitemap](${wikiOrigin(config) + '/sitemap.xml'}): ${docsTitle}`);
+  }
   lines.push('');
   return lines.join('\n');
 }
@@ -248,20 +258,30 @@ export function renderLlmsFullTxt(config: SiteConfig, documents: string[]): stri
  * robots.txt。config.seo.robots 有值时整体覆盖(后台设置直通),
  * 否则生成单一 `User-agent: *` 规则组（避免逐个点名放行导致规则分裂）+ Sitemap。
  */
-export function renderRobotsTxt(config: SiteConfig, opts: { sitemap: boolean }): string {
-  const override = config.seo?.robots?.trim();
-  if (override) return override.endsWith('\n') ? override : `${override}\n`;
+export function renderRobotsTxt(
+  config: SiteConfig,
+  opts: { sitemap: boolean; target?: 'blog' | 'wiki' },
+): string {
+  const target = opts.target ?? 'blog';
+  if (target === 'blog') {
+    const override = config.seo?.robots?.trim();
+    if (override) return override.endsWith('\n') ? override : `${override}\n`;
+  }
 
+  const base = target === 'wiki' ? (wikiOrigin(config) ?? siteBase(config)) : siteBase(config);
+  const title = target === 'wiki' ? (config.docs?.title?.trim() || config.site.title) : config.site.title;
   const disallow = DISALLOWED_PATHS.map((p) => `Disallow: ${p}`).join('\n');
   const blocks: string[] = [];
   blocks.push(
-    `# ${config.site.title}\n# llms.txt: ${abs(config, '/llms.txt')}\n# llms-full.txt: ${abs(config, '/llms-full.txt')}`,
+    `# ${title}\n# llms.txt: ${base}/llms.txt\n# llms-full.txt: ${base}/llms-full.txt`,
   );
   for (const locale of Object.values(config.i18n?.locales ?? {})) {
-    if (!locale.external_origin && locale.path_prefix) blocks.push(`# llms.txt: ${siteBase(config)}${locale.path_prefix}/llms.txt`);
+    if (!locale.external_origin && locale.path_prefix) {
+      blocks.push(`# llms.txt: ${base}${locale.path_prefix}/llms.txt`);
+    }
   }
   blocks.push(`User-agent: *\nAllow: /\n${disallow}`);
-  if (opts.sitemap) blocks.push(`Sitemap: ${siteBase(config) + '/sitemap.xml'}`);
+  if (opts.sitemap) blocks.push(`Sitemap: ${base}/sitemap.xml`);
   return `${blocks.join('\n\n')}\n`;
 }
 
@@ -272,24 +292,26 @@ export interface SitemapEntry {
   lastmod?: string;
 }
 
+export type SitemapScope = 'all' | 'blog' | 'wiki';
+
 export function sitemapItems(
   posts: NoteRow[],
   byTag: Map<string, NoteRow[]>,
   config: SiteConfig,
   docs: NoteRow[] = [],
   folders: string[] = [],
+  scope: SitemapScope = 'all',
 ): string {
   const docsFolder = docsFolderOf(config);
   const docSlugSet = new Set(docs.map((d) => d.slug));
   const blogPosts = posts.filter(
     (p) => !docSlugSet.has(p.slug) && !isDocSourcePath(p.source_path, docsFolder),
   );
-  const siteLastmod = newestTimestamp([...blogPosts, ...docs]);
+  const siteLastmod = newestTimestamp(scope === 'blog' ? blogPosts : [...blogPosts, ...docs]);
   const docsLastmod = newestTimestamp(docs) || siteLastmod;
-  const entries: SitemapEntry[] = [
+  const blogFixedEntries: SitemapEntry[] = [
     { path: '/', lastmod: siteLastmod },
     { path: '/articles/index.html', lastmod: siteLastmod },
-    { path: '/docs/index.html', lastmod: docsLastmod },
     { path: '/columns/index.html', lastmod: siteLastmod },
     { path: '/about.html', lastmod: siteLastmod },
     { path: '/tags/index.html', lastmod: siteLastmod },
@@ -301,10 +323,8 @@ export function sitemapItems(
       ...(config.features?.newsletter === false ? [] : ['/newsletter/index.html']),
       ...folders.map((folder) => '/folders/' + encodeURIComponent(folder) + '.html'),
     ].map((path) => ({ path, lastmod: siteLastmod })) : []),
-    ...docs.map((d) => ({
-      path: `/docs/${encodedSlug(d)}.html`,
-      lastmod: w3cDate(d.updated_at ?? d.published_at),
-    })),
+  ];
+  const blogContentEntries: SitemapEntry[] = [
     ...blogPosts.map((p) => ({
       path: `/posts/${encodedSlug(p)}.html`,
       lastmod: w3cDate(p.updated_at ?? p.published_at),
@@ -316,6 +336,26 @@ export function sitemapItems(
         lastmod: newestTimestamp(notes),
       })),
   ];
+  const wikiEntries: SitemapEntry[] = [
+    { path: '/docs/index.html', lastmod: docsLastmod },
+    ...docs.map((d) => ({
+      path: `/docs/${encodedSlug(d)}.html`,
+      lastmod: w3cDate(d.updated_at ?? d.published_at),
+    })),
+  ];
+  const entries: SitemapEntry[] =
+    scope === 'blog'
+      ? [...blogFixedEntries, ...blogContentEntries]
+      : scope === 'wiki'
+        ? wikiEntries
+        : [
+            blogFixedEntries[0]!,
+            blogFixedEntries[1]!,
+            wikiEntries[0]!,
+            ...blogFixedEntries.slice(2),
+            ...wikiEntries.slice(1),
+            ...blogContentEntries,
+          ];
 
   const seen = new Set<string>();
   const uniqueEntries = entries.filter((entry) => {

@@ -8,7 +8,7 @@ import { serveStatic } from '@hono/node-server/serve-static';
 import { Hono } from 'hono';
 import { describe, expect, it } from 'vitest';
 import { registerPublicRedirects } from './public-redirects.js';
-import { rewritePublicRequestPath } from './public-static.js';
+import { registerPublicStatic, rewritePublicRequestPath } from './public-static.js';
 
 describe('rewritePublicRequestPath', () => {
   it('keeps standard decoded tag and folder paths unchanged', () => {
@@ -172,6 +172,87 @@ describe('public static serving end-to-end', () => {
       const blogPost = await app.request('http://localhost/posts/devlog-2611.html');
       expect(blogPost.status).toBe(200);
       expect(await blogPost.text()).toContain('AI Native 程序开发完全闭环');
+    } finally {
+      await rm(out, { recursive: true, force: true });
+    }
+  });
+
+  it('serves host-isolated sitemap.xml and robots.txt for blog vs wiki and 301-redirects alias hosts', async () => {
+    const out = await mkdtemp(join(tmpdir(), 'opennote-wiki-host-split-'));
+    try {
+      const splitConfig: SiteConfig = {
+        ...config,
+        docs: {
+          title: 'Vibe Games: All You Need',
+          url: 'https://wiki.lumio.games',
+          hosts: ['wiki.lumio.games', 'docs.lumio.games', 'doc.lumio.games'],
+        } as NonNullable<SiteConfig['docs']>,
+      };
+      const notes = [
+        note({
+          slug: 'lumio-quickstart',
+          title: 'Quickstart',
+          source_path: 'Doc/01-quickstart.md',
+        }),
+        note({
+          slug: 'devlog-2611',
+          title: 'Blog Post',
+          source_path: 'Posts/devlog-2611.md',
+        }),
+      ];
+      const db = fakeDb(notes);
+      await renderSite({ db, out, config: splitConfig });
+
+      const app = new Hono();
+      registerPublicRedirects(app, { db, config: splitConfig });
+      registerPublicStatic(app, out, splitConfig);
+
+      // Blog host receives blog-only sitemap.xml & robots.txt
+      const blogSm = await app.request('http://localhost/sitemap.xml', {
+        headers: { 'x-forwarded-host': 'blog.lumio.games' },
+      });
+      expect(blogSm.status).toBe(200);
+      const blogSmBody = await blogSm.text();
+      expect(blogSmBody).toContain('<loc>https://blog.lumio.games/posts/devlog-2611.html</loc>');
+      expect(blogSmBody).not.toContain('wiki.lumio.games');
+
+      const blogRobots = await app.request('http://localhost/robots.txt', {
+        headers: { host: 'blog.lumio.games' },
+      });
+      expect(blogRobots.status).toBe(200);
+      expect(await blogRobots.text()).toContain('Sitemap: https://blog.lumio.games/sitemap.xml');
+
+      // Canonical wiki host receives wiki-only sitemap.xml & robots.txt
+      const wikiSm = await app.request('http://localhost/sitemap.xml', {
+        headers: { 'x-forwarded-host': 'wiki.lumio.games' },
+      });
+      expect(wikiSm.status).toBe(200);
+      const wikiSmBody = await wikiSm.text();
+      expect(wikiSmBody).toContain('<loc>https://wiki.lumio.games/docs/index.html</loc>');
+      expect(wikiSmBody).toContain('<loc>https://wiki.lumio.games/docs/lumio-quickstart.html</loc>');
+      expect(wikiSmBody).not.toContain('blog.lumio.games');
+
+      const wikiRobots = await app.request('http://localhost/robots.txt', {
+        headers: { host: 'wiki.lumio.games' },
+      });
+      expect(wikiRobots.status).toBe(200);
+      const wikiRobotsBody = await wikiRobots.text();
+      expect(wikiRobotsBody).toContain('Sitemap: https://wiki.lumio.games/sitemap.xml');
+      expect(wikiRobotsBody).toContain('# llms.txt: https://wiki.lumio.games/llms.txt');
+      expect(wikiRobotsBody).not.toContain('blog.lumio.games');
+
+      // Alias hosts 301-redirect to canonical wiki host preserving path & query
+      for (const alias of ['docs.lumio.games', 'doc.lumio.games']) {
+        const rootRes = await app.request('http://localhost/', { headers: { host: alias } });
+        expect(rootRes.status, alias).toBe(301);
+        expect(rootRes.headers.get('location')).toBe('https://wiki.lumio.games/');
+
+        const docRes = await app.request('http://localhost/docs/lumio-quickstart.html?lang=en', {
+          headers: { 'x-forwarded-host': alias },
+        });
+        expect(docRes.status, alias).toBe(301);
+        expect(docRes.headers.get('location')).toBe('https://wiki.lumio.games/docs/lumio-quickstart.html?lang=en');
+      }
     } finally {
       await rm(out, { recursive: true, force: true });
     }

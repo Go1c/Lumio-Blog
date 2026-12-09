@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { basename, join } from 'node:path';
 import { activeLocale, localeForPath, type SiteConfig } from '@opennote/core';
-import type { Hono } from 'hono';
+import type { Context, Hono } from 'hono';
 import { serveStatic } from '@hono/node-server/serve-static';
 
 const ARCHIVE_PREFIXES = ['/tags/', '/folders/'] as const;
@@ -42,7 +42,26 @@ function hostname(host: string): string {
   return trimmed.toLowerCase().replace(/:\d+$/, '').replace(/\.$/, '');
 }
 
-function isWikiHost(host: string, config: SiteConfig): boolean {
+function requestHost(c: Context): string {
+  return c.req.header('x-forwarded-host')?.split(',')[0]?.trim()
+    || c.req.header('host')
+    || new URL(c.req.url).host;
+}
+
+export function canonicalWikiOrigin(config: SiteConfig): string | undefined {
+  const raw = (config.docs as { url?: string } | undefined)?.url?.trim();
+  if (!raw || !/^https?:\/\//i.test(raw) || !URL.canParse(raw)) return undefined;
+  return new URL(raw).origin;
+}
+
+export function hasSeparateWikiOrigin(config: SiteConfig): boolean {
+  const wiki = canonicalWikiOrigin(config);
+  const siteRaw = config.site.url?.trim();
+  if (!wiki || !siteRaw || !/^https?:\/\//i.test(siteRaw) || !URL.canParse(siteRaw)) return false;
+  return wiki !== new URL(siteRaw).origin;
+}
+
+export function isWikiHost(host: string, config: SiteConfig): boolean {
   const name = hostname(host);
   if (!name) return false;
   const docs = config.docs as { url?: string; hosts?: string[] } | undefined;
@@ -51,16 +70,44 @@ function isWikiHost(host: string, config: SiteConfig): boolean {
   return (process.env.LUMIO_WIKI_HOSTS ?? '').split(',').some((entry) => hostname(entry) === name);
 }
 
+export function isWikiAliasHost(host: string, config: SiteConfig): boolean {
+  const canonical = canonicalWikiOrigin(config);
+  if (!canonical) return false;
+  const name = hostname(host);
+  if (!name || name === hostname(canonical)) return false;
+  return isWikiHost(host, config);
+}
+
 export function registerPublicStatic(app: Hono, out: string, config: SiteConfig): void {
+  // 别名知识库域（docs.* / doc.*）统一 301 到唯一规范域（wiki.*），集中抓取预算与外链权重
+  app.use('/*', async (c, next) => {
+    if (c.req.method === 'GET' || c.req.method === 'HEAD') {
+      const host = requestHost(c);
+      const canonical = canonicalWikiOrigin(config);
+      if (canonical && isWikiAliasHost(host, config)) {
+        const url = new URL(c.req.url);
+        c.header('Vary', 'X-Forwarded-Host, Host', { append: true });
+        return c.redirect(`${canonical}${url.pathname}${url.search}`, 301);
+      }
+    }
+    return next();
+  });
+
   app.use('/*', serveStatic({
     root: out,
     rewriteRequestPath: (path, c) => {
+      const host = requestHost(c);
+      if (path === '/sitemap.xml' || path === '/robots.txt') {
+        c.header('Vary', 'X-Forwarded-Host, Host', { append: true });
+        if (hasSeparateWikiOrigin(config) && isWikiHost(host, config)) {
+          return path === '/sitemap.xml' ? '/wiki-sitemap.xml' : '/wiki-robots.txt';
+        }
+        return path;
+      }
       const prefix = activeLocale(localeForPath(config, path))?.path_prefix ?? '';
       const rest = path.slice(prefix.length);
       if (!rest || rest === '/' || rest === '/index.html') {
-        const host = c.req.header('x-forwarded-host')?.split(',')[0]?.trim()
-          || c.req.header('host') || new URL(c.req.url).host;
-        c.header('Vary', 'X-Forwarded-Host', { append: true });
+        c.header('Vary', 'X-Forwarded-Host, Host', { append: true });
         return prefix + (isWikiHost(host, config) ? '/docs/index.html' : '/index.html');
       }
       return prefix + rewritePublicRequestPath(rest);

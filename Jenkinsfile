@@ -126,12 +126,30 @@ pipeline {
 
             body=$(curl -fsS --max-time 5 -H "Host: ${blog_host}" "http://127.0.0.1:${port}/")
             grep -Fq '<link rel="canonical" href="https://'"${blog_host}"'/">' <<<"${body}"
-            for wh in "${wiki_host}" "${docs_host}" "${doc_host}"; do
-              body=$(curl -fsS --max-time 5 -H "Host: ${wh}" "http://127.0.0.1:${port}/")
-              grep -Fq '<link rel="canonical" href="https://'"${wiki_host}"'/docs/index.html">' <<<"${body}"
+            body=$(curl -fsS --max-time 5 -H "Host: ${blog_host}" "http://127.0.0.1:${port}/sitemap.xml")
+            grep -Fq '<loc>https://'"${blog_host}"'/</loc>' <<<"${body}"
+            ! grep -Fq '<loc>https://'"${wiki_host}"'/' <<<"${body}"
+            body=$(curl -fsS --max-time 5 -H "Host: ${blog_host}" "http://127.0.0.1:${port}/robots.txt")
+            grep -Fq 'Sitemap: https://'"${blog_host}"'/sitemap.xml' <<<"${body}"
+
+            body=$(curl -fsS --max-time 5 -H "Host: ${wiki_host}" "http://127.0.0.1:${port}/")
+            grep -Fq '<link rel="canonical" href="https://'"${wiki_host}"'/docs/index.html">' <<<"${body}"
+            body=$(curl -fsS --max-time 5 -H "Host: ${wiki_host}" "http://127.0.0.1:${port}/sitemap.xml")
+            grep -Fq '<loc>https://'"${wiki_host}"'/docs/index.html</loc>' <<<"${body}"
+            ! grep -Fq '<loc>https://'"${blog_host}"'/' <<<"${body}"
+            body=$(curl -fsS --max-time 5 -H "Host: ${wiki_host}" "http://127.0.0.1:${port}/robots.txt")
+            grep -Fq 'Sitemap: https://'"${wiki_host}"'/sitemap.xml' <<<"${body}"
+            grep -Fq '# llms.txt: https://'"${wiki_host}"'/llms.txt' <<<"${body}"
+
+            for wh in "${docs_host}" "${doc_host}"; do
+              redirect_out=$(curl -sS -o /dev/null -w '%{http_code} %{redirect_url}' --max-time 5 -H "Host: ${wh}" "http://127.0.0.1:${port}/")
+              [[ "${redirect_out}" == "301 https://${wiki_host}/" ]]
+              redirect_out=$(curl -sS -o /dev/null -w '%{http_code} %{redirect_url}' --max-time 5 -H "Host: ${wh}" "http://127.0.0.1:${port}/docs/index.html?ref=alias")
+              [[ "${redirect_out}" == "301 https://${wiki_host}/docs/index.html?ref=alias" ]]
             done
             curl -fsS --max-time 5 -H "Host: ${blog_host}" "http://127.0.0.1:${port}/llms.txt" >/dev/null
-            curl -fsS --max-time 5 -H "Host: ${blog_host}" "http://127.0.0.1:${port}/docs/index.md" >/dev/null
+            curl -fsS --max-time 5 -H "Host: ${wiki_host}" "http://127.0.0.1:${port}/llms.txt" >/dev/null
+            curl -fsS --max-time 5 -H "Host: ${wiki_host}" "http://127.0.0.1:${port}/docs/index.md" >/dev/null
             body=$(curl -fsS --max-time 5 -H "Host: ${blog_host}" "http://127.0.0.1:${port}/api/search?q=Lumio&section=docs")
             grep -Fq '"hits":' <<<"${body}"
 

@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import type { NoteRow, SiteConfig } from '@opennote/core';
 import { describe, expect, it } from 'vitest';
 import {
+  hasSeparateWikiOrigin,
   isMarkdownNote,
   MIN_INDEXABLE_TAG_POSTS,
   readNoteMarkdown,
@@ -12,6 +13,8 @@ import {
   renderPostMarkdown,
   renderRobotsTxt,
   renderSitemap,
+  sitemapDocument,
+  sitemapItems,
   stripFrontmatter,
 } from './geo-outputs.js';
 
@@ -272,6 +275,36 @@ describe('renderRobotsTxt', () => {
 
     expect(txt).toBe('User-agent: *\nDisallow: /\n');
   });
+
+  it('renders wiki-targeted robots.txt using docs.url and localized llms.txt entries', () => {
+    const wikiConfig: SiteConfig = {
+      ...config,
+      docs: { title: 'Vibe Games: All You Need', url: 'https://wiki.lumio.games' } as NonNullable<SiteConfig['docs']>,
+      i18n: {
+        default_locale: 'en',
+        locales: {
+          en: { label: 'English', html_lang: 'en', og_locale: 'en_US', path_prefix: '', content_lang: 'en' },
+          ja: { label: '日本語', html_lang: 'ja', og_locale: 'ja_JP', path_prefix: '/ja', content_lang: 'ja' },
+          'zh-CN': {
+            label: '简体中文',
+            html_lang: 'zh-CN',
+            og_locale: 'zh_CN',
+            path_prefix: '',
+            content_lang: 'zh-CN',
+            external_origin: 'https://blog.lumiogames.cn',
+          },
+        },
+      },
+    };
+    const txt = renderRobotsTxt(wikiConfig, { sitemap: true, target: 'wiki' });
+
+    expect(txt).toContain('# Vibe Games: All You Need');
+    expect(txt).toContain('# llms.txt: https://wiki.lumio.games/llms.txt');
+    expect(txt).toContain('# llms-full.txt: https://wiki.lumio.games/llms-full.txt');
+    expect(txt).toContain('# llms.txt: https://wiki.lumio.games/ja/llms.txt');
+    expect(txt).toContain('Sitemap: https://wiki.lumio.games/sitemap.xml');
+    expect(txt).not.toContain('blog.lumio.games');
+  });
 });
 
 describe('renderSitemap', () => {
@@ -334,6 +367,34 @@ describe('renderSitemap', () => {
       '<url><loc>https://blog.lumio.games/docs/lumio-quickstart.html</loc><lastmod>2026-12-04T00:00:00.000Z</lastmod></url>',
     );
     expect(xml).not.toContain('/posts/lumio-quickstart.html');
+  });
+
+  it('strictly isolates blog and wiki sitemap items by host when docs.url is distinct', () => {
+    const splitConfig: SiteConfig = {
+      ...config,
+      docs: { title: 'Vibe Games: All You Need', url: 'https://wiki.lumio.games' } as NonNullable<SiteConfig['docs']>,
+    };
+    const doc = note({
+      slug: 'lumio-quickstart',
+      source_path: 'Doc/LumioGames/01-quickstart.md',
+      updated_at: '2026-12-04T00:00:00.000Z',
+    });
+
+    expect(hasSeparateWikiOrigin(config)).toBe(false);
+    expect(hasSeparateWikiOrigin(splitConfig)).toBe(true);
+
+    const blogXml = sitemapDocument(sitemapItems([...posts, doc], byTag, splitConfig, [doc], [], 'blog'));
+    const wikiXml = sitemapDocument(sitemapItems([...posts, doc], byTag, splitConfig, [doc], [], 'wiki'));
+
+    expect(blogXml).toContain('<loc>https://blog.lumio.games/</loc>');
+    expect(blogXml).toContain('<loc>https://blog.lumio.games/posts/a.html</loc>');
+    expect(blogXml).not.toContain('wiki.lumio.games');
+    expect(blogXml).not.toContain('/docs/');
+
+    expect(wikiXml).toContain('<loc>https://wiki.lumio.games/docs/index.html</loc>');
+    expect(wikiXml).toContain('<loc>https://wiki.lumio.games/docs/lumio-quickstart.html</loc>');
+    expect(wikiXml).not.toContain('blog.lumio.games');
+    expect(wikiXml).not.toContain('/posts/');
   });
 });
 

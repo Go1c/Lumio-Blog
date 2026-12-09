@@ -42,6 +42,7 @@ import { renderSearch } from './templates/search.js';
 import { renderGraph } from './templates/graph.js';
 import { renderNewsletter } from './templates/newsletter.js';
 import {
+  hasSeparateWikiOrigin,
   isMarkdownNote,
   readNoteMarkdown,
   renderDocsIndexMarkdown,
@@ -86,7 +87,9 @@ export async function renderSite(opts: RenderOptions): Promise<void> {
   const fullCss = composeStyles(await readObsidianCss());
   setStylesVersion(createHash('sha1').update(fullCss).digest('hex').slice(0, 12));
   setScriptsVersion(await computeScriptsVersion());
+  const splitWiki = hasSeparateWikiOrigin(opts.config);
   const sitemap: string[] = [];
+  const wikiSitemap: string[] = [];
   const locales = opts.config.i18n
     ? Object.keys(opts.config.i18n.locales).filter((key) => !opts.config.i18n!.locales[key]!.external_origin)
     : [''];
@@ -97,17 +100,29 @@ export async function renderSite(opts: RenderOptions): Promise<void> {
     const notes = locale ? all.filter((note) => note.lang === locale.content_lang) : all;
     const games = opts.platformGamesByLocale?.[key] ?? (key === '' || key === opts.config.i18n?.default_locale ? opts.platformGames : undefined) ?? [];
     const entries = await withLocale({ config, games, alternates: (path) => catalog(key, path) },
-      () => renderLocale({ ...opts, config, out }, repo, notes, tags));
-    sitemap.push(entries);
+      () => renderLocale({ ...opts, config, out }, repo, notes, tags, splitWiki));
+    sitemap.push(entries.blog);
+    if (entries.wiki) wikiSitemap.push(entries.wiki);
   }
   await copyStaticAssets(opts.out);
   await writeFile(join(opts.out, 'i18n.js'), browserI18n());
   const prefixes = locales.map((key) => opts.config.i18n?.locales[key]?.path_prefix ?? '').filter(Boolean);
   await retireLocales(opts.out, prefixes);
   const enabled = opts.config.seo?.sitemap !== false;
-  if (enabled) await writeFile(join(opts.out, 'sitemap.xml'), sitemapDocument(sitemap.join('')));
-  else await unlinkIfPresent(join(opts.out, 'sitemap.xml'));
-  await writeFile(join(opts.out, 'robots.txt'), renderRobotsTxt(opts.config, { sitemap: enabled }));
+  if (enabled) {
+    await writeFile(join(opts.out, 'sitemap.xml'), sitemapDocument(sitemap.join('')));
+    if (splitWiki) await writeFile(join(opts.out, 'wiki-sitemap.xml'), sitemapDocument(wikiSitemap.join('')));
+    else await unlinkIfPresent(join(opts.out, 'wiki-sitemap.xml'));
+  } else {
+    await unlinkIfPresent(join(opts.out, 'sitemap.xml'));
+    await unlinkIfPresent(join(opts.out, 'wiki-sitemap.xml'));
+  }
+  await writeFile(join(opts.out, 'robots.txt'), renderRobotsTxt(opts.config, { sitemap: enabled, target: 'blog' }));
+  if (splitWiki) {
+    await writeFile(join(opts.out, 'wiki-robots.txt'), renderRobotsTxt(opts.config, { sitemap: enabled, target: 'wiki' }));
+  } else {
+    await unlinkIfPresent(join(opts.out, 'wiki-robots.txt'));
+  }
   await writeFile(join(opts.out, 'styles.css'), fullCss);
   await writeFile(join(opts.out, 'obsidian-runtime.js'), `${CANVAS_RUNTIME_JS}\n${HTML_EMBED_RUNTIME_JS}`);
 }
@@ -145,7 +160,13 @@ async function unlinkIfPresent(path: string): Promise<void> {
   catch (error) { if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error; }
 }
 
-async function renderLocale(opts: RenderOptions, repo: NoteRepo, rows: NoteRow[], tagRows: {slug: string; tag: string}[]): Promise<string> {
+async function renderLocale(
+  opts: RenderOptions,
+  repo: NoteRepo,
+  rows: NoteRow[],
+  tagRows: {slug: string; tag: string}[],
+  splitWiki: boolean,
+): Promise<{ blog: string; wiki: string }> {
   const docsFolder = docsFolderOf(opts.config);
   const isDoc = (n: NoteRow) => isDocSourcePath(n.source_path, docsFolder);
   const visible = rows.filter((note) => note.visibility !== 'private');
@@ -474,7 +495,17 @@ async function renderLocale(opts: RenderOptions, repo: NoteRepo, rows: NoteRow[]
     'utf-8',
   );
 
-  return sitemapItems(blogSeoNotes, allByTag, opts.config, docSeoNotes, folders.map((f) => f.name));
+  const folderNames = folders.map((f) => f.name);
+  if (splitWiki) {
+    return {
+      blog: sitemapItems(blogSeoNotes, allByTag, opts.config, docSeoNotes, folderNames, 'blog'),
+      wiki: sitemapItems(blogSeoNotes, allByTag, opts.config, docSeoNotes, folderNames, 'wiki'),
+    };
+  }
+  return {
+    blog: sitemapItems(blogSeoNotes, allByTag, opts.config, docSeoNotes, folderNames, 'all'),
+    wiki: '',
+  };
 }
 
 async function copyHtmlAliases(out: string): Promise<void> {

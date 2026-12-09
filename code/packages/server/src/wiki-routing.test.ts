@@ -62,22 +62,26 @@ describe('Wiki static routes', () => {
     }
   });
 
-  it.each(prefixes)('selects the right home for direct and proxied requests inside locale "%s"', async (prefix) => {
+  it.each(prefixes)('serves canonical wiki home and 301-redirects alias wiki hosts inside locale "%s"', async (prefix) => {
     vi.stubEnv('LUMIO_WIKI_HOSTS', ' wiki.lumio.games:443 , kb.example ');
     for (const root of new Set([prefix || '/', prefix + '/', prefix + '/index.html'])) {
+      const canonical = await app.request(root, { headers: { host: 'WIKI.lumiogames.CN:3000' } });
+      expect(canonical.status).toBe(200);
+      expect(canonical.headers.get('location')).toBeNull();
+      expect(await canonical.text()).toBe(prefix + '/docs/index.html');
+
       for (const headers of [
-        { host: 'WIKI.lumiogames.CN:3000' },
         { host: 'DOCS.lumiogames.cn' },
         { host: 'doc.lumiogames.cn:8080' },
         { host: 'wiki.lumio.games' },
         { host: 'container.internal', 'x-forwarded-host': ' KB.EXAMPLE.:9090, proxy.internal' },
       ] as HeadersInit[]) {
         const res = await app.request(root, { headers });
-        expect(res.status).toBe(200);
-        expect(res.headers.get('location')).toBeNull();
-        expect(await res.text()).toBe(prefix + '/docs/index.html');
+        expect(res.status).toBe(301);
+        expect(res.headers.get('location')).toBe('https://wiki.lumiogames.cn:8443' + root);
       }
       const blog = await app.request(root, { headers: { host: 'container', 'x-forwarded-host': 'blog.lumio.games' } });
+      expect(blog.status).toBe(200);
       expect(await blog.text()).toBe(prefix + '/index.html');
     }
   });

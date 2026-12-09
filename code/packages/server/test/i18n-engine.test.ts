@@ -309,6 +309,8 @@ describe('two deployments of one multilingual vault', { timeout: 30_000 }, () =>
     expect(simulateBrowser(home, overseas + '/?ref=x#top', ['fr', 'ja-JP', 'ko']).replacements).toEqual([overseas + '/ja/?ref=x#top']);
     expect(simulateBrowser(home, overseas + '/', ['zh-Hant']).replacements).toEqual([overseas + '/zh/']);
     expect(simulateBrowser(home, overseas + '/', ['ko'], 'Discordbot').replacements).toEqual([]);
+    expect(simulateBrowser(home, overseas + '/', ['ko'], 'Mozilla/5.0 (compatible; Yeti/1.1; +http://naver.me/spd)').replacements).toEqual([]);
+    expect(simulateBrowser(home, overseas + '/', ['ja'], 'Google-InspectionTool').replacements).toEqual([]);
     expect(simulateBrowser(home, overseas + '/', ['ja'], 'Mozilla', 'en').replacements).toEqual([]);
     expect(simulateBrowser(home, overseas + '/', ['en-GB']).replacements).toEqual([]);
     expect(simulateBrowser(await page(us, 'posts/exclusive.html'), overseas + '/posts/exclusive.html', ['ja']).replacements).toEqual([]);
@@ -386,29 +388,55 @@ describe('two deployments of one multilingual vault', { timeout: 30_000 }, () =>
     expect(await readFile(join(out, 'ko/docs/faq.md'), 'utf8')).toContain('Guide korean');
   });
 
-  it('preserves mainland URLs and collects only local, published pages in each root sitemap', async () => {
+  it('preserves mainland URLs and strictly isolates blog and wiki sitemaps, robots.txt, and alias 301s per host', async () => {
     for (const [cfg, wikiUrl, prefixes] of [[cn, mainlandWiki, ['']], [us, overseasWiki, ['', '/ja', '/ko', '/zh']]] as const) {
-      const sitemap = await page(cfg, 'sitemap.xml');
-      const robots = await page(cfg, 'robots.txt');
-      const urls = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]!);
-      expect(new Set(urls).size).toBe(urls.length);
-      for (const url of urls) {
-        const expectedOrigin = new URL(url).pathname.replace(/^\/(?:ja|ko|zh)(?=\/)/, '').startsWith('/docs/') ? wikiUrl : cfg.site.url;
-        expect(new URL(url).origin).toBe(expectedOrigin);
-        expect((await apps.get(expectedOrigin)!.request(url)).status, url).toBe(200);
+      const blogApp = apps.get(cfg.site.url)!;
+      const blogHost = new URL(cfg.site.url).host;
+      const wikiHost = new URL(wikiUrl).host;
+
+      const blogSitemap = await (await blogApp.request('/sitemap.xml', { headers: { host: blogHost } })).text();
+      const wikiSitemap = await (await blogApp.request('/sitemap.xml', { headers: { host: wikiHost } })).text();
+      const blogRobots = await (await blogApp.request('/robots.txt', { headers: { host: blogHost } })).text();
+      const wikiRobots = await (await blogApp.request('/robots.txt', { headers: { host: wikiHost } })).text();
+
+      const blogUrls = [...blogSitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]!);
+      const wikiUrls = [...wikiSitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]!);
+      expect(new Set(blogUrls).size).toBe(blogUrls.length);
+      expect(new Set(wikiUrls).size).toBe(wikiUrls.length);
+      expect(blogUrls.length).toBeGreaterThan(0);
+      expect(wikiUrls.length).toBeGreaterThan(0);
+
+      for (const url of blogUrls) {
+        expect(new URL(url).origin).toBe(cfg.site.url);
+        expect((await blogApp.request(url, { headers: { host: blogHost } })).status, url).toBe(200);
+      }
+      for (const url of wikiUrls) {
+        expect(new URL(url).origin).toBe(wikiUrl);
+        expect((await blogApp.request(url, { headers: { host: wikiHost } })).status, url).toBe(200);
       }
       for (const pre of prefixes) {
-        expect(urls).toContain(cfg.site.url + pre + '/');
-        expect(urls).toContain(wikiUrl + pre + '/docs/faq.html');
-        expect(urls).toContain(cfg.site.url + pre + '/posts/shared.html');
-        expect(robots).toContain(cfg.site.url + pre + '/llms.txt');
+        expect(blogUrls).toContain(cfg.site.url + pre + '/');
+        expect(blogUrls).toContain(cfg.site.url + pre + '/posts/shared.html');
+        expect(wikiUrls).toContain(wikiUrl + pre + '/docs/index.html');
+        expect(wikiUrls).toContain(wikiUrl + pre + '/docs/faq.html');
+        expect(blogRobots).toContain(cfg.site.url + pre + '/llms.txt');
+        expect(wikiRobots).toContain(wikiUrl + pre + '/llms.txt');
       }
-      expect(robots).toContain('Sitemap: ' + cfg.site.url + '/sitemap.xml');
-      expect(sitemap).not.toMatch(/preview|private-version/);
-      for (const host of cfg.docs?.hosts ?? []) {
-        const res = await apps.get(cfg.site.url)!.request('/', { headers: { host } });
-        expect(res.status, host).toBe(200);
-        expect(await res.text(), host).toContain('<link rel="canonical" href="' + wikiUrl + '/docs/index.html">');
+      expect(blogRobots).toContain('Sitemap: ' + cfg.site.url + '/sitemap.xml');
+      expect(blogRobots).not.toContain(wikiHost);
+      expect(wikiRobots).toContain('Sitemap: ' + wikiUrl + '/sitemap.xml');
+      expect(wikiRobots).not.toContain(blogHost);
+      expect(blogSitemap).not.toMatch(/preview|private-version/);
+      expect(wikiSitemap).not.toMatch(/preview|private-version/);
+
+      const wikiRoot = await blogApp.request('/', { headers: { host: wikiHost } });
+      expect(wikiRoot.status, wikiHost).toBe(200);
+      expect(await wikiRoot.text(), wikiHost).toContain('<link rel="canonical" href="' + wikiUrl + '/docs/index.html">');
+
+      for (const host of (cfg.docs?.hosts ?? []).filter((h) => h !== wikiHost)) {
+        const res = await blogApp.request('/', { headers: { host } });
+        expect(res.status, host).toBe(301);
+        expect(res.headers.get('location'), host).toBe(wikiUrl + '/');
       }
     }
     const cnRoot = await page(cn, 'index.html');
