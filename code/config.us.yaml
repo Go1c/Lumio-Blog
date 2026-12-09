@@ -26,6 +26,13 @@ docs:
     - wiki.lumio.games
     - docs.lumio.games
     - doc.lumio.games
+  promo_ad:
+    enabled: true
+    badge: "FEATURED · LUMIO CREATOR STUDIO"
+    title: "Ship AI-built Web Games with Free Hosting & SDK"
+    body: "Zero-server H5 & WebGL hosting with built-in cloud saves, leaderboards, and instant browser play."
+    cta_label: "Open Creator Studio"
+    cta_href: https://lumio.games/studio/
 i18n:
   default_locale: en
   browser_redirect: auto

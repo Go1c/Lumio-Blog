@@ -1,4 +1,4 @@
-import { jsMessage, msg, renderContext } from '../locale-render.js';
+import { jsMessage, msg, prefix, renderContext } from '../locale-render.js';
 import { platformLinks, type NoteRow, type PromoGame } from '@opennote/core';
 import { escHtml as esc } from '@opennote/ui/ssg';
 
@@ -42,16 +42,16 @@ const ICON_HEADPHONES = '<svg width="14" height="14" viewBox="0 0 24 24" fill="n
 /** 创作中心卡(面向开发者)。 */
 export function renderHubCard(medium: HubMedium, compact = false): string {
   const community = platformLinks(renderContext()?.config).community;
-  const chip = (anchor: string, icon: string, label: string) =>
-    `<a class="hub-chip" href="${esc(studioHref(anchor))}" target="_blank" rel="noopener">${icon}${label}</a>`;
+  const chip = (href: string, icon: string, label: string, external = true) =>
+    `<a class="hub-chip" href="${esc(href)}"${external ? ' target="_blank" rel="noopener"' : ''}><span class="hub-chip__ico" aria-hidden="true">${icon}</span><span class="hub-chip__txt">${label}</span></a>`;
   return `
     <section class="hub-card${compact ? ' hub-card--compact' : ''}" aria-label="${msg('hubTitle')}">
       <div class="hub-card__eyebrow">${lumioMark(`lumio-g-card-${medium}`, 30)}<span>${msg('hubTitle')}</span></div>
       <div class="hub-card__title">${msg('hubTagline')}</div>
       <div class="hub-card__chips">
-        <button type="button" class="hub-chip" data-open-subscribe>${compact ? '🔔 ' : ICON_BELL}${msg('subscribeUpdates')}</button>
-        <a class="hub-chip" href="${esc(community || studioHref('#community'))}" target="_blank" rel="noopener">${compact ? '💬 ' : ICON_USERS}${!compact && community ? 'Discord' : msg('community')}</a>
-        ${compact ? '' : chip('#github', ICON_GITHUB, 'GitHub') + chip('#docs', ICON_BOOK, msg('docs'))}
+        <button type="button" class="hub-chip" data-open-subscribe><span class="hub-chip__ico" aria-hidden="true">🔔</span><span class="hub-chip__txt">${msg('subscribeUpdates')}</span></button>
+        <a class="hub-chip" href="${esc(community || studioHref('#community'))}" target="_blank" rel="noopener"><span class="hub-chip__ico" aria-hidden="true">💬</span><span class="hub-chip__txt">${!compact && community ? 'Discord' : msg('community')}</span></a>
+        ${compact ? '' : chip('https://github.com/LumioGames', '🐙', 'GitHub') + chip(`${prefix()}/docs/index.html`, '📘', msg('wikiTab'), false)}
       </div>
       <a class="hub-card__cta" href="${esc(studioHref())}" target="_blank" rel="noopener">${msg('enterStudio')}${ICON_ARROW}</a>
     </section>`;
@@ -73,7 +73,7 @@ export function renderHubPlay(games: PromoGame[], medium: HubMedium, extraClass 
   if (!games.length) return '';
   return `
     <section class="hub-play${extraClass ? ` ${extraClass}` : ''}" aria-label="${msg('newGames')}">
-      <div class="hub-play__head"><span class="hub-play__title">${msg('newGames')}</span></div>
+      <div class="hub-play__head"><span class="hub-play__title"><span aria-hidden="true">🎮 </span>${msg('newGames')}</span></div>
       <div class="hub-play__list">${games.map((g) => renderGameItem(g)).join('')}</div>
       <a class="hub-play__more" href="${esc(allGamesHref())}" target="_blank" rel="noopener">${msg('allGames')} →</a>
     </section>`;
@@ -351,12 +351,14 @@ export const HUB_CSS = `
 .hub-card__eyebrow { display: flex; align-items: center; gap: 8px; font-size: 12.5px; font-weight: 700; color: var(--muted); }
 .hub-card__eyebrow .lumio-mark { width: 26px; height: 26px; flex: none; }
 .hub-card__title { margin: 12px 0 14px; font-size: 18px; line-height: 1.35; font-weight: 800; letter-spacing: -.01em; color: var(--ink); }
-.hub-card__chips { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 12px; }
+.hub-card__chips { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin-bottom: 12px; }
 .hub-chip {
-  display: flex; align-items: center; gap: 6px; padding: 7px 8px; border-radius: 10px;
-  background: rgba(255,255,255,.72); border: 1px solid rgba(255,255,255,.9);
-  color: var(--ink); text-decoration: none; font-size: 12.5px; font-weight: 600;
+  display: flex; align-items: center; gap: 6px; min-width: 0; padding: 7px 8px; border-radius: 10px;
+  background: rgba(255,255,255,.76); border: 1px solid rgba(255,255,255,.92);
+  color: var(--ink); text-decoration: none; font-size: 12.5px; font-weight: 700;
 }
+.hub-chip__ico { flex: none; font-size: 13px; line-height: 1; }
+.hub-chip__txt { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .hub-chip:hover { background: #fff; color: var(--primary-d); }
 .hub-chip svg { flex: none; color: var(--primary-d); }
 .hub-card__cta {

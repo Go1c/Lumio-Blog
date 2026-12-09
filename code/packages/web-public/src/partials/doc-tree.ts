@@ -114,10 +114,10 @@ export function treeBranch(nodes: readonly DocTreeNode[], slug: string): DocTree
 
 export function docHref(doc: DocNote) { return prefix() + '/docs/' + encodedSlug(doc) + '.html'; }
 
-export function treeHtml(nodes: readonly DocTreeNode[], branch: readonly DocTreeNode[]): string {
+export function treeHtml(nodes: readonly DocTreeNode[], branch: readonly DocTreeNode[], autoOpenRoot = false): string {
   return `<ul>${nodes.map(node => {
-    const open = branch.includes(node);
-    const current = open && branch.at(-1) === node;
+    const open = branch.includes(node) || autoOpenRoot;
+    const current = branch.includes(node) && branch.at(-1) === node;
     const title = esc(node.title);
     const children = node.children.length > 0;
     const caret = children
@@ -126,7 +126,7 @@ export function treeHtml(nodes: readonly DocTreeNode[], branch: readonly DocTree
     const label = node.doc
       ? `<a class="wiki-node__label" title="${title}" href="${docHref(node.doc)}"${current ? ' aria-current="page"' : ''}>${title}</a>`
       : `<button type="button" class="wiki-node__label" data-toggle-node title="${title}" aria-expanded="${open}">${title}</button>`;
-    return `<li class="wiki-node${open ? ' is-open' : ''}"><div class="wiki-node__row${current ? ' is-active' : ''}">${caret}<span class="wiki-node__icon" aria-hidden="true">${children ? '📁' : '📄'}</span>${label}</div>${children ? treeHtml(node.children, branch) : ''}</li>`;
+    return `<li class="wiki-node${open ? ' is-open' : ''}"><div class="wiki-node__row${current ? ' is-active' : ''}">${caret}<span class="wiki-node__icon" aria-hidden="true">${children ? '📁' : '📄'}</span>${label}</div>${children ? treeHtml(node.children, branch, false) : ''}</li>`;
   }).join('')}</ul>`;
 }
 

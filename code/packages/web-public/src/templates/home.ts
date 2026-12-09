@@ -35,6 +35,18 @@ export function renderHome(data: HomeData, config: SiteConfig): string {
     : renderHomeEmptyState();
   const secondGrid = restRows ? `<div class="grid">${restRows}</div>` : '';
 
+  const topTags = [...data.byTag.entries()]
+    .filter(([tag, list]) => Boolean(tag.trim()) && list.length > 0)
+    .sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0], 'zh-Hans-CN'))
+    .slice(0, 4);
+  const tagTones = [' s-mint', '', ' s-violet', ' s-amber'];
+  const quickTags = topTags.length
+    ? `<div class="home-quick-tags" aria-label="${msg('filterCategory')}">
+        <a class="tag-inline is-current" href="${prefix()}/articles/index.html">${msg('all')}</a>
+        ${topTags.map(([tag], idx) => `<a class="tag-inline${tagTones[idx % tagTones.length]}" href="${prefix()}/tags/${esc(encodeURIComponent(tag))}.html">${esc(tag)}</a>`).join('')}
+      </div>`
+    : '';
+
   const body = `
     <div class="body">
       <aside class="home-hub" aria-label="${msg('platform')}">
@@ -46,11 +58,14 @@ export function renderHome(data: HomeData, config: SiteConfig): string {
       </aside>
 
       <main class="content">
-        <div class="sec-head">
+        <div class="sec-head sec-head--home">
           <h2 class="sec-title">${msg('latest')}</h2>
-          <a class="sec-more" href="${prefix()}/articles/index.html">${msg('viewAll')}
-            <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8h9M8 4l4 4-4 4"></path></svg>
-          </a>
+          <div class="sec-head__actions">
+            ${quickTags}
+            <a class="sec-more" href="${prefix()}/articles/index.html">${msg('viewAll')}
+              <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8h9M8 4l4 4-4 4"></path></svg>
+            </a>
+          </div>
         </div>
         ${articleGrid}
         ${renderAdSlot(config)}

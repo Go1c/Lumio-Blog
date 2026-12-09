@@ -25,6 +25,13 @@ docs:
     - wiki.lumiogames.cn
     - docs.lumiogames.cn
     - doc.lumiogames.cn
+  promo_ad:
+    enabled: true
+    badge: "推广 · LUMIO 创作者激励"
+    title: "用 AI 做游戏，免费托管并上线秒玩"
+    body: "支持 WebGL / H5 一键发布与免费云存档、排行榜 SDK，提交作品即可获得首页推荐曝光。"
+    cta_label: "进入创作中心"
+    cta_href: https://lumiogames.cn/studio/
 i18n:
   default_locale: zh-CN
   browser_redirect: off

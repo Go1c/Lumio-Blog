@@ -233,15 +233,43 @@ export function renderDocsIndex(docs: DocNote[], config: SiteConfig, tree = buil
   const title = docsTitleOf(config);
   const description = docsDescriptionOf(config);
   const path = '/docs/index.html';
-  const sections = groupDocs(sorted, config).map((group, i) => `<section class="doc-group">
-    <h2 id="section-${i + 1}">${esc(group.name)}</h2>
-    <div class="fs-subpages">${group.docs.map(doc => `<a class="fs-subcard" href="${docHref(doc)}">
+  const groups = groupDocs(sorted, config);
+  const latestIso = sorted
+    .map(d => isoDate(d))
+    .filter(Boolean)
+    .sort()
+    .at(-1) ?? '';
+  const sparseGroups = sorted.length > 0 && groups.length > 1 && groups.every(g => g.docs.length === 1);
+  const renderCard = (doc: DocNote, groupBadge?: string) => `<a class="fs-subcard" href="${docHref(doc)}">
+      ${groupBadge ? `<span class="fs-subcard__cat">${esc(groupBadge)}</span>` : ''}
       <strong>📄 ${esc(doc.title)}</strong><span>${esc(doc.summary || doc.body_text.slice(0, 120))}</span>
-      <small>${statusBadge(doc.doc_status)} <time>${esc(isoDate(doc))}</time></small></a>`).join('')}</div></section>`).join('');
+      <small>${statusBadge(doc.doc_status)} <time>${esc(isoDate(doc))}</time></small></a>`;
+  const firstDoc = sorted[0];
+  const spotlight = firstDoc
+    ? `<aside class="callout callout--purple callout--untitled wiki-home-spotlight" data-callout="purple">
+        <span class="callout__icon callout__icon--emoji" aria-hidden="true">💡</span>
+        <div class="callout__body">
+          <p><strong>${esc(firstDoc.title)}</strong></p>
+          ${firstDoc.summary ? `<p>${esc(firstDoc.summary)}</p>` : ''}
+          <p><a class="internal-link fs-cite" href="${docHref(firstDoc)}"><span class="fs-cite__icon" aria-hidden="true">📄</span>${esc(firstDoc.title)} →</a></p>
+        </div>
+      </aside>`
+    : '';
+  const sections = sparseGroups
+    ? `<section class="doc-group">
+        <h2 class="sec-title" id="section-1">${esc(title)}</h2>
+        <div class="fs-subpages">${groups.map(g => renderCard(g.docs[0]!, g.name)).join('')}</div>
+      </section>`
+    : groups.map((group, i) => `<section class="doc-group">
+        <h2 class="sec-title" id="section-${i + 1}">${esc(group.name)}</h2>
+        <div class="fs-subpages">${group.docs.map(doc => renderCard(doc)).join('')}</div></section>`).join('');
   const { headings } = pageOutline(sections);
+  const metaRow = sorted.length
+    ? `<div class="wiki-meta-row">${statusBadge('verified')}${latestIso ? `<span>${msg('updated')}：${esc(latestIso)}</span><span>·</span>` : ''}<span>${msg('docCount', sorted.length)}</span></div>`
+    : '';
   const article = `<nav class="crumb" aria-label="${msg('breadcrumbs')}"><a href="${prefix()}/">${msg('home')}</a> / <span>${msg('wikiTab')}</span></nav>
     <h1 class="wiki-doc-title">${esc(title)}</h1><p class="wiki-doc-lead">${esc(description)}</p>
-    ${sorted.length ? `<p class="wiki-meta-row">${msg('docCount', sorted.length)}</p>${sections}` :
+    ${sorted.length ? `${metaRow}<div class="wsa-prose post-prose prose hf-prose">${spotlight}</div>${sections}` :
       renderEmptyState(msg('noDocs'), msg('publishDocs', docsFolderOf(config)))}
     ${renderInlineSubscribeCard(config, 'wiki-index')}`;
   const markdownAlternate = `<link rel="alternate" type="text/markdown" href="${prefix()}/docs/index.md" title="${esc(title)} (Markdown)">`;

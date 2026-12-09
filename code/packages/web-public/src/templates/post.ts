@@ -141,18 +141,17 @@ export function renderPost(data: PostData, config: SiteConfig): string {
       </div>
 
       <main class="page post-page">
-        <nav class="crumb" aria-label="${msg('breadcrumbs')}">
-          <a href="${prefix()}/">${msg('home')}</a>
-          <span class="crumb__sep">/</span>
-          <a href="${prefix()}/articles/index.html">${msg('articles')}</a>
-          ${tagCrumb}
-          <span class="crumb__sep">/</span>
-          <span class="crumb__cur">${esc(note.title)}</span>
-        </nav>
-
         <div class="layout layout--post layout--hub">
           ${renderHubRail(getPlatformGames())}
           <article class="post-article">
+            <nav class="crumb" aria-label="${msg('breadcrumbs')}">
+              <a href="${prefix()}/">${msg('home')}</a>
+              <span class="crumb__sep">/</span>
+              <a href="${prefix()}/articles/index.html">${msg('articles')}</a>
+              ${tagCrumb}
+              <span class="crumb__sep">/</span>
+              <span class="crumb__cur">${esc(note.title)}</span>
+            </nav>
             <h1 class="post-title">${esc(note.title)}</h1>
             <div class="post-tags">
               ${tagLinks || `<span class="tag-inline">${esc(primaryTag)}</span>`}

@@ -25,11 +25,13 @@ function promoCard(config: SiteConfig): string {
 export function wikiShell(config: SiteConfig, title: string, nodes: DocTreeNode[], branch: DocTreeNode[],
   article: string, outline: ReturnType<typeof pageOutline>['headings']): string {
   const badge = wikiSettings(config)?.space_badge || Array.from(title)[0] || 'V';
+  const isIndex = branch.length === 0;
   const space = `<div class="wiki-space-head"><span class="wiki-space-badge">${esc(badge)}</span>
     <a class="wiki-space-title" href="${prefix()}/docs/index.html" title="${esc(title)}">${esc(title)}</a></div>`;
+  const homeEntry = `<a class="wiki-tree__home${isIndex ? ' is-active' : ''}" href="${prefix()}/docs/index.html"${isIndex ? ' aria-current="page"' : ''} title="${esc(title)}"><span aria-hidden="true">🏠</span><span>${esc(msg('home'))} · ${esc(title)}</span></a>`;
   const tree = `<div class="wiki-left__panel"><label class="wiki-filter"><span aria-hidden="true">⌕</span>
     <input type="search" data-tree-filter placeholder="${esc(msg('filterTree'))}" aria-label="${esc(msg('filterTree'))}"></label>
-    <nav class="wiki-tree" aria-label="${msg('wikiDirectory')}">${treeHtml(nodes, branch)}</nav></div>`;
+    <nav class="wiki-tree" aria-label="${msg('wikiDirectory')}">${homeEntry}${treeHtml(nodes, branch, isIndex)}</nav></div>`;
   return `<div class="wiki-grid">
     <aside class="wiki-left" aria-label="${msg('docNav')}">
       ${renderHubCard('left_rail', true)}${space}${tree}

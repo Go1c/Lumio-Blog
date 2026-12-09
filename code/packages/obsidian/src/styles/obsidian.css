@@ -285,9 +285,19 @@ html[data-theme="dark"] .hf-prose mark {
 .hf-prose .callout--red    { --ob-color: var(--ob-wiki-red); }
 .hf-prose .callout--gray   { --ob-color: var(--ob-wiki-gray); }
 .hf-prose :is(.callout--purple, .callout--green, .callout--blue, .callout--amber, .callout--red, .callout--gray) {
-  border: 1px solid color-mix(in srgb, var(--ob-color) 36%, var(--ob-bg));
+  border: 1px solid color-mix(in srgb, var(--ob-color) 34%, var(--ob-bg));
+  background: color-mix(in srgb, var(--ob-color) 11%, var(--ob-bg));
   border-radius: 12px;
-  padding: 0.9em 1em;
+  padding: 15px 18px;
+}
+.hf-prose :is(.callout--purple, .callout--green, .callout--blue, .callout--amber, .callout--red, .callout--gray) .callout__title {
+  color: var(--ob-text-normal);
+  font-size: 15.5px;
+  font-weight: 800;
+  gap: 10px;
+}
+.hf-prose :is(.callout--purple, .callout--green, .callout--blue, .callout--amber, .callout--red, .callout--gray) .callout__body {
+  padding-left: 2.05em;
 }
 .hf-prose .callout__icon--emoji {
   font-size: 1.2em;

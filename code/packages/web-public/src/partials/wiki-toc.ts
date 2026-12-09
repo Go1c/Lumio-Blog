@@ -74,7 +74,7 @@ export function wikiToc(headings: readonly Heading[], drawer = false): string {
   const link = (h: Heading) => `<a class="toc__link${h.level === 3 ? ' toc__link--sub' : ''}" href="#${esc(h.id)}">${esc(h.text)}</a>`;
   const smart = !drawer && headings.length > 6;
   return `<section class="side-card toc${smart ? ' is-smart-fold' : ''}">
-    <div class="toc__head"><strong>${msg('pageOutline')}</strong><span class="toc__count">${headings.length}</span>
+    <div class="toc__head"><strong class="toc__title"><span aria-hidden="true">📑 </span>${msg('pageOutline')}</strong><span class="toc__count">${headings.length}</span>
       ${smart ? `<button type="button" data-toggle-toc data-expand="${esc(msg('expandAllToc'))}" data-fold="${esc(msg('smartFoldToc'))}" aria-expanded="false">${msg('expandAllToc')}</button>` : ''}</div>
     <nav class="toc__list" aria-label="${esc(msg('pageOutline'))}">
     ${groups.map(({ head, subs }, i) => `<div class="toc-group${i === 0 ? ' is-active-group' : ''}">
