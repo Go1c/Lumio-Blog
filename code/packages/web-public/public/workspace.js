@@ -57,6 +57,78 @@ export async function subscribeEmail(email, source) {
   if (!response.ok || !(await response.json()).ok) throw new Error('Subscription failed');
 }
 
+export async function copyText(text) {
+  if (navigator.clipboard?.writeText) {
+    try {
+      await navigator.clipboard.writeText(text);
+      return true;
+    } catch { /* Fall through to legacy textarea copy. */ }
+  }
+  const ta = document.createElement('textarea');
+  ta.value = text;
+  ta.setAttribute('readonly', '');
+  ta.style.cssText = 'position:fixed;left:-9999px;top:0;opacity:0';
+  document.body.appendChild(ta);
+  ta.select();
+  try {
+    return document.execCommand('copy');
+  } finally {
+    ta.remove();
+  }
+}
+
+export function mountCodeCopy(root, translate) {
+  if (!root?.querySelectorAll) return 0;
+  const label = (key, fallback) => {
+    try { return translate?.(key) || fallback; } catch { return fallback; }
+  };
+  const copyLabel = label('copy', 'Copy');
+  const copiedLabel = label('copied', 'Copied');
+  const iconSvg =
+    '<svg class="code-copy__icon" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.5"></rect><path d="M10.5 5.5V3.5A1.5 1.5 0 0 0 9 2H3.5A1.5 1.5 0 0 0 2 3.5V9a1.5 1.5 0 0 0 1.5 1.5h2"></path></svg>' +
+    '<svg class="code-copy__check" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8.5 6.5 11.5 12.5 4.5"></path></svg>';
+  let count = 0;
+  for (const pre of root.querySelectorAll('.hf-prose pre')) {
+    if (pre.classList.contains('mermaid') || pre.closest('.code-wrap')) continue;
+    const raw = pre.querySelector('code')?.textContent ?? pre.textContent ?? '';
+    if (!raw.trim()) continue;
+    const parent = pre.parentNode;
+    if (!parent) continue;
+    const wrap = document.createElement('div');
+    wrap.className = 'code-wrap';
+    parent.insertBefore(wrap, pre);
+    wrap.appendChild(pre);
+
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'code-copy';
+    btn.setAttribute('aria-label', copyLabel);
+    btn.innerHTML = iconSvg;
+    const txt = document.createElement('span');
+    txt.className = 'code-copy__txt';
+    txt.textContent = copyLabel;
+    btn.appendChild(txt);
+    let timer = 0;
+    btn.addEventListener('click', async () => {
+      const text = (pre.querySelector('code')?.textContent ?? pre.textContent ?? '').replace(/\n$/, '');
+      const ok = await copyText(text).catch(() => false);
+      if (!ok) return;
+      btn.classList.add('is-copied');
+      btn.setAttribute('aria-label', copiedLabel);
+      txt.textContent = copiedLabel;
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        btn.classList.remove('is-copied');
+        btn.setAttribute('aria-label', copyLabel);
+        txt.textContent = copyLabel;
+      }, 1800);
+    });
+    wrap.appendChild(btn);
+    count += 1;
+  }
+  return count;
+}
+
 function mountWorkspace() {
   const root = document.documentElement;
   const nav = document.querySelector('.ui-public__nav.nav');
@@ -246,6 +318,8 @@ function mountWorkspace() {
   document.addEventListener('focusout', hidePreview);
   window.addEventListener('scroll', hidePreview, { passive: true });
   window.addEventListener('resize', hidePreview);
+
+  mountCodeCopy(document, t);
 }
 
 if (typeof document !== 'undefined') mountWorkspace();

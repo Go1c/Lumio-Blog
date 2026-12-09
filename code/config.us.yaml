@@ -63,6 +63,13 @@ i18n:
       author_bio: Lumio Games の開発チームによる技術ノートです。
       # Switch to ja once LumioPlatformNext Phase 3 adds ja to SupportedLocale.
       platform_games_locale: en
+      docs_promo_ad:
+        enabled: true
+        badge: "注目 · LUMIO クリエイタースタジオ"
+        title: "AI 制作の Web ゲームを無料ホスティング＆公開"
+        body: "サーバー不要で H5 / WebGL ゲームを即公開。クラウドセーブやランキング SDK を標準搭載。"
+        cta_label: "クリエイタースタジオへ"
+        cta_href: https://lumio.games/studio/
     ko:
       label: 한국어
       html_lang: ko
@@ -76,6 +83,13 @@ i18n:
       author_bio: Lumio Games 개발팀의 기술 노트입니다.
       # Switch to ko once LumioPlatformNext Phase 3 adds ko to SupportedLocale.
       platform_games_locale: en
+      docs_promo_ad:
+        enabled: true
+        badge: "추천 · LUMIO 크리에이터 스튜디오"
+        title: "AI 웹 게임 무료 호스팅 & SDK로 바로 출시"
+        body: "서버 없이 H5·WebGL 게임을 즉시 배포하세요. 클라우드 세이브와 리더보드 SDK를 기본 제공합니다."
+        cta_label: "크리에이터 스튜디오 열기"
+        cta_href: https://lumio.games/studio/
     zh:
       label: 简体中文
       short_label: 中文
@@ -89,6 +103,13 @@ i18n:
       site_description: 游戏系统、AI 工作流，以及独立开发里踩过的坑。来自 Lumio。
       author_bio: 游戏、工具，以及踩过的工程坑。
       platform_games_locale: zh-CN
+      docs_promo_ad:
+        enabled: true
+        badge: "精选 · LUMIO 创作中心"
+        title: "用 AI 做网页游戏，免费托管并上线秒玩"
+        body: "零服务器部署 H5 与 WebGL 游戏，内置云存档、排行榜 SDK，点开浏览器即可畅玩。"
+        cta_label: "进入创作中心"
+        cta_href: https://lumio.games/studio/
     zh-CN:
       label: 简体中文（中国大陆）
       show_in_switcher: false

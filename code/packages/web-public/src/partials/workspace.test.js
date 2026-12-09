@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createSearchRequest, highlightParts, resultPath, sectionOf, subscribeEmail } from '../../public/workspace.js';
+import { createSearchRequest, highlightParts, mountCodeCopy, resultPath, sectionOf, subscribeEmail } from '../../public/workspace.js';
 import { activeHeadingIndex, mountTreeResizer } from '../../public/wiki.js';
 
 afterEach(() => {
@@ -119,5 +119,95 @@ describe('Wiki navigation', () => {
     expect(activeHeadingIndex(headings, 90)).toBe(39);
     expect(activeHeadingIndex([heading(0), null, heading(120)], 90)).toBe(0);
     expect(activeHeadingIndex(headings, 2000)).toBe(59);
+  });
+});
+
+describe('code block copy button', () => {
+  it('wraps prose code blocks with a pinned copy button that copies raw code without trailing newline', async () => {
+    vi.useFakeTimers();
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    vi.stubGlobal('navigator', { clipboard: { writeText } });
+
+    const makeEl = (tag) => {
+      const attrs = new Map();
+      const classes = new Set();
+      const listeners = new Map();
+      const el = {
+        tagName: tag.toUpperCase(),
+        children: [],
+        parentNode: null,
+        textContent: '',
+        innerHTML: '',
+        classList: {
+          add: (...c) => c.forEach((x) => classes.add(x)),
+          remove: (...c) => c.forEach((x) => classes.delete(x)),
+          contains: (x) => classes.has(x),
+        },
+        set className(v) { classes.clear(); String(v).split(/\s+/).filter(Boolean).forEach((x) => classes.add(x)); },
+        get className() { return [...classes].join(' '); },
+        setAttribute: (k, v) => attrs.set(k, String(v)),
+        getAttribute: (k) => attrs.get(k),
+        addEventListener: (ev, fn) => listeners.set(ev, fn),
+        click: () => listeners.get('click')?.(),
+        appendChild(child) {
+          if (child.parentNode) child.parentNode.children = child.parentNode.children.filter((c) => c !== child);
+          child.parentNode = el;
+          el.children.push(child);
+          return child;
+        },
+        insertBefore(node, ref) {
+          const i = el.children.indexOf(ref);
+          node.parentNode = el;
+          if (i >= 0) el.children.splice(i, 0, node);
+          else el.children.push(node);
+          return node;
+        },
+        closest(sel) {
+          let cur = el;
+          while (cur) {
+            if (sel === '.code-wrap' && cur.classList.contains('code-wrap')) return cur;
+            cur = cur.parentNode;
+          }
+          return null;
+        },
+        querySelector(sel) {
+          return el.children.find((c) => c.tagName.toLowerCase() === sel) ?? null;
+        },
+      };
+      return el;
+    };
+
+    vi.stubGlobal('document', { createElement: makeEl });
+    const container = makeEl('div');
+    const pre = makeEl('pre');
+    const code = makeEl('code');
+    code.textContent = '{\n  "scripts": {}\n}\n';
+    pre.appendChild(code);
+    const mermaid = makeEl('pre');
+    mermaid.className = 'mermaid';
+    mermaid.textContent = 'graph TD; A-->B;';
+    container.appendChild(pre);
+    container.appendChild(mermaid);
+
+    const root = { querySelectorAll: (sel) => (sel === '.hf-prose pre' ? [pre, mermaid] : []) };
+    const dict = { copy: '复制', copied: '已复制' };
+    const count = mountCodeCopy(root, (k) => dict[k]);
+    expect(count).toBe(1);
+    expect(mountCodeCopy(root, (k) => dict[k])).toBe(0);
+
+    const wrap = container.children[0];
+    expect(wrap.className).toBe('code-wrap');
+    const btn = wrap.children[1];
+    expect(btn.className).toBe('code-copy');
+    expect(btn.getAttribute('aria-label')).toBe('复制');
+
+    await btn.click();
+    expect(writeText).toHaveBeenCalledWith('{\n  "scripts": {}\n}');
+    expect(btn.classList.contains('is-copied')).toBe(true);
+    expect(btn.getAttribute('aria-label')).toBe('已复制');
+
+    await vi.advanceTimersByTimeAsync(1800);
+    expect(btn.classList.contains('is-copied')).toBe(false);
+    expect(btn.getAttribute('aria-label')).toBe('复制');
   });
 });

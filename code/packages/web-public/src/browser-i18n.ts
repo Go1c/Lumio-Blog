@@ -4,7 +4,7 @@ const keys = [
   'clear', 'startSearch', 'searching', 'searchFailed', 'resultCount', 'noMatches', 'tags', 'notes',
   'articles', 'untitled', 'minutes', 'views', 'resultIndex', 'keywords', 'now', 'pending', 'writeFirst',
   'tooFast', 'postFailed', 'networkError', 'graphFailed', 'unknownError', 'emptyGraph', 'emptyNodes', 'misc',
-  'noSearchMatches', 'wikiResults', 'blogResults', 'subscribeSent', 'subFailed',
+  'noSearchMatches', 'wikiResults', 'blogResults', 'subscribeSent', 'subFailed', 'copy', 'copied',
 ] satisfies MessageKey[];
 
 /** A shared, cacheable asset. Only browser controls need these messages. */

@@ -26,6 +26,14 @@ const vaultFolder = z.string().regex(/^(?:[^./\\][^/\\]*(?:\/[^./\\][^/\\]*)*)?$
 const originUrl = webUrl.refine((s) => {
   try { return new URL(s).origin === s.replace(/\/$/, ''); } catch { return false; }
 }, 'Expected an origin');
+const promoAdSchema = z.object({
+  enabled: z.boolean().optional(),
+  badge: z.string().optional(),
+  title: z.string(),
+  body: z.string().optional(),
+  cta_label: z.string().optional(),
+  cta_href: z.string(),
+}).passthrough();
 const localeSchema = z.object({
   ...platformLinks,
   label: z.string().min(1), short_label: z.string().min(1).optional(), show_in_switcher: z.boolean().optional(),
@@ -38,6 +46,7 @@ const localeSchema = z.object({
   x_default: z.boolean().optional(), platform_games_locale: languageTag.optional(),
   site_title: z.string().optional(), site_description: z.string().optional(),
   author_bio: z.string().optional(), docs_title: z.string().optional(), docs_description: z.string().optional(),
+  docs_promo_ad: promoAdSchema.optional(),
 });
 export const i18nSchema = z.object({
   default_locale: languageTag,
@@ -141,14 +150,7 @@ export const docsConfigSchema = z
     url: webUrl.optional(),
     hosts: z.array(z.string().min(1)).optional(),
     space_badge: z.string().optional(),
-    promo_ad: z.object({
-      enabled: z.boolean().optional(),
-      badge: z.string().optional(),
-      title: z.string(),
-      body: z.string().optional(),
-      cta_label: z.string().optional(),
-      cta_href: z.string(),
-    }).passthrough().optional(),
+    promo_ad: promoAdSchema.optional(),
     channels: z.object({
       wechat_title: z.string().optional(),
       wechat_desc: z.string().optional(),

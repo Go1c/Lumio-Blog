@@ -523,8 +523,13 @@ describe('composeStyles', () => {
     expect(rules('.wiki-right .toc__list')).toContain('max-height: clamp(190px, 31vh, 290px)');
     expect(rules('.wiki-edge-toggle')).toContain('right: -13px');
     expect(css).toMatch(/@media \(max-width: 900px\)\s*\{\s*\.wiki-grid, html\.tree-collapsed \.wiki-grid \{ display: block/);
-    expect(css).toContain('html[data-theme="dark"] .search.search-trigger { background: #1B2440');
+    expect(css).toContain('html[data-theme="dark"] .search.search-trigger { background: rgba(255,255,255,.05)');
     expect(rules('body.ui-public.lumio-public .post-prose .fs-table-wrap :is(td,th):first-child')).toContain('background: var(--wiki-panel)');
+    expect(rules('.grid,\n.grid-4')).toContain('repeat(auto-fill, minmax(228px, 1fr))');
+    expect(rules('.card .thumb')).toContain('aspect-ratio: 16 / 9');
+    expect(css).toContain('.body:has(.home-hub) { grid-template-columns: var(--blog-left-w, 248px) minmax(0, 1fr); }');
+    expect(css).toContain('.code-copy {');
+    expect(css).toContain('padding-right: 78px');
   });
 
   it('keeps Lumio text tokens scoped after global dark-mode fallback', () => {

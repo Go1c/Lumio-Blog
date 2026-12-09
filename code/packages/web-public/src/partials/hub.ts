@@ -297,10 +297,10 @@ export const HUB_CSS = `
 /* ====================================================================== */
 
 /* —— 品牌:与官网一致的 Lumio 标志 + 字标 —— */
-.ui-public__brand.brand { display: flex; align-items: center; gap: 10px; text-decoration: none; flex-shrink: 0; }
-.ui-public__brand .lumio-mark { width: 38px; height: 38px; flex: none; }
-.lumio-word { font-size: 20px; line-height: 21px; font-weight: 800; color: var(--ink); letter-spacing: -.01em; }
-.lumio-word small { display: block; margin-top: 3px; font-size: 9.5px; line-height: 1; font-weight: 700; letter-spacing: .24em; }
+.ui-public__brand.brand { display: flex; align-items: center; gap: 9px; text-decoration: none; flex-shrink: 0; }
+.ui-public__brand .lumio-mark { width: 34px; height: 34px; flex: none; }
+.lumio-word { font-size: 18px; line-height: 19px; font-weight: 800; color: var(--ink); letter-spacing: -.01em; }
+.lumio-word small { display: block; margin-top: 2px; font-size: 9px; line-height: 1; font-weight: 700; letter-spacing: .24em; }
 
 /* —— 右上角:官网 + 创作中心 —— */
 .nav__ext-link {
@@ -327,17 +327,17 @@ export const HUB_CSS = `
 }
 .layout--hub .post-article { min-width: 0; max-width: 760px; margin: 0 auto; width: 100%; }
 
-/* —— 左栏:整列吸顶;4 款游戏 + 创作中心卡约 570px,普通屏幕放得下 —— */
+/* —— 左栏:整列吸顶;4 款游戏 + 创作中心卡约 490px,普通屏幕放得下 —— */
 .hub-rail {
-  position: sticky; top: calc(var(--nav-h) + 22px);
-  display: flex; flex-direction: column; gap: 12px;
+  position: sticky; top: calc(var(--nav-h) + 14px);
+  display: flex; flex-direction: column; gap: 10px;
   min-width: 0;
 }
 
 /* 创作中心卡:沿用站点首页的浅蓝紫 → 浅薄荷渐变,按钮与右上角「创作中心」同款 */
 .hub-card {
   position: relative; overflow: hidden; flex: none;
-  padding: 16px 14px 14px; border-radius: var(--radius);
+  padding: 14px 12px 12px; border-radius: 14px;
   background: linear-gradient(160deg, #DCE4FF 0%, #E4ECFF 45%, #DFF7F0 100%);
   border: 1px solid var(--line-strong, #D4DCF5);
   color: var(--ink);
@@ -348,24 +348,24 @@ export const HUB_CSS = `
   pointer-events: none;
 }
 .hub-card > * { position: relative; z-index: 1; }
-.hub-card__eyebrow { display: flex; align-items: center; gap: 8px; font-size: 12.5px; font-weight: 700; color: var(--muted); }
-.hub-card__eyebrow .lumio-mark { width: 26px; height: 26px; flex: none; }
-.hub-card__title { margin: 12px 0 14px; font-size: 18px; line-height: 1.35; font-weight: 800; letter-spacing: -.01em; color: var(--ink); }
-.hub-card__chips { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin-bottom: 12px; }
+.hub-card__eyebrow { display: flex; align-items: center; gap: 7px; font-size: 12px; font-weight: 700; color: var(--muted); }
+.hub-card__eyebrow .lumio-mark { width: 24px; height: 24px; flex: none; }
+.hub-card__title { margin: 9px 0 11px; font-size: 16px; line-height: 1.35; font-weight: 800; letter-spacing: -.01em; color: var(--ink); }
+.hub-card__chips { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px; margin-bottom: 10px; }
 .hub-chip {
-  display: flex; align-items: center; gap: 6px; min-width: 0; padding: 7px 8px; border-radius: 10px;
+  display: flex; align-items: center; gap: 5px; min-width: 0; padding: 6px 7px; border-radius: 8px;
   background: rgba(255,255,255,.76); border: 1px solid rgba(255,255,255,.92);
-  color: var(--ink); text-decoration: none; font-size: 12.5px; font-weight: 700;
+  color: var(--ink); text-decoration: none; font-size: 12px; font-weight: 700;
 }
-.hub-chip__ico { flex: none; font-size: 13px; line-height: 1; }
+.hub-chip__ico { flex: none; font-size: 12.5px; line-height: 1; }
 .hub-chip__txt { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .hub-chip:hover { background: #fff; color: var(--primary-d); }
 .hub-chip svg { flex: none; color: var(--primary-d); }
 .hub-card__cta {
-  display: flex; align-items: center; justify-content: center; gap: 8px;
-  height: 40px; border-radius: 12px; text-decoration: none;
+  display: flex; align-items: center; justify-content: center; gap: 7px;
+  height: 36px; border-radius: 10px; text-decoration: none;
   background: linear-gradient(135deg, var(--primary) 0%, var(--primary-d) 100%);
-  color: #fff; font-weight: 800; font-size: 14px;
+  color: #fff; font-weight: 800; font-size: 13px;
   box-shadow: 0 8px 20px -10px rgba(97,113,240,.8);
 }
 .hub-card__cta:hover { filter: brightness(1.06); color: #fff; }
@@ -373,32 +373,32 @@ export const HUB_CSS = `
 /* 平台游戏推荐 */
 .hub-play {
   flex: none;
-  padding: 12px 12px 8px; border-radius: var(--radius);
+  padding: 11px 11px 7px; border-radius: 14px;
   background: var(--card); border: 1px solid var(--line);
 }
-.hub-play__head { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
-.hub-play__title { font-size: 13.5px; font-weight: 800; color: var(--ink); }
+.hub-play__head { display: flex; align-items: center; gap: 8px; margin-bottom: 5px; }
+.hub-play__title { font-size: 13px; font-weight: 800; color: var(--ink); }
 .hub-play__list { display: flex; flex-direction: column; }
 .hub-game {
-  display: flex; gap: 10px; align-items: center; padding: 6px; margin: 0 -6px;
-  border-radius: 12px; text-decoration: none; color: inherit; position: relative;
+  display: flex; gap: 9px; align-items: center; padding: 5px; margin: 0 -5px;
+  border-radius: 10px; text-decoration: none; color: inherit; position: relative;
 }
 .hub-game:hover { background: var(--accent-soft); }
 .hub-game__cover {
-  width: 44px; height: 44px; flex: none; border-radius: 10px; object-fit: cover;
+  width: 38px; height: 38px; flex: none; border-radius: 9px; object-fit: cover;
   background: var(--bg); border: 1px solid var(--line); display: block;
 }
 .hub-game__main { min-width: 0; flex: 1; display: flex; flex-direction: column; }
-.hub-game__t { font-size: 13px; font-weight: 700; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.hub-game__a { font-size: 11.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 2px; }
+.hub-game__t { font-size: 12.5px; font-weight: 700; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hub-game__a { font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 1px; }
 .hub-game__play {
-  flex: none; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center;
+  flex: none; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center;
   background: var(--accent-soft); color: var(--primary-d);
 }
 .hub-game:hover .hub-game__play { background: var(--primary-d); color: #fff; }
 .hub-play__more {
-  display: block; text-align: center; padding: 8px 0 2px; margin-top: 4px; border-top: 1px dashed var(--line);
-  font-size: 12px; font-weight: 600; color: var(--primary-d); text-decoration: none;
+  display: block; text-align: center; padding: 7px 0 2px; margin-top: 4px; border-top: 1px dashed var(--line);
+  font-size: 11.5px; font-weight: 600; color: var(--primary-d); text-decoration: none;
 }
 
 /* —— 响应式:推广优先于目录 —— */

@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { forLocale } from './locales.js';
+import type { SiteConfig } from './types.js';
 import { defaultFeatures, docsConfigSchema, frontmatterSchema, platformGamesSchema, siteConfigSchema } from './schema.js';
 
 describe('siteConfigSchema', () => {
@@ -170,5 +172,47 @@ describe('locale configuration', () => {
     }
     expect(cfg({ en: locale, de: { ...locale, path_prefix: '/de' },
       'zh-TW': { ...locale, path_prefix: '', external_origin: 'https://peer.test' } }).success).toBe(true);
+  });
+
+  it('overrides docs.promo_ad per locale via docs_promo_ad without leaking default-locale copy', () => {
+    const parsed = siteConfigSchema.parse({
+      site: { title: 'Blog', url: 'https://blog.test' },
+      author: { name: 'Lumio' },
+      paths: { vault: 'vault', out: 'out', db: 'db' },
+      docs: {
+        promo_ad: {
+          enabled: true,
+          badge: 'FEATURED',
+          title: 'English Promo',
+          cta_label: 'Open',
+          cta_href: 'https://lumio.games/studio/',
+        },
+      },
+      i18n: {
+        default_locale: 'en',
+        locales: {
+          en: locale,
+          zh: {
+            ...locale,
+            label: '简体中文',
+            html_lang: 'zh',
+            og_locale: 'zh_CN',
+            content_lang: 'zh-CN',
+            path_prefix: '/zh',
+            docs_promo_ad: {
+              enabled: true,
+              badge: '精选',
+              title: '中文推广',
+              cta_label: '进入创作中心',
+              cta_href: 'https://lumio.games/studio/',
+            },
+          },
+        },
+      },
+    });
+    const siteCfg = parsed as SiteConfig;
+    expect(forLocale(siteCfg, 'en').docs?.promo_ad?.title).toBe('English Promo');
+    expect(forLocale(siteCfg, 'zh').docs?.promo_ad?.title).toBe('中文推广');
+    expect(forLocale(siteCfg, 'zh').docs?.promo_ad?.badge).toBe('精选');
   });
 });

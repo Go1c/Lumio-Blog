@@ -322,5 +322,43 @@ describe('renderHome article list', () => {
     // 最早的 p0 被置顶,排在最新的 p7 前面,并带「置顶」标
     expect(html.indexOf('文章 0')).toBeLessThan(html.indexOf('文章 7'));
     expect(html.match(/badge badge--pin/g)).toHaveLength(1);
+    // 无广告位时所有文章放在同一个网格中，不在第 3 篇处强制换行
+    expect(html.match(/<div class="grid">/g)).toHaveLength(1);
+  });
+
+  it('places the home ad slot after the first 4 lead cards when configured', () => {
+    const posts = Array.from({ length: 6 }, (_, i) =>
+      note({
+        slug: `p${i}`,
+        title: `文章 ${i}`,
+        word_count: 500,
+        updated_at: `2026-10-0${i + 1}T00:00:00.000Z`,
+      }),
+    );
+    const html = renderHome(
+      { posts, byTag: new Map(), recentNotes: [], totalArticles: 6, totalNotes: 6, folders: [] },
+      {
+        ...config,
+        home: {
+          ads: [
+            {
+              enabled: true,
+              variant: 'native',
+              slot: 'home',
+              tone: 'blue',
+              title: 'Lead Ad',
+              body: '广告内容',
+              cta_label: '查看',
+              cta_href: 'https://example.com/ad',
+            },
+          ],
+        },
+      },
+    );
+    const leadMatch = html.match(/<div class="grid grid--lead">([\s\S]*?)<\/div>\s*<div class="adcar"/);
+    expect(leadMatch).toBeTruthy();
+    expect(leadMatch?.[1]?.match(/<article class="card"/g)).toHaveLength(4);
+    const afterAd = html.split('class="adcar"')[1] ?? '';
+    expect(afterAd.match(/<article class="card"/g)).toHaveLength(2);
   });
 });

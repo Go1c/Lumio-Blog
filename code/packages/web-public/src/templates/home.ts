@@ -27,13 +27,18 @@ export function renderHome(data: HomeData, config: SiteConfig): string {
   const sorted = sortHomePosts(data.posts);
   const articles = buildLumioArticles(sorted, data.byTag);
   const cards = articles.map((article, i) => renderArticleCard(article, '', { pinned: sorted[i]?.featured_on_home === 1 }));
-  // 所有公开文章都在首页:第一行之后插广告位,其余按行排下去
-  const firstRow = cards.slice(0, 3).join('');
-  const restRows = cards.slice(3).join('');
-  const articleGrid = firstRow
-    ? `<div class="grid">${firstRow}</div>`
-    : renderHomeEmptyState();
-  const secondGrid = restRows ? `<div class="grid">${restRows}</div>` : '';
+  const adSlot = renderAdSlot(config);
+  // 无首页广告时统一放进单一网格，让不同屏宽自然按 4/5/6 列流动；有广告时在首行（4 篇）之后插入
+  let articleContent: string;
+  if (!cards.length) {
+    articleContent = `${renderHomeEmptyState()}${adSlot}`;
+  } else if (!adSlot) {
+    articleContent = `<div class="grid">${cards.join('')}</div>`;
+  } else {
+    const firstRow = cards.slice(0, 4).join('');
+    const restRows = cards.slice(4).join('');
+    articleContent = `<div class="grid grid--lead">${firstRow}</div>${adSlot}${restRows ? `<div class="grid">${restRows}</div>` : ''}`;
+  }
 
   const topTags = [...data.byTag.entries()]
     .filter(([tag, list]) => Boolean(tag.trim()) && list.length > 0)
@@ -67,9 +72,7 @@ export function renderHome(data: HomeData, config: SiteConfig): string {
             </a>
           </div>
         </div>
-        ${articleGrid}
-        ${renderAdSlot(config)}
-        ${secondGrid}
+        ${articleContent}
       </main>
     </div>`;
 

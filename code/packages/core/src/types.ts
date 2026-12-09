@@ -207,6 +207,7 @@ export interface LocaleConfig extends PlatformLinks {
   author_bio?: string;
   docs_title?: string;
   docs_description?: string;
+  docs_promo_ad?: DocsPromoAd;
   platform_games_locale?: string;
 }
 
@@ -284,6 +285,15 @@ export interface SiteConfig {
   docs?: DocsSettings;
 }
 
+export interface DocsPromoAd {
+  enabled?: boolean;
+  badge?: string;
+  title: string;
+  body?: string;
+  cta_label?: string;
+  cta_href: string;
+}
+
 /** 开发者文档命名空间配置(config.yaml docs)— 缺省 folder='Doc'。 */
 export interface DocsSettings {
   folder?: string;
@@ -292,14 +302,7 @@ export interface DocsSettings {
   url?: string;
   hosts?: string[];
   space_badge?: string;
-  promo_ad?: {
-    enabled?: boolean;
-    badge?: string;
-    title: string;
-    body?: string;
-    cta_label?: string;
-    cta_href: string;
-  };
+  promo_ad?: DocsPromoAd;
   channels?: {
     wechat_title?: string;
     wechat_desc?: string;

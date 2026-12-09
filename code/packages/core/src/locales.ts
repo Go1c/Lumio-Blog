@@ -75,7 +75,8 @@ export function forLocale(config: SiteConfig, key: string): SiteConfig {
       ...(locale.default_og_image && { default_og_image: locale.default_og_image }) },
     author: { ...config.author, ...(locale.author_bio !== undefined && { bio: locale.author_bio, bio_md: locale.author_bio }) },
     docs: { ...config.docs, ...(locale.docs_title !== undefined && { title: locale.docs_title }),
-      ...(locale.docs_description !== undefined && { description: locale.docs_description }) },
+      ...(locale.docs_description !== undefined && { description: locale.docs_description }),
+      ...(locale.docs_promo_ad !== undefined && { promo_ad: locale.docs_promo_ad }) },
   };
 }
 

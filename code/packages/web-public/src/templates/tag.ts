@@ -55,7 +55,7 @@ export function renderTagIndex(byTag: Map<string, NoteRow[]>, config: SiteConfig
   const topTag = tags[0]!;
   const topTagNotes = byTag.get(topTag.name) ?? [];
   const topTagTitle = topTag.name;
-  const topArticles = buildLumioArticles(sortTagNotes(topTagNotes), byTag, config).slice(0, 3);
+  const topArticles = buildLumioArticles(sortTagNotes(topTagNotes), byTag, config).slice(0, 4);
   const cards = topArticles.map((article) => renderArticleCard(article)).join('');
   const body = `
     ${renderPageHead('Tags', msg('tags'), msg('tagsDesc'))}
