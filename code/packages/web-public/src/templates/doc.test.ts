@@ -427,4 +427,78 @@ describe('Wiki workspace', () => {
     expect(renderDocsIndex([], { ...fallback, docs: { ...custom.docs, promo_ad: { ...custom.docs.promo_ad, enabled: false } } }))
       .not.toContain('class="wiki-ad-card"');
   });
+
+  it('deduplicates custom Doc/home.md (url_slug: index) in sidebar tree, highlights home entry, auto-opens top folders, and excludes index from pager', () => {
+    const homeDoc = docNote({
+      slug: 'home',
+      url_slug: 'index',
+      title: 'Vibe Games: All You Need',
+      source_path: 'Doc/home.md',
+      doc_order: 0,
+      body_html: '<aside class="callout callout--purple" data-callout="purple"><p>先看这里</p></aside><div class="fs-columns" data-cols="2"><div class="fs-col">A</div><div class="fs-col">B</div></div><div class="fs-subpages-slot" data-wiki-subpages="1"></div>',
+    });
+    const homeChild = docNote({
+      slug: 'welcome-note',
+      title: '导读',
+      source_path: 'Doc/welcome-note.md',
+      doc_parent: 'index',
+      doc_order: 1,
+    });
+    const devStart = docNote({ slug: 'quickstart', title: '快速上手', source_path: 'Doc/dev-center/quickstart.md', doc_order: 1 });
+    const apiRef = docNote({ slug: 'sdk-api', title: 'SDK 接口', source_path: 'Doc/API/sdk-api.md', doc_order: 2 });
+    const lumioOverview = docNote({ slug: 'overview', title: '平台总览', source_path: 'Doc/LumioGames/overview.md', doc_order: 3 });
+    const allDocs = [homeDoc, homeChild, devStart, apiRef, lumioOverview];
+
+    const homeHtml = renderDocPage(homeDoc, allDocs, docsConfig);
+    const left = homeHtml.split('<aside class="wiki-left"')[1]!.split('</aside>')[0]!;
+    const navUl = left.split('<nav class="wiki-tree"')[1]!.split('<ul>').slice(1).join('<ul>');
+
+    // 顶部固定入口高亮，下方 <ul> 中不重复出现 /docs/index.html
+    expect(left).toContain('class="wiki-tree__home is-active" href="/docs/index.html" aria-current="page"');
+    expect(navUl).not.toContain('href="/docs/index.html"');
+    // 首页下挂的子文档被保留并提升到顶层
+    expect(navUl).toContain('href="/docs/welcome-note.html"');
+    // 一级目录默认全部展开
+    for (const folder of ['dev-center', 'API', 'LumioGames']) {
+      expect(navUl).toContain(`<li class="wiki-node is-open"><div class="wiki-node__row"><button type="button" class="wiki-node__caret" data-toggle-node aria-label="${folder}" aria-expanded="true">▸</button>`);
+    }
+    // 手写首页正文富组件与子页卡片不受影响，且首页不出上下篇翻页
+    expect(homeHtml).toContain('callout--purple');
+    expect(homeHtml).toContain('class="fs-columns"');
+    expect(homeHtml).toContain('class="fs-subpages"><a class="fs-subcard" href="/docs/welcome-note.html"');
+    expect(homeHtml).not.toContain('class="doc-pager"');
+
+    // 普通文档页：顶部首页不高亮、<ul> 无重复首页节点、docPager 不把首页链作上一篇
+    const childHtml = renderDocPage(homeChild, allDocs, docsConfig);
+    const childLeft = childHtml.split('<aside class="wiki-left"')[1]!.split('</aside>')[0]!;
+    const childUl = childLeft.split('<nav class="wiki-tree"')[1]!.split('<ul>').slice(1).join('<ul>');
+    const pager = childHtml.split('<nav class="doc-pager"')[1]!.split('</nav>')[0]!;
+    expect(childLeft).toContain('class="wiki-tree__home" href="/docs/index.html"');
+    expect(childLeft).not.toContain('class="wiki-tree__home is-active"');
+    expect(childUl).not.toContain('href="/docs/index.html"');
+    expect(childUl).toContain('href="/docs/welcome-note.html" aria-current="page"');
+    expect(pager).not.toContain('/docs/index.html');
+    expect(pager).toContain('><span></span><a class="doc-pager__link doc-pager__link--next" href="/docs/sdk-api.html"');
+  });
+
+  it('hoists children and highlights home entry when root Doc/index.md is mounted on root.doc', () => {
+    const rootIndex = docNote({
+      slug: 'index',
+      title: '知识库首页',
+      source_path: 'Doc/index.md',
+      body_html: '<div class="fs-subpages-slot" data-wiki-subpages="1"></div>',
+    });
+    const devDoc = docNote({ slug: 'dev-guide', title: '开发指南', source_path: 'Doc/dev-center/guide.md' });
+    const apiDoc = docNote({ slug: 'api-doc', title: 'API 文档', source_path: 'Doc/API/ref.md' });
+    const html = renderDocPage(rootIndex, [rootIndex, devDoc, apiDoc], docsConfig);
+    const left = html.split('<aside class="wiki-left"')[1]!.split('</aside>')[0]!;
+    const navUl = left.split('<nav class="wiki-tree"')[1]!.split('<ul>').slice(1).join('<ul>');
+
+    expect(left).toContain('class="wiki-tree__home is-active" href="/docs/index.html" aria-current="page"');
+    expect(navUl).not.toContain('href="/docs/index.html"');
+    expect(navUl).toContain('<li class="wiki-node is-open"><div class="wiki-node__row"><button type="button" class="wiki-node__caret" data-toggle-node aria-label="dev-center" aria-expanded="true">▸</button>');
+    expect(navUl).toContain('<li class="wiki-node is-open"><div class="wiki-node__row"><button type="button" class="wiki-node__caret" data-toggle-node aria-label="API" aria-expanded="true">▸</button>');
+    expect(html).toContain('class="fs-subcard" href="/docs/dev-guide.html"');
+    expect(html).not.toContain('class="doc-pager"');
+  });
 });

@@ -109,8 +109,9 @@ pipeline {
               "${IMAGE_ROOT}:sha-${SHA}" >/dev/null
 
             local ready=0
+            local body=""
             for i in $(seq 1 30); do
-              if curl -fsS --max-time 3 "http://127.0.0.1:${port}/api/health" | grep -q '"ok":true'; then
+              if body=$(curl -fsS --max-time 3 "http://127.0.0.1:${port}/api/health" 2>/dev/null) && grep -Fq '"ok":true' <<<"${body}"; then
                 ready=1
                 break
               fi
@@ -123,13 +124,16 @@ pipeline {
               exit 1
             fi
 
-            curl -fsS --max-time 5 -H "Host: ${blog_host}" "http://127.0.0.1:${port}/" | grep -q '<link rel="canonical" href="https://'"${blog_host}"'/">'
+            body=$(curl -fsS --max-time 5 -H "Host: ${blog_host}" "http://127.0.0.1:${port}/")
+            grep -Fq '<link rel="canonical" href="https://'"${blog_host}"'/">' <<<"${body}"
             for wh in "${wiki_host}" "${docs_host}" "${doc_host}"; do
-              curl -fsS --max-time 5 -H "Host: ${wh}" "http://127.0.0.1:${port}/" | grep -q '<link rel="canonical" href="https://'"${wiki_host}"'/docs/index.html">'
+              body=$(curl -fsS --max-time 5 -H "Host: ${wh}" "http://127.0.0.1:${port}/")
+              grep -Fq '<link rel="canonical" href="https://'"${wiki_host}"'/docs/index.html">' <<<"${body}"
             done
             curl -fsS --max-time 5 -H "Host: ${blog_host}" "http://127.0.0.1:${port}/llms.txt" >/dev/null
             curl -fsS --max-time 5 -H "Host: ${blog_host}" "http://127.0.0.1:${port}/docs/index.md" >/dev/null
-            curl -fsS --max-time 5 -H "Host: ${blog_host}" "http://127.0.0.1:${port}/api/search?q=Lumio&section=docs" | grep -q '"hits":'
+            body=$(curl -fsS --max-time 5 -H "Host: ${blog_host}" "http://127.0.0.1:${port}/api/search?q=Lumio&section=docs")
+            grep -Fq '"hits":' <<<"${body}"
 
             docker rm -f "${cname}" >/dev/null 2>&1 || true
             echo "preflight-ok ${profile} (${blog_host} + ${wiki_host}/${docs_host}/${doc_host})"

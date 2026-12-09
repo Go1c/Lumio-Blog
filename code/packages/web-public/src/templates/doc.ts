@@ -274,7 +274,7 @@ export function renderDocsIndex(docs: DocNote[], config: SiteConfig, tree = buil
     ${renderInlineSubscribeCard(config, 'wiki-index')}`;
   const markdownAlternate = `<link rel="alternate" type="text/markdown" href="${prefix()}/docs/index.md" title="${esc(title)} (Markdown)">`;
   return layout({ title: `${title} · ${config.site.title}`, description: truncateDescription(description),
-    config, path, active: 'docs', extraHead: markdownAlternate, ...canonicalOptions(config), body: wikiShell(config, title, tree, [], article, headings),
+    config, path, active: 'docs', extraHead: markdownAlternate, ...canonicalOptions(config), body: wikiShell(config, title, tree, [], article, headings, true),
     jsonLd: collectionEntities({ config, path, name: title, description, order: 'ascending',
       items: sorted.map(d => ({ title: d.title, path: '/docs/' + encodedSlug(d) + '.html' })) }) });
 }
@@ -282,7 +282,7 @@ export function renderDocsIndex(docs: DocNote[], config: SiteConfig, tree = buil
 function docPager(tree: DocTreeNode[], currentSlug: string): string {
   const docs: DocNote[] = [];
   function visit(node: DocTreeNode) {
-    if (node.doc) docs.push(node.doc);
+    if (node.doc && publicSlug(node.doc) !== 'index') docs.push(node.doc);
     node.children.forEach(visit);
   }
   tree.forEach(visit);
@@ -297,6 +297,7 @@ function docPager(tree: DocTreeNode[], currentSlug: string): string {
 export function renderDocPage(doc: DocNote, allDocs: DocNote[], config: SiteConfig, opts: DocRenderOptions = {}): string {
   const tree = opts.tree ?? buildDocTree(allDocs, config);
   const branch = treeBranch(tree, doc.slug);
+  const isIndex = publicSlug(doc) === 'index';
   const docsTitle = docsTitleOf(config);
   const iso = isoDate(doc);
   const tags = opts.byTag ? tagsForSlug(opts.byTag, doc.slug) : [];
@@ -319,7 +320,7 @@ export function renderDocPage(doc: DocNote, allDocs: DocNote[], config: SiteConf
     ${renderRelatedBridge(doc, opts.blogNotes ?? [], 'posts', opts.byTag, opts.linkedSlugs)}
     ${renderInlineSubscribeCard(config, 'wiki')}${docPager(tree, doc.slug)}`;
   const body = `<div class="wiki-progress" role="progressbar" aria-label="${msg('progress')}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i></i></div>
-    ${wikiShell(config, docsTitle, tree, branch, article, outline.headings)}
+    ${wikiShell(config, docsTitle, tree, branch, article, outline.headings, isIndex)}
     <dialog class="lumio-dialog wiki-lightbox" aria-label="${msg('zoomImage')}"><button type="button" class="icon-btn" data-close-dialog aria-label="${msg('dismiss')}">×</button><img alt=""></dialog>`;
 
   const noindex = doc.visibility !== 'public' || (doc.seo_indexable ?? 1) === 0;

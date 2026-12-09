@@ -112,6 +112,24 @@ export function treeBranch(nodes: readonly DocTreeNode[], slug: string): DocTree
   return [];
 }
 
+/**
+ * 过滤掉 publicSlug === 'index' 的首页节点（兼容 Doc/home.md 设 url_slug: 'index'
+ * 以及根目录 Doc/index.md 挂载在 root.doc 两种写法）；若首页节点下挂有子节点，保留并提升到当前层。
+ */
+export function stripIndexNodes(nodes: readonly DocTreeNode[]): DocTreeNode[] {
+  const out: DocTreeNode[] = [];
+  for (const node of nodes) {
+    const children = stripIndexNodes(node.children);
+    if (node.doc && publicSlug(node.doc) === 'index') {
+      out.push(...children);
+    } else {
+      const same = children.length === node.children.length && children.every((c, i) => c === node.children[i]);
+      out.push(same ? node : { ...node, children });
+    }
+  }
+  return out;
+}
+
 export function docHref(doc: DocNote) { return prefix() + '/docs/' + encodedSlug(doc) + '.html'; }
 
 export function treeHtml(nodes: readonly DocTreeNode[], branch: readonly DocTreeNode[], autoOpenRoot = false): string {
