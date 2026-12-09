@@ -1658,7 +1658,7 @@ body.ui-public.lumio-public::after { top: 14px; right: 14px; transform: scaleX(-
   padding: 1px 6px;
   color: var(--primary-d);
 }
-.toc { position: sticky; top: 22px; }
+.toc { position: sticky; top: 22px; z-index: 2; }
 .toc__list { display: flex; flex-direction: column; gap: 2px; }
 .toc__link {
   font-family: var(--font-zh);
@@ -1945,6 +1945,8 @@ mark.hl { background: #FFEFC9; color: #B26B16; border-radius: 3px; padding: 0 2p
   flex-direction: column;
   gap: 16px;
 }
+.post-rail > .side-card { margin-bottom: 0; }
+.post-rail .toc { position: static; }
 .post-panel { padding: 18px; }
 .post-panel__title {
   font-family: var(--font-zh);

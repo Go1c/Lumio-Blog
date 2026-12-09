@@ -512,6 +512,15 @@ describe('composeStyles', () => {
     expect(styles).toContain('.post-hero__img { width: 100%; height: 100%; object-fit: cover; display: block; }');
     expect(styles).not.toContain('.post-hero__img { display: block; max-width');
   });
+
+  it('prevents nested sticky TOC from colliding with or bleeding behind related article thumbnails', () => {
+    const styles = composeStyles('');
+
+    expect(styles).toContain('.toc { position: sticky; top: 22px; z-index: 2; }');
+    expect(styles).toContain('.post-rail {\n  position: sticky;\n  top: 22px;');
+    expect(styles).toContain('.post-rail > .side-card { margin-bottom: 0; }');
+    expect(styles).toContain('.post-rail .toc { position: static; }');
+  });
 });
 
 const config: SiteConfig = {
