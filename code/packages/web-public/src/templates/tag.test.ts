@@ -81,6 +81,7 @@ describe('renderTagIndex article data', () => {
     );
 
     expect(html).toContain('真实渲染<span class="tag-pill__n">2</span>');
+    expect(html).toContain('class="blog-subnav__item is-active" href="/tags/index.html" aria-current="page">标签</a>');
     expect(html).toContain('#真实渲染 下的文章');
     expect(html).toContain('真实渲染管线笔记');
     expect(html).toContain('href="/posts/render-pipeline.html"');
@@ -107,6 +108,7 @@ describe('renderTagPage indexing threshold (D5)', () => {
     const html = renderTagPage('厚标签', [p1, p2], byTag, config);
 
     expect(html).not.toContain('noindex');
+    expect(html).toContain('class="blog-subnav__item is-active" href="/tags/index.html" aria-current="page">标签</a>');
     expect(html).toContain('href="/posts/p1.html"');
     expect(html).toContain('href="/posts/p2.html"');
   });

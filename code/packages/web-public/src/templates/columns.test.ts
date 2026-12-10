@@ -61,6 +61,7 @@ describe('renderColumns article data', () => {
 
     expect(html).toContain('Rendering');
     expect(html).toContain('AI');
+    expect(html).toContain('class="blog-subnav__item is-active" href="/columns/index.html" aria-current="page">专栏</a>');
     expect(html).toContain('2 个真实专栏');
     expect(html).toContain('真实渲染管线笔记');
     expect(html).toContain('<link rel="canonical" href="https://blog.lumio.games/columns/index.html">');

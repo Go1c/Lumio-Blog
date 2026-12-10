@@ -11,7 +11,7 @@ import { stripHeadingAnchors } from '../partials/wiki-toc.js';
 import { type Neighborhood } from '../partials/backlinks-graph.js';
 import { isMarkdownNote } from '../geo-outputs.js';
 import { blogPostingEntity, breadcrumbEntity, type CrumbItem } from '../partials/jsonld.js';
-import { buildLumioArticles } from './lumio-design.js';
+import { buildLumioArticles, renderBlogSubnav } from './lumio-design.js';
 
 export interface PostData {
   note: NoteRow;
@@ -144,14 +144,17 @@ export function renderPost(data: PostData, config: SiteConfig): string {
         <div class="layout layout--post layout--hub">
           ${renderHubRail(getPlatformGames())}
           <article class="post-article">
-            <nav class="crumb" aria-label="${msg('breadcrumbs')}">
-              <a href="${prefix()}/">${msg('home')}</a>
-              <span class="crumb__sep">/</span>
-              <a href="${prefix()}/articles/index.html">${msg('articles')}</a>
-              ${tagCrumb}
-              <span class="crumb__sep">/</span>
-              <span class="crumb__cur">${esc(note.title)}</span>
-            </nav>
+            <div class="blog-top-bar">
+              <nav class="crumb" aria-label="${msg('breadcrumbs')}">
+                <a href="${prefix()}/">${msg('home')}</a>
+                <span class="crumb__sep">/</span>
+                <a href="${prefix()}/articles/index.html">${msg('articles')}</a>
+                ${tagCrumb}
+                <span class="crumb__sep">/</span>
+                <span class="crumb__cur">${esc(note.title)}</span>
+              </nav>
+              ${renderBlogSubnav('articles')}
+            </div>
             <h1 class="post-title">${esc(note.title)}</h1>
             <div class="post-tags">
               ${tagLinks || `<span class="tag-inline">${esc(primaryTag)}</span>`}

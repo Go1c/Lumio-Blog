@@ -573,6 +573,14 @@ describe('composeStyles', () => {
     expect(css).toContain('padding-right: 78px');
     expect(css).toContain('max-width: clamp(920px, 62vw, 1360px)');
     expect(css).toContain('@media (min-width: 2400px)');
+    expect(css).toContain('height: 68px;');
+    expect(css).toContain('grid-template-columns: minmax(max-content, 1fr) minmax(200px, 380px) minmax(max-content, 1fr);');
+    expect(css).toContain('.nav__tab.is-active::after {');
+    expect(css).toContain('height: 3px;');
+    expect(css).toContain('.nav__official-panel {');
+    expect(css).toContain('.blog-subnav {');
+    expect(css).toContain('.wiki-studio-bar {');
+    expect(css).toContain('.drawer-module-switch {');
   });
 
   it('keeps Lumio text tokens scoped after global dark-mode fallback', () => {

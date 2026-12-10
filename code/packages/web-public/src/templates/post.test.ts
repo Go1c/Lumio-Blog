@@ -73,7 +73,10 @@ describe('renderPost Lumio layout', () => {
     expect(html).toContain('<h2 id="intro">Intro</h2><p>Body</p>');
     expect(html).toContain('href="/tags/Unity.html"');
     expect(html).toContain('href="/posts/related.html"');
-    expect(html).toContain('aria-current="page">文章</a>');
+    expect(html).toContain('class="nav__tab is-active" data-nav-tab="blog" href="/" aria-current="page">📝 技术博客</a>');
+    expect(html).toContain('class="blog-subnav"');
+    expect(html).toContain('class="blog-subnav__item is-active" href="/articles/index.html" aria-current="page">全部文章</a>');
+    expect(html.match(/<nav class="ui-public__nav nav"[\s\S]*?<\/nav>/)?.[0]).not.toContain('nav__links');
     expect(html).not.toContain('class="page-head post-head"');
     expect(html).not.toContain('class="post-layout"');
     expect(html).not.toContain('wsa-post__grid');

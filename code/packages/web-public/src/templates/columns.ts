@@ -26,6 +26,7 @@ export function renderColumns(
     'Columns',
     msg('series'),
     msg('seriesDesc'),
+    'columns',
   );
   const ads = renderColumnAds(config);
   const columns = groupByTopFolder(posts, config);

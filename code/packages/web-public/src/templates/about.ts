@@ -36,7 +36,7 @@ export function renderAbout(config: SiteConfig, stats?: AboutStats): string {
     .map((item) => `<div class="stat"><div class="stat__n">${esc(item.value)}</div><div class="stat__l">${esc(item.label)}</div></div>`)
     .join('');
   const body = `
-    ${renderPageHead('About', msg('aboutLumio'), msg('aboutDesc'))}
+    ${renderPageHead('About', msg('aboutLumio'), msg('aboutDesc'), 'about')}
     <main class="page">
       <p class="about-lead">
         ${msg('aboutLead')}

@@ -9,6 +9,7 @@ import {
   type TagPill,
   renderArticleCard,
   renderArticleRow,
+  renderBlogSubnav,
   renderEmptyState,
   renderPageHead,
   renderTagCloudPills,
@@ -34,7 +35,7 @@ export function renderTagIndex(byTag: Map<string, NoteRow[]>, config: SiteConfig
 
   if (tags.length === 0) {
     const body = `
-    ${renderPageHead('Tags', msg('tags'), msg('tagsDesc'))}
+    ${renderPageHead('Tags', msg('tags'), msg('tagsDesc'), 'tags')}
     <main class="page">
       ${renderEmptyState(msg('noPublicTags'), msg('publishTags'))}
     </main>`;
@@ -58,7 +59,7 @@ export function renderTagIndex(byTag: Map<string, NoteRow[]>, config: SiteConfig
   const topArticles = buildLumioArticles(sortTagNotes(topTagNotes), byTag, config).slice(0, 4);
   const cards = topArticles.map((article) => renderArticleCard(article)).join('');
   const body = `
-    ${renderPageHead('Tags', msg('tags'), msg('tagsDesc'))}
+    ${renderPageHead('Tags', msg('tags'), msg('tagsDesc'), 'tags')}
     <main class="page">
       <h2 class="section-title">${msg('hotTags')}</h2>
       <div class="tagcloud" aria-label="${msg('allTags')}">${tagItems}</div>
@@ -137,13 +138,16 @@ export function renderTagPage(
 
   const body = `
     <main class="page">
-      <nav class="crumb" aria-label="${msg('breadcrumbs')}">
-        <a href="${prefix()}/">${msg('home')}</a>
-        <span class="crumb__sep">/</span>
-        <a href="${prefix()}/tags/index.html">${msg('tags')}</a>
-        <span class="crumb__sep">/</span>
-        <span class="crumb__cur">${esc(tag)}</span>
-      </nav>
+      <div class="blog-top-bar">
+        <nav class="crumb" aria-label="${msg('breadcrumbs')}">
+          <a href="${prefix()}/">${msg('home')}</a>
+          <span class="crumb__sep">/</span>
+          <a href="${prefix()}/tags/index.html">${msg('tags')}</a>
+          <span class="crumb__sep">/</span>
+          <span class="crumb__cur">${esc(tag)}</span>
+        </nav>
+        ${renderBlogSubnav('tags')}
+      </div>
 
       <div class="layout">
         <div>

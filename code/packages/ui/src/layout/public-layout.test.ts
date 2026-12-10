@@ -14,23 +14,35 @@ const config = {
 
 describe('publicLayout SEO metadata', () => {
   it.each([
-    ['en', 'Tech Blog', 'Wiki', 'Search Wiki &amp; Blog…'],
-    ['zh-CN', '技术博客', '知识库', '搜索知识库与博客…'],
-    ['ja', '技術ブログ', 'ナレッジベース', 'Wiki・ブログを検索…'],
-    ['ko', '기술 블로그', '위키', '위키 및 블로그 검색…'],
-  ])('renders the localized Wiki header, tab destinations and search fallback in %s', (lang, blog, wiki, hint) => {
+    ['en', 'Tech Blog', 'Wiki', 'Search Wiki &amp; Blog…', 'https://lumio.games', 'Games Home', 'Live Lobby', 'Leaderboard'],
+    ['zh-CN', '技术博客', '知识库', '搜索知识库与博客…', 'https://lumiogames.cn', '游戏首页', '联机大厅', '排行榜'],
+    ['ja', '技術ブログ', 'ナレッジベース', 'Wiki・ブログを検索…', 'https://lumio.games', 'ゲームホーム', 'オンラインロビー', 'ランキング'],
+    ['ko', '기술 블로그', '위키', '위키 및 블로그 검색…', 'https://lumio.games', '게임 홈', '멀티플레이 로비', '리더보드'],
+  ])('renders the three-column Wiki header, tab order, official dropdown, and search fallback in %s', (lang, blog, wiki, hint, platform, gamesHome, liveLobby, leaderboard) => {
     const html = publicLayout({ title: 'Wiki', description: '', body: '', active: 'docs', path: '/docs/index.html',
       canonicalOrigin: 'https://wiki.example', config: { ...config, site: { ...config.site, language: lang },
         activeLocale: lang, i18n: { default_locale: 'default', locales: {
           default: { label: 'Default', html_lang: 'en', og_locale: 'en_US', path_prefix: '', content_lang: 'en' },
           [lang]: { label: 'Language name', html_lang: lang, og_locale: lang, path_prefix: '/localized', content_lang: lang },
         } } } });
+    const nav = html.match(/<nav class="ui-public__nav nav"[\s\S]*?<\/nav>/)?.[0] ?? '';
     expect(html).toContain('<link rel="canonical" href="https://wiki.example/localized/docs/index.html">');
-    expect(html).toContain('class="nav__tab" href="/localized/" role="tab" aria-selected="false">📝 ' + blog);
-    expect(html).toContain('class="nav__tab is-active" href="/localized/docs/index.html" role="tab" aria-selected="true">📘 ' + wiki);
-    expect(html).toContain('class="search search-trigger" action="/localized/search/index.html"');
-    expect(html).toContain('placeholder="' + hint + '"');
-    expect(html).toContain('<kbd class="search-trigger__kbd" aria-hidden="true">⌘K</kbd>');
+    expect(nav).toContain(`href="${platform}/" class="ui-public__brand brand"`);
+    expect(nav).toContain('<span class="nav__sep" aria-hidden="true">/</span>');
+    const wikiTab = 'class="nav__tab is-active" data-nav-tab="wiki" href="/localized/docs/index.html" aria-current="page">📘 ' + wiki;
+    const blogTab = 'class="nav__tab" data-nav-tab="blog" href="/localized/">📝 ' + blog;
+    expect(nav).toContain(wikiTab);
+    expect(nav).toContain(blogTab);
+    expect(nav.indexOf(wikiTab)).toBeLessThan(nav.indexOf(blogTab));
+    expect(nav).not.toContain('nav__links');
+    expect(nav).toContain('class="search search-trigger" action="/localized/search/index.html"');
+    expect(nav).toContain('placeholder="' + hint + '"');
+    expect(nav).toContain('<kbd class="search-trigger__kbd" aria-hidden="true">⌘K</kbd>');
+    expect(nav).toContain(`href="${platform}/" target="_blank" rel="noopener"`);
+    expect(nav).toContain(`href="${platform}/rank?section=live" target="_blank" rel="noopener"><span aria-hidden="true">⚡</span><span>${liveLobby}</span>`);
+    expect(nav).toContain(`href="${platform}/rank" target="_blank" rel="noopener"><span aria-hidden="true">🏆</span><span>${leaderboard}</span>`);
+    expect(nav).toContain(`<span>${gamesHome}</span>`);
+    expect(nav).toContain(`href="${platform}/studio/"`);
     const summary = html.match(/<summary ([^>]+)>(.*?)<\/summary>/s);
     expect(summary?.[1]).toMatch(/aria-label="[^"]*Language name".*title="[^"]*Language name"/);
     expect(summary?.[2]).toMatch(/^<svg class="language-menu__globe"[^>]*>.*<\/svg>$/);
@@ -232,7 +244,7 @@ describe('publicLayout SEO metadata', () => {
     expect(html).not.toContain('href="/cli/index.html"');
   });
 
-  it('includes the developer docs entry in top navigation and marks it active when active=docs', () => {
+  it('marks the Wiki tab active when active=docs and omits blog category links from the global topbar', () => {
     const html = publicLayout({
       title: '开发者文档 · Lumio Blog',
       description: 'Docs',
@@ -242,7 +254,12 @@ describe('publicLayout SEO metadata', () => {
       active: 'docs',
     });
 
-    expect(html).toContain('href="/docs/index.html"');
-    expect(html).toContain('class="ui-public__nav-link nav__link is-active" href="/docs/index.html" aria-current="page">文档</a>');
+    const nav = html.match(/<nav class="ui-public__nav nav"[\s\S]*?<\/nav>/)?.[0] ?? '';
+    expect(nav).toContain('class="nav__tab is-active" data-nav-tab="wiki" href="/docs/index.html" aria-current="page">📘 知识库</a>');
+    expect(nav).toContain('class="nav__tab" data-nav-tab="blog" href="/">📝 技术博客</a>');
+    expect(nav).not.toContain('nav__links');
+    expect(nav).not.toContain('/columns/index.html');
+    expect(nav).not.toContain('/tags/index.html');
+    expect(nav).not.toContain('/about.html');
   });
 });

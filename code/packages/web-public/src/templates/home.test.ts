@@ -143,6 +143,12 @@ describe('renderHome brand polish', () => {
 
     expect(html).not.toContain('(0)');
     expect(html).toContain('href="/articles/index.html"');
+    expect(html).toContain('class="blog-subnav"');
+    expect(html).toContain('class="blog-subnav__item" href="/articles/index.html">全部文章</a>');
+    expect(html).toContain('class="blog-subnav__item" href="/columns/index.html">专栏</a>');
+    expect(html).toContain('class="blog-subnav__item" href="/tags/index.html">标签</a>');
+    expect(html).toContain('class="blog-subnav__item" href="/about.html">关于</a>');
+    expect(html.match(/<nav class="ui-public__nav nav"[\s\S]*?<\/nav>/)?.[0]).not.toContain('nav__links');
   });
 
   it('does not render a demo sponsored carousel when no home ads are configured', () => {

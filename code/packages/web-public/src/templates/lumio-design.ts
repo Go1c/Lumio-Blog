@@ -93,13 +93,39 @@ export function categoryCounts(articles: LumioArticle[]): Array<{ name: string; 
   return [...ordered, ...extras].map((name) => ({ name, count: counts.get(name) ?? 0 }));
 }
 
-export function renderPageHead(eyebrow: string, title: string, sub: string): string {
+export type BlogSection = 'home' | 'articles' | 'columns' | 'tags' | 'about';
+
+export function renderBlogSubnav(active?: BlogSection): string {
+  const items: Array<{ id: Exclude<BlogSection, 'home'>; label: string; href: string }> = [
+    { id: 'articles', label: msg('allArticles'), href: '/articles/index.html' },
+    { id: 'columns', label: msg('columns'), href: '/columns/index.html' },
+    { id: 'tags', label: msg('tags'), href: '/tags/index.html' },
+    { id: 'about', label: msg('about'), href: '/about.html' },
+  ];
+  const links = items
+    .map((item) => {
+      const isCurrent = active === item.id;
+      return `<a class="blog-subnav__item${isCurrent ? ' is-active' : ''}" href="${prefix()}${item.href}"${isCurrent ? ' aria-current="page"' : ''}>${esc(item.label)}</a>`;
+    })
+    .join('');
+  return `<nav class="blog-subnav" aria-label="${msg('blogSections')}">${links}</nav>`;
+}
+
+export function renderPageHead(
+  eyebrow: string,
+  title: string,
+  sub: string,
+  activeSection?: BlogSection,
+): string {
   return `
     <header class="page-head">
       <div class="page-head__grid" aria-hidden="true"></div>
-      <div class="page-head__eyebrow">${esc(eyebrow)}</div>
-      <h1 class="page-head__title">${esc(title)}</h1>
-      <p class="page-head__sub">${esc(sub)}</p>
+      <div class="page-head__inner">
+        <div class="page-head__eyebrow">${esc(eyebrow)}</div>
+        <h1 class="page-head__title">${esc(title)}</h1>
+        <p class="page-head__sub">${esc(sub)}</p>
+        ${activeSection ? renderBlogSubnav(activeSection) : ''}
+      </div>
     </header>`;
 }
 

@@ -30,7 +30,7 @@ export function renderArticles(
 
   if (!hasPosts) {
     const body = `
-    ${renderPageHead('All Articles', msg('articles'), msg('articlesDesc'))}
+    ${renderPageHead('All Articles', msg('articles'), msg('articlesDesc'), 'articles')}
     <main class="page">
       ${renderEmptyState()}
     </main>`;
@@ -62,7 +62,7 @@ export function renderArticles(
     .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, 'zh-Hans-CN'));
 
   const body = `
-    ${renderPageHead('All Articles', msg('articles'), msg('articlesDesc'))}
+    ${renderPageHead('All Articles', msg('articles'), msg('articlesDesc'), 'articles')}
     <main class="page">
       <div class="layout">
         <div>

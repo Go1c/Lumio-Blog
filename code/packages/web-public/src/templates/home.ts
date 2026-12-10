@@ -7,6 +7,7 @@ import {
   buildLumioArticles,
   renderAdSlot,
   renderArticleCard,
+  renderBlogSubnav,
 } from './lumio-design.js';
 
 export interface FolderEntry {
@@ -64,7 +65,10 @@ export function renderHome(data: HomeData, config: SiteConfig): string {
 
       <main class="content">
         <div class="sec-head sec-head--home">
-          <h2 class="sec-title">${msg('latest')}</h2>
+          <div class="sec-head__lead">
+            <h2 class="sec-title">${msg('latest')}</h2>
+            ${renderBlogSubnav('home')}
+          </div>
           <div class="sec-head__actions">
             ${quickTags}
             <a class="sec-more" href="${prefix()}/articles/index.html">${msg('viewAll')}

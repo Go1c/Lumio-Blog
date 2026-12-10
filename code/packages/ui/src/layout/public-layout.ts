@@ -175,11 +175,9 @@ export function publicLayout(o: PublicLayoutOpts): string {
   // noindex 页面不该被引擎收录,也就没必要喂结构化数据。
   const jsonLd = isNoindex ? '' : jsonLdScript(o.jsonLd ?? []);
   const articleTags = articleMetaTags(o.article);
-  const brand = o.config.site.title || 'Lumio';
   const wiki = o.active === 'docs';
-  const secondaryLinks = navItems(msg).filter((link) => link.id !== 'docs' || wiki);
   const footerLinks = [
-    ...secondaryLinks.filter((link) => link.id !== 'docs'),
+    ...navItems(msg).filter((link) => link.id !== 'docs'),
     { href: links.platform + '/', label: msg('gamesSite') },
     ...(links.community ? [{ href: links.community, label: 'Discord' }] : []),
     ...(o.config.features?.graph === false ? [] : [{ href: '/graph/index.html', label: msg('graph') }]),
@@ -242,32 +240,45 @@ export function publicLayout(o: PublicLayoutOpts): string {
   ${navigation.banner}
   <div class="shell">
     <nav class="ui-public__nav nav" aria-label="${msg('mainNav')}" data-module="${wiki ? 'docs' : 'blog'}">
-      <a href="${prefix}/" class="ui-public__brand brand" aria-label="${escHtml(brand)} ${msg('home')}">
-        ${BRAND_MARK_SVG}
-        <span class="lumio-word">Lumio<small>GAMES</small></span>
-      </a>
-      <div class="nav__module-tabs" role="tablist" aria-label="${msg('mainNav')}">
-        <a class="nav__tab${wiki ? '' : ' is-active'}" href="${prefix}/" role="tab" aria-selected="${!wiki}">📝 ${msg('techBlog')}</a>
-        <a class="nav__tab${wiki ? ' is-active' : ''}" href="${prefix}/docs/index.html" role="tab" aria-selected="${wiki}">📘 ${msg('wikiTab')}</a>
+      <div class="nav__left">
+        <a href="${escHtml(links.platform)}/" class="ui-public__brand brand" aria-label="${escHtml(msg('gamesSite'))}">
+          ${BRAND_MARK_SVG}
+          <span class="lumio-word">Lumio<small>GAMES</small></span>
+        </a>
+        <span class="nav__sep" aria-hidden="true">/</span>
+        <div class="nav__module-tabs">
+          <a class="nav__tab${wiki ? ' is-active' : ''}" data-nav-tab="wiki" href="${prefix}/docs/index.html"${wiki ? ' aria-current="page"' : ''}>📘 ${msg('wikiTab')}</a>
+          <a class="nav__tab${wiki ? '' : ' is-active'}" data-nav-tab="blog" href="${prefix}/"${!wiki ? ' aria-current="page"' : ''}>📝 ${msg('techBlog')}</a>
+        </div>
       </div>
-      <ul class="ui-public__nav-list nav__links">
-        ${secondaryLinks.map((it) => `<li><a class="ui-public__nav-link nav__link${o.active === it.id ? ' is-active' : ''}" href="${prefix}${it.href}"${o.active === it.id ? ' aria-current="page"' : ''}>${it.label}</a></li>`).join('\n        ')}
-      </ul>
-      <div class="nav__spacer"></div>
-      <form class="search search-trigger" action="${prefix}/search/index.html" role="search">
-        <button type="submit" class="search-trigger__open" aria-label="${escHtml(msg('searchBothHint'))}">
-        <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="7" cy="7" r="4.5"></circle><path d="m10.5 10.5 3 3"></path></svg>
+      <div class="nav__center">
+        <form class="search search-trigger" action="${prefix}/search/index.html" role="search">
+          <button type="submit" class="search-trigger__open" aria-label="${escHtml(msg('searchBothHint'))}">
+          <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="7" cy="7" r="4.5"></circle><path d="m10.5 10.5 3 3"></path></svg>
+          </button>
+          <input type="search" name="q" placeholder="${escHtml(msg('searchBothHint'))}" aria-label="${escHtml(msg('searchBothHint'))}">
+          <kbd class="search-trigger__kbd" aria-hidden="true">⌘K</kbd>
+        </form>
+      </div>
+      <div class="nav__right">
+        <div class="nav__official" data-official-menu>
+          <a class="nav__official-link" href="${escHtml(links.platform)}/" target="_blank" rel="noopener">${msg('official')}</a>
+          <button type="button" class="nav__official-toggle" data-official-toggle aria-label="${escHtml(msg('officialMenu'))}" aria-haspopup="menu" aria-expanded="false">
+            <svg class="nav__caret" width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4.5 6 7.5 9 4.5"/></svg>
+          </button>
+          <div class="nav__official-panel" role="menu">
+            <a class="nav__official-item" role="menuitem" href="${escHtml(links.platform)}/" target="_blank" rel="noopener"><span aria-hidden="true">🎮</span><span>${msg('gamesHome')}</span></a>
+            <a class="nav__official-item" role="menuitem" href="${escHtml(links.platform)}/rank?section=live" target="_blank" rel="noopener"><span aria-hidden="true">⚡</span><span>${msg('liveLobby')}</span></a>
+            <a class="nav__official-item" role="menuitem" href="${escHtml(links.platform)}/rank" target="_blank" rel="noopener"><span aria-hidden="true">🏆</span><span>${msg('leaderboard')}</span></a>
+          </div>
+        </div>
+        <a class="nav__studio" href="${escHtml(links.studio)}" target="_blank" rel="noopener">${msg('studio')}<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg></a>
+        ${navigation.switcher}
+        <button type="button" class="icon-btn" id="ui-theme-toggle" aria-label="${msg('toggleTheme')}">
+          <svg class="theme-icon theme-icon--moon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"/></svg>
+          <svg class="theme-icon theme-icon--sun" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="3"></circle><path d="M8 1.5V3M8 13v1.5M1.5 8H3M13 8h1.5M3.4 3.4l1 1M11.6 11.6l1 1M3.4 12.6l1-1M11.6 4.4l1-1"></path></svg>
         </button>
-        <input type="search" name="q" placeholder="${escHtml(msg('searchBothHint'))}" aria-label="${escHtml(msg('searchBothHint'))}">
-        <kbd class="search-trigger__kbd" aria-hidden="true">⌘K</kbd>
-      </form>
-      <a class="nav__ext-link" href="${escHtml(links.platform)}/" target="_blank" rel="noopener">${msg('official')}</a>
-      <a class="nav__studio" href="${escHtml(links.studio)}" target="_blank" rel="noopener">${msg('studio')}<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg></a>
-      ${navigation.switcher}
-      <button type="button" class="icon-btn" id="ui-theme-toggle" aria-label="${msg('toggleTheme')}">
-        <svg class="theme-icon theme-icon--moon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"/></svg>
-        <svg class="theme-icon theme-icon--sun" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="3"></circle><path d="M8 1.5V3M8 13v1.5M1.5 8H3M13 8h1.5M3.4 3.4l1 1M11.6 11.6l1 1M3.4 12.6l1-1M11.6 4.4l1-1"></path></svg>
-      </button>
+      </div>
     </nav>
     <main id="main-content" class="ui-public__main" role="main">${o.body}</main>
     <footer class="ui-public__footer" role="contentinfo">
@@ -280,10 +291,31 @@ export function publicLayout(o: PublicLayoutOpts): string {
   ${o.afterShell ?? ''}
   <script>
     (function(){
+      function closeOfficial(){
+        var openOfficial = document.querySelector && document.querySelector('[data-official-menu].is-open');
+        if (!openOfficial) return;
+        openOfficial.classList.remove('is-open');
+        var toggle = openOfficial.querySelector && openOfficial.querySelector('[data-official-toggle]');
+        if (toggle) toggle.setAttribute('aria-expanded', 'false');
+      }
       document.addEventListener('click', function(event){
         var openMenu = document.querySelector && document.querySelector('details.language-menu[open]');
         if (openMenu && (!event.target || !event.target.closest || !event.target.closest('details.language-menu'))) {
           openMenu.removeAttribute('open');
+        }
+        var openOfficial = document.querySelector && document.querySelector('[data-official-menu].is-open');
+        if (openOfficial && (!event.target || !event.target.closest || !event.target.closest('[data-official-menu]'))) {
+          closeOfficial();
+        }
+        var officialBtn = event.target && event.target.closest && event.target.closest('[data-official-toggle]');
+        if (officialBtn && officialBtn.hasAttribute && officialBtn.hasAttribute('data-official-toggle')) {
+          var box = officialBtn.closest('[data-official-menu]');
+          if (box) {
+            var nextOpen = !box.classList.contains('is-open');
+            box.classList.toggle('is-open', nextOpen);
+            officialBtn.setAttribute('aria-expanded', nextOpen ? 'true' : 'false');
+          }
+          return;
         }
         var a = event.target && event.target.closest && event.target.closest('a[data-language]');
         if (!a) return;
@@ -298,6 +330,7 @@ export function publicLayout(o: PublicLayoutOpts): string {
         if (event.key !== 'Escape') return;
         var openMenu = document.querySelector && document.querySelector('details.language-menu[open]');
         if (openMenu) openMenu.removeAttribute('open');
+        closeOfficial();
       });
       var btn=document.getElementById('ui-theme-toggle');
       if(!btn) return;

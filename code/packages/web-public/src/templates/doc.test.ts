@@ -127,7 +127,8 @@ describe('renderDocsIndex', () => {
 
     expect((html.match(/<h1[\s>]/g) ?? []).length).toBe(1);
     expect(html).toContain('<link rel="canonical" href="https://blog.lumiogames.cn/docs/index.html">');
-    expect(html).toContain('aria-current="page">文档</a>');
+    expect(html).toContain('class="nav__tab is-active" data-nav-tab="wiki" href="/docs/index.html" aria-current="page">📘 知识库</a>');
+    expect(html.match(/<nav class="ui-public__nav nav"[\s\S]*?<\/nav>/)?.[0]).not.toContain('nav__links');
     expect(html.indexOf('快速开始')).toBeLessThan(html.indexOf('@lumiogames/sdk 开发参考'));
     expect(html).toContain('href="/docs/lumio-quickstart.html"');
     expect(html).not.toMatch(/<a\b[^>]*href="[^"]*(?:\.md|\/llms\.txt)"/);
@@ -415,14 +416,27 @@ describe('Wiki workspace', () => {
     expect(renderDocPage({ ...leaf, doc_status: status }, docs, config)).toContain(text);
   });
 
-  it('uses the same shell for the index and the article, including the dock, channels, ad and compact studio', () => {
+  it('uses the same streamlined shell for the index and the article, with top-pinned space tree, bottom studio strip, mobile drawer switcher, channels, and ad', () => {
     const custom = { ...docsConfig, docs: { ...docsConfig.docs, channels: { wechat_title: '开发者群', wechat_qr: '/qr.png',
       qq_desc: 'Daily digest', qq_url: 'https://qq.example/join', feishu_url: 'https://feishu.example/join', discord_url: 'https://discord.example/join' },
       promo_ad: { badge: '活动', title: 'Jam', body: 'Build a game', cta_label: 'Enter', cta_href: 'https://jam.example' } } };
     for (const html of [renderDocsIndex(docs, custom), renderDocPage(leaf, docs, custom)]) {
+      const left = html.split('<aside class="wiki-left"')[1]!.split('</aside>')[0]!;
+      const drawer = html.split('<dialog id="wiki-drawer"')[1]!.split('</dialog>')[0]!;
       expect(html).toContain('class="wiki-grid"');
-      expect(html).toContain('class="wiki-space-badge">V');
-      expect(html).toContain('class="hub-card hub-card--compact"');
+      expect(left).toContain('class="wiki-space-badge">V');
+      expect(left).not.toContain('hub-card');
+      expect(left).toContain('class="wiki-studio-bar"');
+      expect(left).toContain('1 分钟免费上架游戏');
+      expect(left.indexOf('class="wiki-space-head"')).toBeLessThan(left.indexOf('class="wiki-filter"'));
+      expect(left.indexOf('class="wiki-tree"')).toBeLessThan(left.indexOf('class="wiki-studio-bar"'));
+      expect(drawer).toContain('class="drawer-module-switch"');
+      expect(drawer).toContain('data-nav-tab="wiki" href="/docs/index.html"');
+      expect(drawer).toContain('data-nav-tab="blog" href="/"');
+      expect(drawer.indexOf('data-nav-tab="wiki"')).toBeLessThan(drawer.indexOf('data-nav-tab="blog"'));
+      expect(drawer).toContain('class="wiki-studio-bar"');
+      expect(drawer).toContain('https://lumiogames.cn/rank?section=live');
+      expect(drawer).not.toContain('hub-card');
       expect(html).toContain('class="wiki-ad-card"');
       expect(html).toContain('class="wiki-ad-card__badge">活动');
       expect(html).toContain('href="https://jam.example/"');

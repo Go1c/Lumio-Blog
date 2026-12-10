@@ -28,6 +28,7 @@ describe('renderAbout stats', () => {
     expect(html).not.toContain('128+');
     expect(html).not.toContain('15k+');
     expect(html).toContain('"@type":"Person"');
+    expect(html).toContain('class="blog-subnav__item is-active" href="/about.html" aria-current="page">关于</a>');
     expect(html).toContain('<link rel="canonical" href="https://blog.lumio.games/about.html">');
   });
 

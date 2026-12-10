@@ -129,6 +129,14 @@ export function mountCodeCopy(root, translate) {
   return count;
 }
 
+export function rewriteWikiHostLinks(root, currentOrigin, script) {
+  if (!script?.dataset?.wikiOrigin || !script.dataset.blogHome) return 0;
+  if (currentOrigin !== script.dataset.wikiOrigin) return 0;
+  const tabs = root.querySelectorAll('[data-nav-tab="blog"]');
+  tabs.forEach(tab => { tab.href = script.dataset.blogHome; });
+  return tabs.length;
+}
+
 function mountWorkspace() {
   const root = document.documentElement;
   const nav = document.querySelector('.ui-public__nav.nav');
@@ -137,12 +145,9 @@ function mountWorkspace() {
   if (window.ResizeObserver) new ResizeObserver(syncHeight).observe(nav);
   else window.addEventListener('resize', syncHeight);
 
-  // The Wiki host serves the Wiki index at /. The Blog tab still leads home.
-  const origins = document.querySelector('script[data-wiki-origin]');
-  if (origins && location.origin === origins.dataset.wikiOrigin) {
-    nav.querySelector('.nav__tab').href = origins.dataset.blogHome;
-    nav.querySelector('.brand').href = origins.dataset.blogHome;
-  }
+  // The Wiki host serves the Wiki index at /. The Tech Blog tabs (topbar + mobile drawer) still lead to the blog home.
+  // The brand logo always points to the main Lumio Games platform homepage and is never rewritten.
+  rewriteWikiHostLinks(document, location.origin, document.querySelector('script[data-wiki-origin]'));
 
   function openDialog(dialog) {
     if (dialog.open) return;

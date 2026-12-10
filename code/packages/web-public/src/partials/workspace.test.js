@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createSearchRequest, highlightParts, mountCodeCopy, resultPath, sectionOf, subscribeEmail } from '../../public/workspace.js';
+import { createSearchRequest, highlightParts, mountCodeCopy, resultPath, rewriteWikiHostLinks, sectionOf, subscribeEmail } from '../../public/workspace.js';
 import { activeHeadingIndex, mountTreeResizer } from '../../public/wiki.js';
 
 afterEach(() => {
@@ -209,5 +209,28 @@ describe('code block copy button', () => {
     await vi.advanceTimersByTimeAsync(1800);
     expect(btn.classList.contains('is-copied')).toBe(false);
     expect(btn.getAttribute('aria-label')).toBe('复制');
+  });
+});
+
+describe('wiki host navigation rewriting', () => {
+  it('rewrites topbar and drawer blog tabs to blogHome on the wiki origin without touching the brand link or wiki tab', () => {
+    const brand = { href: 'https://lumiogames.cn/' };
+    const wikiTab = { href: '/docs/index.html' };
+    const topBlogTab = { href: '/' };
+    const drawerBlogTab = { href: '/' };
+    const root = {
+      querySelectorAll: (sel) => (sel === '[data-nav-tab="blog"]' ? [topBlogTab, drawerBlogTab] : []),
+    };
+    const script = { dataset: { wikiOrigin: 'https://wiki.lumiogames.cn', blogHome: 'https://blog.lumiogames.cn/' } };
+
+    expect(rewriteWikiHostLinks(root, 'https://blog.lumiogames.cn', script)).toBe(0);
+    expect(topBlogTab.href).toBe('/');
+    expect(drawerBlogTab.href).toBe('/');
+
+    expect(rewriteWikiHostLinks(root, 'https://wiki.lumiogames.cn', script)).toBe(2);
+    expect(topBlogTab.href).toBe('https://blog.lumiogames.cn/');
+    expect(drawerBlogTab.href).toBe('https://blog.lumiogames.cn/');
+    expect(brand.href).toBe('https://lumiogames.cn/');
+    expect(wikiTab.href).toBe('/docs/index.html');
   });
 });

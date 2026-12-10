@@ -89,6 +89,7 @@ describe('renderArticles article data', () => {
     );
 
     expect(html).toContain('全部<span class="chip__n">2</span>');
+    expect(html).toContain('class="blog-subnav__item is-active" href="/articles/index.html" aria-current="page">全部文章</a>');
     expect(html).toContain('class="layout"');
     expect(html).toContain('class="alist" id="article-list"');
     expect(html).toContain('class="arow" href="/posts/gpu-pipeline.html"');

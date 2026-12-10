@@ -27,7 +27,10 @@ let app: Hono;
 beforeAll(async () => {
   out = await mkdtemp(join(tmpdir(), 'wiki-routing-'));
   for (const prefix of prefixes) {
-    const files = ['index.html', 'docs/index.html', 'docs/入门.html', 'docs/入门.md', 'docs/nested/guide.html',
+    const files = ['index.html', 'docs/index.html', 'docs/player-center.html', 'docs/dev-center.html',
+      'docs/ai-prompt-quickstart.html', 'docs/platform-launch-velocity.html',
+      'docs/lumio-platform-sdk.html', 'docs/lumio-quickstart.html',
+      'docs/入门.html', 'docs/入门.md', 'docs/nested/guide.html',
       'docs/release.v2.html', 'docs/table.csv', 'posts/launch.html', '404.html'];
     for (const file of files) {
       const target = join(out, prefix, file);
@@ -121,6 +124,45 @@ describe('Wiki static routes', () => {
     expect(await (await legacy.request('https://wiki.lumio.games/')).text()).toBe('/docs/index.html');
     expect(await (await legacy.request('https://blog.lumio.games/')).text()).toBe('/index.html');
     expect(await (await legacy.request('/wiki/入门')).text()).toBe('/docs/入门.html');
+  });
+
+  it('keeps all platform/studio direct-linked docs paths reachable across dual domains and all locales', async () => {
+    const requiredDocs = [
+      'docs/index.html',
+      'docs/player-center.html',
+      'docs/dev-center.html',
+      'docs/ai-prompt-quickstart.html',
+      'docs/platform-launch-velocity.html',
+      'docs/lumio-platform-sdk.html',
+      'docs/lumio-quickstart.html',
+    ];
+    for (const prefix of prefixes) {
+      for (const docPath of requiredDocs) {
+        const urlPath = `${prefix}/${docPath}`;
+        for (const host of ['wiki.lumiogames.cn', 'blog.lumiogames.cn', 'blog.lumio.games']) {
+          const res = await app.request(urlPath, { headers: { host } });
+          expect(res.status, `${host}${urlPath}`).toBe(200);
+          expect(await res.text(), `${host}${urlPath}`).toBe(urlPath);
+        }
+      }
+    }
+    // Separate international deployment (wiki.lumio.games + blog.lumio.games)
+    const intlApp = new Hono();
+    const intlConfig: SiteConfig = {
+      ...config,
+      docs: { folder: 'en/Doc', url: 'https://wiki.lumio.games', hosts: ['wiki.lumio.games'] },
+    };
+    registerPublicStatic(intlApp, out, intlConfig);
+    for (const prefix of prefixes) {
+      for (const docPath of requiredDocs) {
+        const urlPath = `${prefix}/${docPath}`;
+        for (const host of ['wiki.lumio.games', 'blog.lumio.games']) {
+          const res = await intlApp.request(urlPath, { headers: { host } });
+          expect(res.status, `${host}${urlPath}`).toBe(200);
+          expect(await res.text(), `${host}${urlPath}`).toBe(urlPath);
+        }
+      }
+    }
   });
 
   it('serves Wiki RSS on wiki host /feed.xml and /rss.xml while keeping blog host /feed.xml blog-only', async () => {
