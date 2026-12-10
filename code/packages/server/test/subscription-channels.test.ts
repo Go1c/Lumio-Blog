@@ -499,12 +499,14 @@ describe('Rich editorial digest formatting (covers, TL;DR, full email body, Feis
       published_at: '2026-06-02T00:00:00.000Z',
       reading_minutes: 7,
     });
-    // Wiki doc should NOT appear in blog recent recommendations
-    addNote('doc-guide', {
-      source_path: 'Doc/guide.md',
-      title: '内部知识库指南',
-      published_at: '2026-06-05T00:00:00.000Z',
-    });
+    // Wiki docs (even 50 newer ones!) should NOT starve or appear in blog recent recommendations
+    for (let i = 0; i < 50; i++) {
+      addNote(`doc-guide-${i}`, {
+        source_path: `Doc/guide-${i}.md`,
+        title: `内部知识库指南 ${i}`,
+        published_at: '2026-06-07T00:00:00.000Z',
+      });
+    }
 
     // Case 1: New post WITHOUT manual recommendations or WeChat QR -> auto-appends both
     addNote('fresh-post', {

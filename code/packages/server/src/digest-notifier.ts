@@ -450,6 +450,11 @@ export async function collectDigestItems(db: Database, config: SiteConfig, opts:
   return items;
 }
 
+type RecommendationRow = Pick<
+  NoteRow,
+  'slug' | 'url_slug' | 'lang' | 'title' | 'summary' | 'reading_minutes' | 'source_path' | 'published_at' | 'created_at'
+>;
+
 export function collectRecentRecommendations(
   db: Database,
   config: SiteConfig,
@@ -459,15 +464,6 @@ export function collectRecentRecommendations(
 ): DigestRecommendation[] {
   if (limit <= 0) return [];
   const nowMs = Date.now();
-  const rows = db.prepare<[], DigestRow>(`
-    SELECT slug, url_slug, lang, title, summary, cover, body_html, body_text, reading_minutes,
-           source_path, published_at, created_at, updated_at
-    FROM notes
-    WHERE visibility = 'public'
-    ORDER BY julianday(COALESCE(published_at, created_at)) DESC
-    LIMIT 40
-  `).all();
-
   const allowedLocales = parseAllowedLocales(opts.locales);
   const locales = new Map(Object.entries(config.i18n?.locales ?? {})
     .filter(([key, locale]) => {
@@ -476,6 +472,23 @@ export function collectRecentRecommendations(
       return allowedLocales.has(key.toLowerCase()) || allowedLocales.has(locale.content_lang.toLowerCase());
     })
     .map(([key, locale]) => [locale.content_lang, forLocale(config, key)]));
+
+  const localeLangs = config.i18n ? [...locales.keys()] : null;
+  if (localeLangs && localeLangs.length === 0) return [];
+
+  const rows = localeLangs
+    ? db.prepare<string[], RecommendationRow>(`
+        SELECT slug, url_slug, lang, title, summary, reading_minutes, source_path, published_at, created_at
+        FROM notes
+        WHERE visibility = 'public' AND lang IN (${localeLangs.map(() => '?').join(', ')})
+        ORDER BY julianday(COALESCE(published_at, created_at)) DESC
+      `).all(...localeLangs)
+    : db.prepare<[], RecommendationRow>(`
+        SELECT slug, url_slug, lang, title, summary, reading_minutes, source_path, published_at, created_at
+        FROM notes
+        WHERE visibility = 'public'
+        ORDER BY julianday(COALESCE(published_at, created_at)) DESC
+      `).all();
 
   const recs: DigestRecommendation[] = [];
   const seen = new Set(excludeUrls);
