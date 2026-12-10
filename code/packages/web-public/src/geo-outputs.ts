@@ -33,6 +33,16 @@ function abs(config: SiteConfig, path: string): string {
   return `${origin}${localePath(config, '')}${path.startsWith('/') ? path : `/${path}`}`;
 }
 
+function wikiAbs(config: SiteConfig, path: string): string {
+  const origin = wikiOrigin(config) ?? siteBase(config);
+  return `${origin}${localePath(config, '')}${path.startsWith('/') ? path : `/${path}`}`;
+}
+
+function wikiSiteTitleOf(config: SiteConfig): string {
+  const t = translator(config.site.language);
+  return config.docs?.site_title?.trim() || t('wikiSiteTitle');
+}
+
 /** 只有 markdown 笔记有可读原文;canvas / html 没有,跳过而不是导出乱码。 */
 export function isMarkdownNote(note: Pick<NoteRow, 'kind'>): boolean {
   return (note.kind ?? 'markdown') === 'markdown';
@@ -157,10 +167,97 @@ export function renderLlmsTxt(
   lines.push(`- [Sitemap](${siteBase(config) + '/sitemap.xml'}): ${t('indexableUrls')}`);
   if (hasSeparateWikiOrigin(config)) {
     const docsTitle = config.docs?.title?.trim() || t('developerDocs');
+    lines.push(`- [Wiki llms.txt](${wikiAbs(config, '/llms.txt')}): ${docsTitle}`);
     lines.push(`- [Wiki Sitemap](${wikiOrigin(config) + '/sitemap.xml'}): ${docsTitle}`);
   }
   lines.push('');
   return lines.join('\n');
+}
+
+/**
+ * 知识库专属 llms.txt（独立 Wiki 域如 wiki.lumiogames.cn / wiki.lumio.games 使用），
+ * 独立于技术博客的站点名称与导语，聚焦知识库文档目录与 .md 直读入口。
+ */
+export function renderWikiLlmsTxt(docs: NoteRow[], config: SiteConfig): string {
+  const t = translator(config.site.language);
+  const { platform, studio, community } = platformLinks(config);
+  const siteTitle = wikiSiteTitleOf(config);
+  const docsTitle = config.docs?.title?.trim() || t('developerDocs');
+  const heading = docsTitle && !docsTitle.toLowerCase().includes(siteTitle.toLowerCase())
+    ? `${siteTitle} · ${docsTitle}`
+    : siteTitle;
+  const description = config.docs?.description?.trim() || t('docsDesc');
+  const wikiBase = wikiOrigin(config) ?? siteBase(config);
+
+  const lines: string[] = [];
+  lines.push(`# ${heading}`);
+  lines.push('');
+  if (description) {
+    lines.push(`> ${description}`);
+    lines.push('');
+  }
+  lines.push(t('wikiGeoIntro'));
+  lines.push('');
+  lines.push(`## ${t('aboutLumio')}`);
+  lines.push('');
+  lines.push(t('platformDescription'));
+  lines.push('');
+  lines.push(`- [Lumio Games](${platform}/)`);
+  lines.push(`- [${t('studio')}](${studio})`);
+  lines.push(`- [${docsTitle}](${wikiAbs(config, '/docs/index.html')})`);
+  if (community) lines.push(`- [Discord](${community})`);
+  lines.push('- [GitHub](https://github.com/LumioGames)');
+  lines.push('');
+  lines.push(t('licenses'));
+  lines.push('');
+
+  if (docs.length > 0) {
+    lines.push(`## ${docsTitle}`);
+    lines.push('');
+    lines.push(t('geoDocs', wikiAbs(config, '/docs/index.html')));
+    lines.push('');
+    for (const doc of docs) {
+      const url = wikiAbs(config, `/docs/${encodedSlug(doc)}.html`);
+      const summary = (doc.summary ?? '').replace(/\s+/g, ' ').trim();
+      lines.push(`- [${doc.title}](${url})${summary ? `: ${summary}` : ''}`);
+    }
+    lines.push('');
+  }
+
+  lines.push('## ' + t('optional'));
+  lines.push('');
+  lines.push(`- [${t('fullText')}](${wikiAbs(config, '/llms-full.txt')}): ${t('wikiFullDescription')}`);
+  lines.push(`- [Sitemap](${wikiBase}/sitemap.xml): ${t('indexableUrls')}`);
+  lines.push('');
+  return lines.join('\n');
+}
+
+/** 知识库专属 llms-full.txt — 全部公开知识库文档的单文件 Markdown 合集 */
+export function renderWikiLlmsFullTxt(config: SiteConfig, docDocuments: string[]): string {
+  const t = translator(config.site.language);
+  const { platform, studio, community } = platformLinks(config);
+  const siteTitle = wikiSiteTitleOf(config);
+  const docsTitle = config.docs?.title?.trim() || t('developerDocs');
+  const description = config.docs?.description?.trim() || t('docsDesc');
+  const head = [`# ${siteTitle} — ${t('fullText')}`, ''];
+  if (description) head.push(`> ${description}`, '');
+  head.push(
+    t('wikiGeoFull', docDocuments.length, wikiAbs(config, '/docs/'), wikiAbs(config, '/llms.txt')),
+    '',
+    `## ${t('aboutLumio')}`,
+    '',
+    t('platformDescription'),
+    '',
+    `- [Lumio Games](${platform}/)`,
+    `- [${t('studio')}](${studio})`,
+    `- [${docsTitle}](${wikiAbs(config, '/docs/index.html')})`,
+    ...(community ? [`- [Discord](${community})`] : []),
+    '- [GitHub](https://github.com/LumioGames)',
+    '',
+    t('licenses'),
+    '',
+  );
+  return [head.join('\n'), ...docDocuments].join('\n---\n\n');
 }
 
 // ----------------------------------------------------------- posts/<slug>.md

@@ -1,5 +1,5 @@
-import { readFile } from 'node:fs/promises';
-import { basename, join } from 'node:path';
+import { readFile, stat } from 'node:fs/promises';
+import { basename, join, resolve, sep } from 'node:path';
 import { activeLocale, localeForPath, type SiteConfig } from '@opennote/core';
 import type { Context, Hono } from 'hono';
 import { serveStatic } from '@hono/node-server/serve-static';
@@ -54,6 +54,12 @@ export function canonicalWikiOrigin(config: SiteConfig): string | undefined {
   return new URL(raw).origin;
 }
 
+export function canonicalBlogOrigin(config: SiteConfig): string | undefined {
+  const raw = config.site.url?.trim();
+  if (!raw || !/^https?:\/\//i.test(raw) || !URL.canParse(raw)) return undefined;
+  return new URL(raw).origin;
+}
+
 export function hasSeparateWikiOrigin(config: SiteConfig): boolean {
   const wiki = canonicalWikiOrigin(config);
   const siteRaw = config.site.url?.trim();
@@ -76,6 +82,47 @@ export function isWikiAliasHost(host: string, config: SiteConfig): boolean {
   const name = hostname(host);
   if (!name || name === hostname(canonical)) return false;
   return isWikiHost(host, config);
+}
+
+export function fallbackChinesePrefix(config: SiteConfig): string | undefined {
+  if (!config.i18n) return undefined;
+  const entries = Object.entries(config.i18n.locales).filter(
+    ([, locale]) => !locale.external_origin && Boolean(locale.path_prefix),
+  );
+  const exactZh = entries.find(([key]) => key === 'zh');
+  if (exactZh) return exactZh[1].path_prefix;
+  const anyZh = entries.find(([, locale]) => locale.content_lang.toLowerCase().startsWith('zh'));
+  return anyZh?.[1].path_prefix;
+}
+
+const LEGACY_POST_OR_TAG_RE = /^\/(?:posts\/[^/]+\.(?:html|md)|tags\/.+\.html)$/i;
+
+async function resolveStaticFallbackFile(
+  out: string,
+  fallbackPrefix: string,
+  reqPath: string,
+): Promise<string | null> {
+  if (!LEGACY_POST_OR_TAG_RE.test(reqPath) || reqPath === '/tags/index.html') return null;
+  let decoded: string;
+  try {
+    decoded = decodeURI(reqPath);
+  } catch {
+    return null;
+  }
+  const normalized = rewritePublicRequestPath(decoded);
+  if (
+    !normalized.startsWith('/') ||
+    normalized.includes('\0') ||
+    normalized.includes('\\') ||
+    /(?:^|\/)\.\.(?:\/|$)/.test(normalized)
+  ) {
+    return null;
+  }
+  const zhRoot = resolve(out, fallbackPrefix.replace(/^\/+/, ''));
+  const candidate = resolve(zhRoot, normalized.slice(1));
+  if (candidate !== zhRoot && !candidate.startsWith(zhRoot + sep)) return null;
+  const info = await stat(candidate).catch(() => null);
+  return info?.isFile() ? candidate : null;
 }
 
 export function registerPublicStatic(app: Hono, out: string, config: SiteConfig): void {
@@ -106,6 +153,13 @@ export function registerPublicStatic(app: Hono, out: string, config: SiteConfig)
       }
       const prefix = activeLocale(localeForPath(config, path))?.path_prefix ?? '';
       const rest = path.slice(prefix.length);
+      if (rest === '/llms.txt' || rest === '/llms-full.txt') {
+        c.header('Vary', 'X-Forwarded-Host, Host', { append: true });
+        if (hasSeparateWikiOrigin(config) && isWikiHost(host, config)) {
+          return prefix + (rest === '/llms.txt' ? '/wiki-llms.txt' : '/wiki-llms-full.txt');
+        }
+        return prefix + rest;
+      }
       if (!rest || rest === '/' || rest === '/index.html') {
         c.header('Vary', 'X-Forwarded-Host, Host', { append: true });
         return prefix + (isWikiHost(host, config) ? '/docs/index.html' : '/index.html');
@@ -113,6 +167,31 @@ export function registerPublicStatic(app: Hono, out: string, config: SiteConfig)
       return prefix + rewritePublicRequestPath(rest);
     },
   }));
+
+  // 多语站点（如 blog.lumio.games，en 占根路径、原中文文章迁至 /zh/）历史 URL 兜底 301：
+  // 仅在 serveStatic 未命中默认语言产物时触发，若日后补齐英文版则自动优先返回 200 英文页。
+  app.use('/*', async (c, next) => {
+    if (c.req.method === 'GET' || c.req.method === 'HEAD') {
+      const host = requestHost(c);
+      const zhPrefix = fallbackChinesePrefix(config);
+      const reqPath = c.req.path;
+      if (
+        zhPrefix &&
+        !isWikiHost(host, config) &&
+        (activeLocale(localeForPath(config, reqPath))?.path_prefix ?? '') === ''
+      ) {
+        const matched = await resolveStaticFallbackFile(out, zhPrefix, reqPath);
+        if (matched) {
+          const url = new URL(c.req.url);
+          const origin = canonicalBlogOrigin(config) ?? '';
+          c.header('Vary', 'X-Forwarded-Host, Host', { append: true });
+          return c.redirect(`${origin}${zhPrefix}${url.pathname}${url.search}`, 301);
+        }
+      }
+    }
+    return next();
+  });
+
   app.notFound(async (c) => {
     if (!config.i18n || /^\/(api|admin)(?:\/|$)/.test(c.req.path)) return c.text('404 Not Found', 404);
     const prefix = activeLocale(localeForPath(config, c.req.path))?.path_prefix ?? '';

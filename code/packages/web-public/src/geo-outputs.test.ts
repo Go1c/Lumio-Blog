@@ -13,6 +13,8 @@ import {
   renderPostMarkdown,
   renderRobotsTxt,
   renderSitemap,
+  renderWikiLlmsFullTxt,
+  renderWikiLlmsTxt,
   sitemapDocument,
   sitemapItems,
   stripFrontmatter,
@@ -143,6 +145,44 @@ describe('renderLlmsTxt', () => {
     expect(cnTxt).toContain('- [快速开始](https://blog.lumiogames.cn/docs/lumio-quickstart.html): 从建项到上线。');
     expect(cnTxt).toContain('当前站点：https://blog.lumiogames.cn/（中国大陆镜像域，已 ICP 备案；海外镜像域 https://blog.lumio.games/');
     expect(cnTxt).not.toContain('后续将上线国内镜像域');
+  });
+
+  it('renders dedicated wiki llms.txt and llms-full.txt with wiki-specific title, intro, and docs links', () => {
+    const docs = [
+      note({
+        slug: 'lumio-quickstart',
+        title: '快速开始',
+        summary: '从建项到上线。',
+        source_path: 'Doc/LumioGames/01-quickstart.md',
+      }),
+    ];
+    const wikiCnConfig: SiteConfig = {
+      ...config,
+      site: { ...config.site, title: 'Lumio 技术博客', url: 'https://blog.lumiogames.cn', language: 'zh-CN' },
+      docs: {
+        title: 'Vibe Games: All You Need',
+        site_title: 'Lumio Games 文档',
+        description: 'Lumio Games 开发者知识库。',
+        url: 'https://wiki.lumiogames.cn',
+      },
+    };
+    const wikiTxt = renderWikiLlmsTxt(docs, wikiCnConfig);
+    expect(wikiTxt.split('\n')[0]).toBe('# Lumio Games 文档 · Vibe Games: All You Need');
+    expect(wikiTxt).not.toContain('Lumio 技术博客');
+    expect(wikiTxt).not.toContain('blog.lumiogames.cn');
+    expect(wikiTxt).not.toContain('blog.lumio.games');
+    expect(wikiTxt).toContain('> Lumio Games 开发者知识库。');
+    expect(wikiTxt).toContain('- [快速开始](https://wiki.lumiogames.cn/docs/lumio-quickstart.html): 从建项到上线。');
+    expect(wikiTxt).toContain('https://wiki.lumiogames.cn/llms-full.txt');
+    expect(wikiTxt).toContain('https://wiki.lumiogames.cn/sitemap.xml');
+
+    const wikiFull = renderWikiLlmsFullTxt(wikiCnConfig, ['# 快速开始\n\n正文\n']);
+    expect(wikiFull.split('\n')[0]).toBe('# Lumio Games 文档 — 全文合集');
+    expect(wikiFull).not.toContain('Lumio 技术博客');
+    expect(wikiFull).not.toContain('blog.lumiogames.cn');
+    expect(wikiFull).not.toContain('blog.lumio.games');
+    expect(wikiFull).toContain('共 1 篇 Lumio Games 知识库公开文档');
+    expect(wikiFull).toContain('https://wiki.lumiogames.cn/docs/<slug>.md');
   });
 });
 

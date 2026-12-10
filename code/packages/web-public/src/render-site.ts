@@ -50,6 +50,8 @@ import {
   renderLlmsTxt,
   renderPostMarkdown,
   renderRobotsTxt,
+  renderWikiLlmsFullTxt,
+  renderWikiLlmsTxt,
   sitemapItems, sitemapDocument,
   tagsOf,
 } from './geo-outputs.js';
@@ -144,7 +146,7 @@ async function retireLocales(out: string, prefixes: string[]): Promise<void> {
     for (const section of ['docs', 'posts', 'tags', 'folders']) {
       await removeStaleHtmlFiles(join(dir, section), new Set(), ['.html', '.md']);
     }
-    for (const file of ['index.html', 'about.html', '404.html', 'feed.xml', 'rss.xml', 'llms.txt', 'llms-full.txt',
+    for (const file of ['index.html', 'about.html', '404.html', 'feed.xml', 'rss.xml', 'llms.txt', 'llms-full.txt', 'wiki-llms.txt', 'wiki-llms-full.txt',
       ...['about', 'articles', 'columns', 'cli', 'search', 'newsletter', 'graph', 'feed'].map((s) => s + '/index.html')]) {
       await unlinkIfPresent(join(dir, file));
     }
@@ -459,6 +461,15 @@ async function renderLocale(
     renderLlmsTxt(blogSeoNotes, opts.config, docSeoNotes),
     'utf-8',
   );
+  if (splitWiki) {
+    await writeFile(
+      join(opts.out, 'wiki-llms.txt'),
+      renderWikiLlmsTxt(docSeoNotes, opts.config),
+      'utf-8',
+    );
+  } else {
+    await unlinkIfPresent(join(opts.out, 'wiki-llms.txt'));
+  }
 
   const docMarkdownNotes = docSeoNotes.filter(isMarkdownNote);
   const blogMarkdownNotes = blogSeoNotes.filter(isMarkdownNote);
@@ -479,14 +490,15 @@ async function renderLocale(
     await writeFile(join(opts.out, 'docs', 'index.md'), renderDocsIndexMarkdown(sortDocNotes(docSeoNotes), opts.config), 'utf-8');
   }
 
-  const markdownDocs: string[] = [];
+  const docMarkdownDocs: string[] = [];
+  const blogMarkdownDocs: string[] = [];
   for (const n of docMarkdownNotes) {
     const raw = await readNoteMarkdown(n, opts.config.paths.vault);
     if (!raw && !opts.config.i18n) continue;
     const docMd = renderPostMarkdown(n, opts.config, raw, tagsOf(allByTag, n.slug), '/docs',
       (url) => resolveRelativeLink(n.source_path, url, true));
     await writeFile(join(opts.out, 'docs', staticFilename(publicSlug(n), '.md')), docMd, 'utf-8');
-    markdownDocs.push(docMd);
+    docMarkdownDocs.push(docMd);
   }
   for (const n of blogMarkdownNotes) {
     const raw = await readNoteMarkdown(n, opts.config.paths.vault);
@@ -494,13 +506,22 @@ async function renderLocale(
     const postMd = renderPostMarkdown(n, opts.config, raw, tagsOf(blogByTag, n.slug), '/posts',
       (url) => resolveRelativeLink(n.source_path, url, true));
     await writeFile(join(opts.out, 'posts', staticFilename(publicSlug(n), '.md')), postMd, 'utf-8');
-    markdownDocs.push(postMd);
+    blogMarkdownDocs.push(postMd);
   }
   await writeFile(
     join(opts.out, 'llms-full.txt'),
-    renderLlmsFullTxt(opts.config, markdownDocs),
+    renderLlmsFullTxt(opts.config, [...docMarkdownDocs, ...blogMarkdownDocs]),
     'utf-8',
   );
+  if (splitWiki) {
+    await writeFile(
+      join(opts.out, 'wiki-llms-full.txt'),
+      renderWikiLlmsFullTxt(opts.config, docMarkdownDocs),
+      'utf-8',
+    );
+  } else {
+    await unlinkIfPresent(join(opts.out, 'wiki-llms-full.txt'));
+  }
 
   // 404 — 默认 missing 场景,带 popular_posts(取阅读时长最长的 3 篇博客文章)
   const popular = [...blogNotes].sort((a, b) => b.reading_minutes - a.reading_minutes).slice(0, 3);

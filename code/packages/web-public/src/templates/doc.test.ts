@@ -187,14 +187,33 @@ describe('renderDocPage', () => {
 
   it.each([
     ['快速开始', '快速开始 · Vibe Games: All You Need · Lumio Blog'],
-    ['🏠 首页 · Vibe Games: All You Need', '🏠 首页 · Vibe Games: All You Need · Lumio Blog'],
+    ['🏠 首页 · Vibe Games: All You Need', '首页 · Vibe Games: All You Need · Lumio Blog'],
     ['  VIBE GAMES: ALL YOU NEED overview  ', 'VIBE GAMES: ALL YOU NEED overview · Lumio Blog'],
-    ['🏠 首页 · Vibe Games: All You Need · LUMIO BLOG', '🏠 首页 · Vibe Games: All You Need · LUMIO BLOG'],
+    ['🏠 首页 · Vibe Games: All You Need · LUMIO BLOG', '首页 · Vibe Games: All You Need · LUMIO BLOG'],
     ['Lumio Blog quickstart', 'Lumio Blog quickstart · Vibe Games: All You Need'],
-  ])('appends only missing space and site names to the page title for "%s"', (title, expected) => {
+  ])('strips title emojis and appends only missing space and site names to the page title for "%s"', (title, expected) => {
     const doc = docNote({ title });
     const html = renderDocPage(doc, [doc], { ...config, docs: { title: ' Vibe Games: All You Need ' } });
     expect(html).toContain(`<title>${expected}</title>`);
+  });
+
+  it('uses Wiki-specific site title suffix instead of blog site title when docs.site_title or separate wiki origin is configured', () => {
+    const homeDoc = docNote({ slug: 'home', url_slug: 'index', title: '🏠 首页 · Vibe Games: All You Need' });
+    const zhWikiConfig: SiteConfig = {
+      ...config,
+      site: { ...config.site, title: 'Lumio 技术博客', language: 'zh-CN' },
+      docs: { title: 'Vibe Games: All You Need', url: 'https://wiki.lumiogames.cn' },
+    };
+    const zhHtml = renderDocPage(homeDoc, [homeDoc], zhWikiConfig);
+    expect(zhHtml).toContain('<title>首页 · Vibe Games: All You Need · Lumio Games 文档</title>');
+    expect(zhHtml).not.toContain('<title>🏠');
+    expect(zhHtml).not.toMatch(/<title>[^<]*Lumio 技术博客/);
+
+    const customSiteTitleHtml = renderDocsIndex([homeDoc], {
+      ...zhWikiConfig,
+      docs: { ...zhWikiConfig.docs, site_title: 'Lumio Games Docs' },
+    });
+    expect(customSiteTitleHtml).toContain('<title>Vibe Games: All You Need · Lumio Games Docs</title>');
   });
 
   it('renders doc nav tree instead of blog hub rail, breadcrumbs, markdown alternate, TOC, and TechArticle JSON-LD', () => {
