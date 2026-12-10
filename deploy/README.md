@@ -22,11 +22,12 @@
 - **定时调度**：
   - `DIGEST_SCHEDULE`：每日推送时刻，默认 `18:00`（可改 `08:00`，填 `off` 关闭自动定时）
   - `DIGEST_TZ`：时区，默认 `Asia/Shanghai`
+  - `DIGEST_LOCALES`：可选，逗号分隔限定推送语言（例如海外站填 `en`，避免 Discord/邮件混推多语言翻译副本）
 - **邮件通道（二选一，优先 SMTP）**：
   - **阿里云邮件推送 DirectMail / 通用 SMTP（国内站推荐）**：`SMTP_HOST=smtpdm.aliyun.com`、`SMTP_PORT=465`、`SMTP_USER=digest@mail.lumiogames.cn`、`SMTP_PASS=<SMTP密码>`、`SMTP_FROM="Lumio Games <digest@mail.lumiogames.cn>"`（也支持单条 `SMTP_URL=smtps://...`）
   - **Resend（海外站可选）**：`RESEND_API_KEY`、`RESEND_FROM`
 - **群机器人通道（按需开启）**：
-  - **飞书话题群**：`FEISHU_WEBHOOK_URL`（或 `LUMIO_FEISHU_WEBHOOK`）
+  - **飞书话题群**：`FEISHU_WEBHOOK_URL`（或 `LUMIO_FEISHU_WEBHOOK`）；可选 `FEISHU_APP_ID` + `FEISHU_APP_SECRET`（带 `im:resource` 权限，用于在飞书卡片顶部自动上传并缓存文章封面题图 `img_key`）
   - **QQ 官方机器人（推荐 · 0 封号风险）**：`QQ_BOT_APP_ID`、`QQ_BOT_APP_SECRET`（回调地址填 `https://blog.lumiogames.cn/api/webhooks/qq-bot`；可选 `QQ_BOT_GROUP_OPENIDS`、`QQ_BOT_ALLOW_URLS=1`、`QQ_BOT_SANDBOX=1`）
   - **QQ OneBot v11（备用）**：`QQ_ONEBOT_URL`、`QQ_ONEBOT_GROUP_IDS`（逗号分隔群号）、`QQ_ONEBOT_TOKEN`（可选）
   - **Discord**：`DISCORD_WEBHOOK_URL`（或 `LUMIO_DISCORD_WEBHOOK`）

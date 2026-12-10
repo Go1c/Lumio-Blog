@@ -9,7 +9,7 @@ import { NoteRepo, runMigrations, SubscribersRepo } from '@opennote/db';
 import { buildApp } from '../src/routes.js';
 import { EventBus } from '../src/events.js';
 import { TokenService } from '../src/tokens.js';
-import { dispatchDigest, getDigestChannelStatus } from '../src/digest-notifier.js';
+import { dispatchDigest, getDigestChannelStatus, sanitizeHtmlForEmail } from '../src/digest-notifier.js';
 import { buildMimePayload, resolveSmtpConfigFromEnv, type SmtpSendFn } from '../src/smtp-client.js';
 import { clearQqTokenCache, deriveQqEd25519Keys, verifyQqWebhookSignature } from '../src/qq-bot.js';
 import { parseDigestSchedule, startDigestScheduler } from '../src/cron/digest-scheduler.js';
@@ -25,6 +25,7 @@ const envKeys = [
   'QQ_ONEBOT_URL', 'QQ_ONEBOT_GROUP_IDS', 'QQ_ONEBOT_TOKEN',
   'LUMIO_WECOM_WEBHOOK', 'LUMIO_FEISHU_WEBHOOK', 'LUMIO_QQ_WEBHOOK', 'LUMIO_DISCORD_WEBHOOK',
   'WECOM_WEBHOOK_URL', 'FEISHU_WEBHOOK_URL', 'QQ_WEBHOOK_URL', 'DISCORD_WEBHOOK_URL',
+  'FEISHU_APP_ID', 'FEISHU_APP_SECRET', 'DIGEST_LOCALES',
   'DIGEST_SCHEDULE', 'DIGEST_TZ',
 ];
 
@@ -307,5 +308,157 @@ describe('Daily digest scheduler & admin status API', () => {
     const delRes = await app.request('/api/admin/digest/qq-groups/MANUAL_GRP_1', { method: 'DELETE', headers });
     expect(delRes.status).toBe(200);
     expect((await delRes.json()).groups).toHaveLength(0);
+  });
+});
+
+describe('Rich editorial digest formatting (covers, TL;DR, full email body, Feishu img_key, QQ msg_type=7, locale filter)', () => {
+  it('renders hero cover, TL;DR, sanitized full body for short single post, and rich Discord/Feishu/QQ cards', async () => {
+    vi.stubEnv('SMTP_HOST', 'smtpdm.aliyun.com');
+    vi.stubEnv('SMTP_USER', 'digest@mail.lumiogames.cn');
+    vi.stubEnv('SMTP_PASS', 'secret');
+    vi.stubEnv('SMTP_FROM', 'Lumio Games <digest@mail.lumiogames.cn>');
+    vi.stubEnv('FEISHU_WEBHOOK_URL', 'https://open.feishu.cn/open-apis/bot/v2/hook/test-rich');
+    vi.stubEnv('FEISHU_APP_ID', 'cli_test_app');
+    vi.stubEnv('FEISHU_APP_SECRET', 'cli_test_secret');
+    vi.stubEnv('DISCORD_WEBHOOK_URL', 'https://discord.com/api/webhooks/123/abc');
+    vi.stubEnv('QQ_BOT_APP_ID', '1906669403');
+    vi.stubEnv('QQ_BOT_APP_SECRET', 'qq-secret-rich');
+    vi.stubEnv('QQ_BOT_GROUP_OPENIDS', 'GRP_RICH');
+
+    new SubscribersRepo(db).subscribe({ email: 'reader@qq.com' });
+    const row = addNote('nano-banana-3', {
+      title: 'Nano Banana 3 实测',
+      summary: '实测透明底 UI 切图与 100 美元赠金调用 API。',
+      cover: 'https://s3.lumio.games/lumio-blog/cover.jpg',
+      reading_minutes: 6,
+      body_text: '第一段导语介绍游戏 UI 实测效果。透明底切图、去背景、局部修改都非常稳定。',
+      body_html:
+        '<p>第一段导语介绍游戏 UI 实测效果。透明底切图、去背景、局部修改都非常稳定。</p>'
+        + '<h2>一、透明底切图实测</h2>'
+        + '<p>实测结果很好。<img src="/static/demo.png" onerror="alert(1)"></p>'
+        + '<script>alert("xss")</script>'
+        + '<a href="javascript:alert(2)">bad</a>'
+        + '<h2>二、100 美元赠金调用 API</h2><p>可以直接调用。</p>',
+    });
+    new NoteRepo(db).upsert(row, ['AI', '游戏UI'], []);
+
+    const smtpSender = vi.fn<SmtpSendFn>(async () => ({ ok: true, status: 250 }));
+    const fetcher = vi.fn<typeof fetch>(async (url) => {
+      const u = String(url);
+      if (u === 'https://open.feishu.cn/open-apis/auth/v3/tenant_access_token/internal') {
+        return Response.json({ code: 0, tenant_access_token: 't-feishu' });
+      }
+      if (u === 'https://s3.lumio.games/lumio-blog/cover.jpg') {
+        return new Response(new Uint8Array([0xff, 0xd8, 0xff]), { status: 200, headers: { 'Content-Type': 'image/jpeg' } });
+      }
+      if (u === 'https://open.feishu.cn/open-apis/im/v1/images') {
+        return Response.json({ code: 0, data: { image_key: 'img_v3_cached_key' } });
+      }
+      if (u === 'https://bots.qq.com/app/getAppAccessToken') {
+        return Response.json({ access_token: 'qq-tok', expires_in: 7200 });
+      }
+      if (u.endsWith('/v2/groups/GRP_RICH/files')) {
+        return Response.json({ file_info: 'qq-file-info-123' });
+      }
+      if (u.endsWith('/v2/groups/GRP_RICH/messages')) {
+        return Response.json({ id: 'qq-msg-7' });
+      }
+      if (u.includes('discord.com')) return new Response(null, { status: 204 });
+      return Response.json({ StatusCode: 0 });
+    });
+
+    const res = await dispatchDigest({ db, config, fetchImpl: fetcher, smtpSender }, {});
+    expect(res.ok).toBe(true);
+    expect(res.email).toMatchObject({ sent: 1, failed: 0, provider: 'smtp' });
+    expect(res.bots.feishu).toMatchObject({ ok: true });
+    expect(res.bots.discord).toMatchObject({ ok: true, status: 204 });
+    expect(res.bots.qq).toMatchObject({ ok: true, status: 200 });
+
+    // Email checks: hero cover, TL;DR, full body sanitized, relative img resolved, no XSS
+    const [, mail] = smtpSender.mock.calls[0]!;
+    expect(mail.subject).toContain('Nano Banana 3 实测');
+    expect(mail.html).toContain('https://s3.lumio.games/lumio-blog/cover.jpg');
+    expect(mail.html).toContain('实测透明底 UI 切图与 100 美元赠金调用 API');
+    expect(mail.html).toContain('https://blog.lumiogames.cn/static/demo.png');
+    expect(mail.html).not.toContain('<script');
+    expect(mail.html).not.toContain('onerror=');
+    expect(mail.html).not.toContain('javascript:');
+
+    // Feishu checks: img_key hero image + TL;DR + CTA button
+    const feishuCall = fetcher.mock.calls.find(([u]) => String(u).includes('open.feishu.cn/open-apis/bot/v2/hook'));
+    const feishuBody = JSON.parse(String(feishuCall?.[1]?.body)) as { card: { elements: Array<Record<string, unknown>> } };
+    expect(feishuBody.card.elements[0]).toMatchObject({ tag: 'img', img_key: 'img_v3_cached_key' });
+    expect(JSON.stringify(feishuBody.card)).toContain('实测透明底 UI 切图');
+    expect(JSON.stringify(feishuBody.card)).toContain('阅读全文 ↗');
+
+    // Discord checks: hero cover image + rich TL;DR embed
+    const discordCall = fetcher.mock.calls.find(([u]) => String(u).includes('discord.com'));
+    const discordBody = JSON.parse(String(discordCall?.[1]?.body)) as { embeds: Array<{ image?: { url: string }; description: string }> };
+    expect(discordBody.embeds[0]?.image?.url).toBe('https://s3.lumio.games/lumio-blog/cover.jpg');
+    expect(discordBody.embeds[0]?.description).toContain('实测透明底 UI 切图');
+    expect(discordBody.embeds[0]?.description).toContain('透明底切图实测');
+
+    // QQ checks: uploaded cover -> sent msg_type 7 with content + media
+    const qqMsgCall = fetcher.mock.calls.find(([u]) => String(u).endsWith('/v2/groups/GRP_RICH/messages'));
+    const qqBody = JSON.parse(String(qqMsgCall?.[1]?.body)) as { msg_type: number; content: string; media?: { file_info: string } };
+    expect(qqBody.msg_type).toBe(7);
+    expect(qqBody.media?.file_info).toBe('qq-file-info-123');
+    expect(qqBody.content).toContain('实测透明底 UI 切图');
+    expect(qqBody.content).not.toContain('https://');
+  });
+
+  it('switches to summary + section outline for long emails, filters DIGEST_LOCALES, and sanitizes unsafe HTML', async () => {
+    vi.stubEnv('DIGEST_LOCALES', 'en');
+    vi.stubEnv('SMTP_HOST', 'smtpdm.aliyun.com');
+    vi.stubEnv('SMTP_USER', 'digest@mail.lumiogames.cn');
+    vi.stubEnv('SMTP_PASS', 'secret');
+    const i18nConfig: SiteConfig = {
+      ...config,
+      site: { title: 'Lumio Games Tech Blog', url: 'https://blog.lumio.games', language: 'en' },
+      i18n: {
+        default_locale: 'en',
+        locales: {
+          en: { label: 'English', html_lang: 'en', og_locale: 'en_US', path_prefix: '', content_lang: 'en' },
+          zh: { label: '中文', html_lang: 'zh', og_locale: 'zh_CN', path_prefix: '/zh', content_lang: 'zh-CN' },
+        },
+      },
+    };
+    new SubscribersRepo(db).subscribe({ email: 'dev@example.test' });
+    addNote('en--deep-dive', {
+      lang: 'en',
+      url_slug: 'deep-dive',
+      title: 'Deep Dive Architecture',
+      summary: 'Concise English summary for Discord and Email.',
+      reading_minutes: 12,
+      body_text: 'Long architecture analysis. '.repeat(260),
+      body_html:
+        '<p>Opening paragraph explaining the real-world scaling bottleneck in detail.</p>'
+        + '<h2>Part 1: Storage Engine</h2><p>Details...</p>'
+        + '<h2>Part 2: Edge Routing</h2><p>Details...</p>',
+    });
+    addNote('zh--deep-dive', {
+      lang: 'zh-CN',
+      url_slug: 'deep-dive',
+      title: '中文翻译不应该出现在英文站摘要里',
+      summary: '中文摘要',
+      body_text: '中文正文内容',
+    });
+
+    const smtpSender = vi.fn<SmtpSendFn>(async () => ({ ok: true, status: 250 }));
+    const res = await dispatchDigest({ db, config: i18nConfig, smtpSender }, {});
+    expect(res.items).toHaveLength(1);
+    expect(res.items[0]?.title).toBe('Deep Dive Architecture');
+    expect(res.items[0]?.coverUrl).toBe('https://blog.lumio.games/og/en--deep-dive.png');
+    const [, mail] = smtpSender.mock.calls[0]!;
+    expect(mail.html).toContain('Concise English summary');
+    expect(mail.html).toContain('Part 1: Storage Engine');
+    expect(mail.html).toContain('Read full article (12 min)');
+    expect(mail.html).not.toContain('中文翻译');
+
+    const safe = sanitizeHtmlForEmail('<p onclick="x()">ok</p><iframe src="https://evil"></iframe><img src="data:image/png;base64,abc">', 'https://blog.lumio.games');
+    expect(safe).toContain('ok');
+    expect(safe).not.toContain('onclick');
+    expect(safe).not.toContain('iframe');
+    expect(safe).not.toContain('data:image');
   });
 });

@@ -199,11 +199,40 @@ export async function getQqAccessToken(
   }
 }
 
+async function uploadQqGroupImage(
+  cfg: QqOfficialConfig,
+  token: string,
+  groupOpenId: string,
+  imageUrl: string,
+  fetcher: typeof fetch,
+): Promise<string | null> {
+  if (!/^https?:\/\//i.test(imageUrl)) return null;
+  try {
+    const res = await fetcher(`${cfg.apiOrigin}/v2/groups/${encodeURIComponent(groupOpenId)}/files`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `QQBot ${token}`,
+      },
+      body: JSON.stringify({ file_type: 1, url: imageUrl, srv_send_msg: false }),
+      signal: AbortSignal.timeout(10_000),
+      redirect: 'error',
+    });
+    if (!res.ok) return null;
+    const data = (await res.json().catch(() => null)) as { file_info?: string; code?: number } | null;
+    if (typeof data?.code === 'number' && data.code !== 0) return null;
+    return data?.file_info?.trim() || null;
+  } catch {
+    return null;
+  }
+}
+
 export async function sendQqOfficialMessage(
   db: Database,
   cfg: QqOfficialConfig,
   rawMessage: string,
   fetcher: typeof fetch = fetch,
+  opts: { coverUrl?: string } = {},
 ): Promise<{ ok: boolean; status: number } | { skipped: true; reason: 'no_qq_groups' }> {
   const groups = listEnabledQqBotGroupIds(db, cfg.envGroupOpenIds);
   if (!groups.length) return { skipped: true, reason: 'no_qq_groups' };
@@ -212,25 +241,50 @@ export async function sendQqOfficialMessage(
   if (!token) return { ok: false, status: 401 };
 
   const content = sanitizeQqOfficialMessage(rawMessage, cfg.allowUrls).slice(0, 2000);
+  const coverUrl = opts.coverUrl?.trim();
   let allOk = true;
   let lastStatus = 200;
 
   for (const groupOpenId of groups) {
     try {
-      const res = await fetcher(`${cfg.apiOrigin}/v2/groups/${encodeURIComponent(groupOpenId)}/messages`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `QQBot ${token}`,
-        },
-        body: JSON.stringify({ content, msg_type: 0 }),
-        signal: AbortSignal.timeout(8000),
-        redirect: 'error',
-      });
-      lastStatus = res.status;
-      const body = (await res.json().catch(() => null)) as { code?: number; id?: string } | null;
-      if (!res.ok || (typeof body?.code === 'number' && body.code !== 0)) {
-        allOk = false;
+      let sent = false;
+      if (coverUrl) {
+        const fileInfo = await uploadQqGroupImage(cfg, token, groupOpenId, coverUrl, fetcher);
+        if (fileInfo) {
+          const mediaRes = await fetcher(`${cfg.apiOrigin}/v2/groups/${encodeURIComponent(groupOpenId)}/messages`, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: `QQBot ${token}`,
+            },
+            body: JSON.stringify({ content, msg_type: 7, media: { file_info: fileInfo } }),
+            signal: AbortSignal.timeout(10_000),
+            redirect: 'error',
+          });
+          lastStatus = mediaRes.status;
+          const mediaBody = (await mediaRes.json().catch(() => null)) as { code?: number; id?: string } | null;
+          if (mediaRes.ok && !(typeof mediaBody?.code === 'number' && mediaBody.code !== 0)) {
+            sent = true;
+          }
+        }
+      }
+
+      if (!sent) {
+        const res = await fetcher(`${cfg.apiOrigin}/v2/groups/${encodeURIComponent(groupOpenId)}/messages`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `QQBot ${token}`,
+          },
+          body: JSON.stringify({ content, msg_type: 0 }),
+          signal: AbortSignal.timeout(8000),
+          redirect: 'error',
+        });
+        lastStatus = res.status;
+        const body = (await res.json().catch(() => null)) as { code?: number; id?: string } | null;
+        if (!res.ok || (typeof body?.code === 'number' && body.code !== 0)) {
+          allOk = false;
+        }
       }
     } catch {
       allOk = false;

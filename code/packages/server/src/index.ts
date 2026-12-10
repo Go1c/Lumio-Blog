@@ -3,9 +3,10 @@ export { loadConfig } from './config.js';
 export { AuthService } from './auth.js';
 export {
   collectDigestItems, dispatchDigest, formatDiscordPayload, formatFeishuPayload, formatForwardCopy, formatQqPayload,
-  formatWecomPayload, getDigestChannelStatus, hasConfiguredDigestChannels, signUnsubscribeToken, verifyUnsubscribeToken,
+  formatWecomPayload, getDigestChannelStatus, hasConfiguredDigestChannels, renderDigestEmailHtml,
+  resolveFeishuImageKey, sanitizeHtmlForEmail, signUnsubscribeToken, verifyUnsubscribeToken,
   type Digest, type DigestChannelStatus, type DigestDeps, type DigestItem, type DigestOptions, type DispatchOptions,
-  type DigestPreview, type DigestDelivery,
+  type DigestPreview, type DigestDelivery, type FeishuFormatOptions,
 } from './digest-notifier.js';
 export {
   buildMimePayload, parseMailbox, resolveSmtpConfigFromEnv, sendSmtpMail,
