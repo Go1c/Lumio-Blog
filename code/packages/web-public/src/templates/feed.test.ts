@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { NoteRow } from '@opennote/core';
-import { renderFeed } from './feed.js';
+import { renderFeed, renderWikiFeed } from './feed.js';
 
 const config = {
   site: { title: 'Lumio Blog', url: 'https://blog.lumio.games/', description: 'notes', language: 'zh-CN' },
@@ -45,5 +45,26 @@ describe('renderFeed', () => {
     const xml = renderFeed([note({ cover: 'javascript:alert(1)' }), note({ slug: 'b' })], config);
     expect(xml).not.toContain('media:content');
     expect(xml).not.toContain('<category>');
+  });
+});
+
+describe('renderWikiFeed', () => {
+  it('uses stable URL guid for routine edits and changelog fingerprint guid for notify updates', () => {
+    const wikiCfg = {
+      ...config,
+      docs: { folder: 'Doc', url: 'https://wiki.lumio.games', site_title: 'Lumio Docs', description: 'Wiki' },
+    };
+    const routine = note({ slug: 'guide', title: 'Guide', updated_at: '2026-11-01T00:00:00.000Z' });
+    const major = note({ slug: 'wechat', title: 'WeChat', updated_at: '2026-11-05T00:00:00.000Z' });
+    const xml = renderWikiFeed(
+      [routine, major],
+      wikiCfg,
+      new Map([['wechat', { notify: true, changelog: '实测跑通微信备案' }]]),
+    );
+    expect(xml).toContain('<atom:link href="https://wiki.lumio.games/feed.xml" rel="self" type="application/rss+xml" />');
+    expect(xml).toContain('<guid isPermaLink="true">https://wiki.lumio.games/docs/guide.html</guid>');
+    expect(xml).toMatch(/<guid isPermaLink="false">https:\/\/wiki\.lumio\.games\/docs\/wechat\.html#update-[0-9a-f]{8}<\/guid>/);
+    expect(xml).toContain('【更新】实测跑通微信备案');
+    expect(xml.indexOf('/docs/wechat.html')).toBeLessThan(xml.indexOf('/docs/guide.html'));
   });
 });

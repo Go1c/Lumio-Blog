@@ -1,10 +1,12 @@
 import { jsMessage, msg } from '../locale-render.js';
 import { localePath, type SiteConfig } from '@opennote/core';
 import { layout, esc } from './layout.js';
+import { wikiOrigin } from '../docs-settings.js';
 
 interface FeedEntry {
   name: string;
   url: string;
+  href: string;
   fmt: string;
   recommended?: string;
 }
@@ -21,12 +23,36 @@ interface ReaderEntry {
  */
 export function renderRssReader(config: SiteConfig): string {
   const siteUrl = config.site.url.replace(/\/+$/, '') + localePath(config, '');
+  const wikiBase = wikiOrigin(config);
+  const wikiFullFeed = wikiBase
+    ? `${wikiBase.replace(/\/+$/, '')}${localePath(config, '/feed.xml')}`
+    : `${siteUrl}/docs/feed.xml`;
+  const wikiHref = wikiBase ? wikiFullFeed : localePath(config, '/docs/feed.xml');
 
   const feeds: FeedEntry[] = [
-    { name: msg('allArticles'), url: '/feed.xml', fmt: 'RSS 2.0', recommended: msg('recommended') },
+    {
+      name: msg('allArticles'),
+      url: `${siteUrl}/feed.xml`,
+      href: localePath(config, '/feed.xml'),
+      fmt: 'RSS 2.0',
+      recommended: msg('recommended'),
+    },
+    ...(config.docs
+      ? [{
+          name: msg('wikiFeedName'),
+          url: wikiFullFeed,
+          href: wikiHref,
+          fmt: 'RSS 2.0',
+        }]
+      : []),
   ];
 
   const readers: ReaderEntry[] = [
+    {
+      name: 'Folo (Follow)',
+      color: '#ff5c00',
+      url: (u) => `https://app.folo.is/add?url=${encodeURIComponent(u)}`,
+    },
     {
       name: 'Feedly',
       color: '#2bb24c',
@@ -51,7 +77,7 @@ export function renderRssReader(config: SiteConfig): string {
 
   const feedRows = feeds
     .map((f, i) => {
-      const fullUrl = `${siteUrl}${f.url}`;
+      const fullUrl = f.url;
       const recBadge = f.recommended
         ? `<span class="ui-tag ui-tag--accent" style="font-size:10px">${esc(f.recommended)}</span>`
         : '';
@@ -74,7 +100,7 @@ export function renderRssReader(config: SiteConfig): string {
               <span aria-hidden="true">⧉</span> ${msg('copy')}
             </button>
             <a class="ui-btn ui-btn--sm ui-btn--primary"
-              href="${esc(localePath(config, f.url))}"
+              href="${esc(f.href)}"
               aria-label="${msg('openFeed', `${esc(f.name)} (${esc(f.fmt)})`)}">
               ${msg('subscribe')} <span aria-hidden="true">→</span>
             </a>

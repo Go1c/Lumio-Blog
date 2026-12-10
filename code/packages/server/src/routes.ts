@@ -38,7 +38,9 @@ import {
 import { createMediaStoreFromEnv, LocalMediaStore, type MediaStore } from './media-store.js';
 import type { BackupRunner } from './backup-runner.js';
 import { LoginRateLimiter, requestIp } from './login-rate-limit.js';
-import { dispatchDigest } from './digest-notifier.js';
+import { dispatchDigest, getDigestChannelStatus } from './digest-notifier.js';
+import { digestScheduleSummary } from './cron/digest-scheduler.js';
+import { deleteQqBotGroup, listAllQqBotGroups, registerQqBotWebhook, upsertQqBotGroup } from './qq-bot.js';
 
 export interface RouteDeps {
   db: Database;
@@ -234,6 +236,32 @@ export function buildApp(deps: RouteDeps): Hono {
   // ---------- Admin (cookie 或 bearer admin) ----------
   const admin = new Hono();
   admin.use('*', actorMw('admin'));
+
+  admin.get('/digest/status', (c) => {
+    return c.json({
+      channels: getDigestChannelStatus(deps.db),
+      schedule: digestScheduleSummary(deps.db, deps.config),
+    });
+  });
+
+  admin.post('/digest/qq-groups', async (c) => {
+    const body = (await c.req.json().catch(() => null)) as { group_openid?: unknown } | null;
+    const openid = typeof body?.group_openid === 'string' ? body.group_openid.trim() : '';
+    if (!openid || openid.length > 128 || /\s/.test(openid)) {
+      return c.json({ error: { code: 'validation_failed', field: 'group_openid' } }, 400);
+    }
+    upsertQqBotGroup(deps.db, openid, 'admin.manual');
+    audit.write({ actor: c.get('actor'), action: 'digest.qq_group.add', target: openid });
+    return c.json({ ok: true, groups: listAllQqBotGroups(deps.db) });
+  });
+
+  admin.delete('/digest/qq-groups/:openid', (c) => {
+    const openid = decodeURIComponent(c.req.param('openid')).trim();
+    if (!openid) return c.json({ error: { code: 'validation_failed' } }, 400);
+    deleteQqBotGroup(deps.db, openid);
+    audit.write({ actor: c.get('actor'), action: 'digest.qq_group.delete', target: openid });
+    return c.json({ ok: true, groups: listAllQqBotGroups(deps.db) });
+  });
 
   admin.post('/digest/send', async (c) => {
     const raw = await c.req.text();
@@ -648,10 +676,11 @@ export function buildApp(deps: RouteDeps): Hono {
     localFallback: async (email) => subRepo.subscribe({ email: email.trim().toLowerCase(), source: 'newsletter-form' }),
   });
 
-  // 标签 / 评论 / 订阅(本地)
+  // 标签 / 评论 / 订阅(本地) / QQ 官方机器人回调
   registerTags(app, { db: deps.db });
   registerComments(app, { db: deps.db });
   registerSubscribers(app, { db: deps.db });
+  registerQqBotWebhook(app, { db: deps.db });
 
   // WS-E:webhooks-admin (deliveries / redeliver) — 必须在 app.route('/api/admin', admin) 之后,
   // 但 Hono 内部 trie 仍能匹配子路径。

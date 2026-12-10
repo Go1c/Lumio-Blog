@@ -122,4 +122,16 @@ describe('Wiki static routes', () => {
     expect(await (await legacy.request('https://blog.lumio.games/')).text()).toBe('/index.html');
     expect(await (await legacy.request('/wiki/入门')).text()).toBe('/docs/入门.html');
   });
+
+  it('serves Wiki RSS on wiki host /feed.xml and /rss.xml while keeping blog host /feed.xml blog-only', async () => {
+    await writeFile(join(out, 'feed.xml'), '<rss>blog</rss>');
+    await writeFile(join(out, 'docs', 'feed.xml'), '<rss>wiki</rss>');
+    await writeFile(join(out, 'ja', 'feed.xml'), '<rss>ja-blog</rss>');
+    await writeFile(join(out, 'ja', 'docs', 'feed.xml'), '<rss>ja-wiki</rss>');
+    expect(await (await app.request('https://blog.lumiogames.cn/feed.xml')).text()).toBe('<rss>blog</rss>');
+    expect(await (await app.request('https://wiki.lumiogames.cn/feed.xml')).text()).toBe('<rss>wiki</rss>');
+    expect(await (await app.request('https://wiki.lumiogames.cn/rss.xml')).text()).toBe('<rss>wiki</rss>');
+    expect(await (await app.request('https://wiki.lumiogames.cn/ja/feed.xml')).text()).toBe('<rss>ja-wiki</rss>');
+    expect(await (await app.request('https://blog.lumiogames.cn/wiki/feed.xml')).text()).toBe('<rss>wiki</rss>');
+  });
 });

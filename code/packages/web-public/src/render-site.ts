@@ -31,7 +31,7 @@ import {
 } from './templates/doc.js';
 import { renderPost } from './templates/post.js';
 import { buildNeighborhood } from './partials/backlinks-graph.js';
-import { renderFeed } from './templates/feed.js';
+import { renderFeed, renderWikiFeed, type WikiFeedUpdateMeta } from './templates/feed.js';
 import { renderTagIndex, renderTagPage } from './templates/tag.js';
 import { renderFolderIndex, renderFolderPage } from './templates/folder.js';
 import { renderNotFound } from './templates/notfound.js';
@@ -146,7 +146,7 @@ async function retireLocales(out: string, prefixes: string[]): Promise<void> {
     for (const section of ['docs', 'posts', 'tags', 'folders']) {
       await removeStaleHtmlFiles(join(dir, section), new Set(), ['.html', '.md']);
     }
-    for (const file of ['index.html', 'about.html', '404.html', 'feed.xml', 'rss.xml', 'llms.txt', 'llms-full.txt', 'wiki-llms.txt', 'wiki-llms-full.txt',
+    for (const file of ['index.html', 'about.html', '404.html', 'feed.xml', 'rss.xml', 'docs/feed.xml', 'llms.txt', 'llms-full.txt', 'wiki-llms.txt', 'wiki-llms-full.txt',
       ...['about', 'articles', 'columns', 'cli', 'search', 'newsletter', 'graph', 'feed'].map((s) => s + '/index.html')]) {
       await unlinkIfPresent(join(dir, file));
     }
@@ -452,6 +452,16 @@ async function renderLocale(
   const blogSeoNotes = blogNotes.filter((n) => (n.seo_indexable ?? 1) === 1);
   const docSeoNotes = docNotes.filter((n) => (n.seo_indexable ?? 1) === 1);
   await writeFile(join(opts.out, 'feed.xml'), renderFeed(rssNotes, opts.config, blogByTag), 'utf-8');
+  const wikiUpdates = new Map<string, WikiFeedUpdateMeta>();
+  for (const d of docNotes) {
+    if (d.notify !== undefined || d.changelog) {
+      wikiUpdates.set(d.slug, {
+        ...(d.notify !== undefined ? { notify: d.notify } : {}),
+        ...(d.changelog ? { changelog: d.changelog } : {}),
+      });
+    }
+  }
+  await writeFile(join(opts.out, 'docs', 'feed.xml'), renderWikiFeed(docNotes, opts.config, wikiUpdates), 'utf-8');
   await copyHtmlAliases(opts.out);
 
   // GEO 产物 — llms.txt 索引 / llms-full.txt 全文 / docs/<slug>.md + posts/<slug>.md 原始 markdown。

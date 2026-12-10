@@ -118,11 +118,16 @@ html:has(.lumio-dialog[open]) { overflow: hidden; }
 .sub-submit-btn:disabled { opacity: .7; }
 .sub-form output:not(:empty) { width: 100%; font-size: 13px; color: var(--official-ink); }
 .sub-form.is-sent output { color: var(--verified-ink); }
+.sub-hint { flex: 1 0 100%; margin: 2px 0 0 !important; font-size: 12px !important; color: var(--muted); }
 .sub-inline .sub-channels { margin-top: 12px; font-size: 12px; color: var(--muted); }
 .sub-channel { display: flex; align-items: center; gap: 12px; padding: 14px; margin-top: 10px; border: 1px solid var(--line); border-radius: 12px; background: var(--wiki-surface); font-size: 14px; }
+.sub-channel--stack { flex-direction: column; align-items: stretch; gap: 12px; }
+.sub-channel__row { display: flex; align-items: center; gap: 12px; }
+.sub-channel__row + .sub-channel__row { padding-top: 12px; border-top: 1px solid var(--line); }
+.sub-channel__links { display: flex; flex-wrap: wrap; gap: 6px 12px; margin-top: 6px; font-size: 13px; }
 .sub-channel a, .wiki-ad-card a { display: inline-block; font-weight: 700; color: var(--primary-d); margin-right: 10px; }
 .sub-channel p { margin: 4px 0; }
-.sub-channel__qr { width: 88px; height: 88px; object-fit: contain; }
+.sub-channel__qr { width: 88px; height: 88px; object-fit: contain; border-radius: 8px; background: #fff; padding: 3px; flex-shrink: 0; }
 .lumio-dialog [hidden], .wiki-node[hidden] { display: none; }
 .cite-popover { position: fixed; width: min(310px,calc(100vw - 16px)); z-index: 50; border: 1px solid var(--line-strong); border-radius: 12px; background: var(--wiki-panel); box-shadow: var(--shadow-pop); padding: 12px 15px; pointer-events: none; }
 .cite-popover:not([hidden]) { display: grid; gap: 4px; }

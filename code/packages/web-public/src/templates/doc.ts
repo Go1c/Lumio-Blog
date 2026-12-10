@@ -64,7 +64,7 @@ export function docsDescriptionOf(config: SiteConfig): string {
  * 从 Markdown 文件前导 YAML frontmatter 提取排序、分组、父级和验证状态。
  * 不引入额外 YAML 解析依赖,只识别顶层键,容忍引号、行尾注释、CRLF 与 UTF-8 BOM。
  */
-type DocMetadata = Pick<DocNote, 'doc_order' | 'doc_group' | 'doc_parent' | 'doc_status'>;
+type DocMetadata = Pick<DocNote, 'doc_order' | 'doc_group' | 'doc_parent' | 'doc_status' | 'notify' | 'changelog'>;
 
 export function parseDocFrontmatter(raw: string): DocMetadata {
   const match = /^\uFEFF?---\r?\n([\s\S]*?)\r?\n---[ \t]*(?:\r?\n|$)/.exec(raw);
@@ -79,10 +79,15 @@ export function parseDocFrontmatter(raw: string): DocMetadata {
       if (Number.isSafeInteger(parsed)) out.doc_order = parsed;
       continue;
     }
-    const field = /^(doc_group|doc_parent|doc_status)\s*:\s*(.+?)\s*$/.exec(line);
+    const notifyMatch = /^notify\s*:\s*(true|false)(?:\s+#.*)?\s*$/i.exec(line);
+    if (notifyMatch?.[1]) {
+      out.notify = notifyMatch[1].toLowerCase() === 'true';
+      continue;
+    }
+    const field = /^(doc_group|doc_parent|doc_status|changelog)\s*:\s*(.+?)\s*$/.exec(line);
     if (field) {
       const value = unquoteYamlScalar(field[2]!);
-      if (value) out[field[1] as 'doc_group' | 'doc_parent' | 'doc_status'] = value;
+      if (value) out[field[1] as 'doc_group' | 'doc_parent' | 'doc_status' | 'changelog'] = value;
     }
   }
   return out;

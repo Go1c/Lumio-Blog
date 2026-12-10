@@ -7,6 +7,8 @@ export type DocNote = NoteRow & {
   doc_group?: string;
   doc_parent?: string;
   doc_status?: string;
+  notify?: boolean;
+  changelog?: string;
   raw_markdown?: string;
 };
 

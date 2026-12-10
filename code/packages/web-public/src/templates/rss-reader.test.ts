@@ -12,6 +12,14 @@ describe('renderRssReader source-of-truth boundary', () => {
     expect(html).not.toContain('JSON Feed');
     expect(html).not.toContain('atom.xml');
     expect(html).not.toContain('feed.json');
+    expect(html).toContain('https://app.folo.is/add?url=');
+  });
+
+  it('lists both Blog RSS and Wiki RSS when docs are configured', () => {
+    const cfg = { ...config(), docs: { folder: 'Doc', url: 'https://wiki.lumio.games' } };
+    const html = renderRssReader(cfg);
+    expect(html).toContain('https://blog.lumio.games/feed.xml');
+    expect(html).toContain('https://wiki.lumio.games/feed.xml');
   });
 });
 

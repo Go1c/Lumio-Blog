@@ -14,6 +14,7 @@ import { buildApp } from './routes.js';
 import { EventBus } from './events.js';
 import { startScheduler } from './scheduler.js';
 import { startAnalyticsRollup } from './cron/analytics-rollup.js';
+import { startDigestScheduler } from './cron/digest-scheduler.js';
 import { BackupRunner } from './backup-runner.js';
 import { createMediaStoreFromEnv, LocalMediaStore } from './media-store.js';
 import { MediaRefExtractor } from './media-ref-extractor.js';
@@ -212,6 +213,7 @@ async function main(): Promise<void> {
 
   startScheduler(db, bus, triggerSync);
   startAnalyticsRollup({ db, log });
+  const digestScheduler = startDigestScheduler({ db, config, vaultDir: vault, log });
 
   // FastNoteSync supervisor — 从 fns-config.yaml 启动 Python fns_cli 子进程
   const fnsSupervisor = new FnsSupervisor({
@@ -265,6 +267,7 @@ async function main(): Promise<void> {
           watchRenderTimer = null;
         }
         for (const item of feeds.values()) item.stop();
+        digestScheduler.stop();
         await watcher.stop();
         await fnsSupervisor.stop();
       },

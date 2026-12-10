@@ -228,7 +228,7 @@ export function publicLayout(o: PublicLayoutOpts): string {
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="${fontUrl}">
-  <link rel="alternate" type="application/rss+xml" href="${prefix}/feed.xml" title="${escHtml(o.config.site.title)}">
+  <link rel="alternate" type="application/rss+xml" href="${prefix}${wiki ? '/docs/feed.xml' : '/feed.xml'}" title="${escHtml(wiki ? ((o.config.docs as { site_title?: string } | undefined)?.site_title ?? o.config.docs?.title ?? o.config.site.title) : o.config.site.title)}">
   <link rel="stylesheet" href="${escHtml(stylesHref)}">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" crossorigin="anonymous">
   <script defer src="${escHtml(o.dictionaryHref ?? '/i18n.js')}"></script>

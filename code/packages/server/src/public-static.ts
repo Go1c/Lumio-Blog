@@ -160,6 +160,13 @@ export function registerPublicStatic(app: Hono, out: string, config: SiteConfig)
         }
         return prefix + rest;
       }
+      if (rest === '/feed.xml' || rest === '/rss.xml') {
+        c.header('Vary', 'X-Forwarded-Host, Host', { append: true });
+        if (hasSeparateWikiOrigin(config) && isWikiHost(host, config)) {
+          return prefix + '/docs/feed.xml';
+        }
+        return prefix + rest;
+      }
       if (!rest || rest === '/' || rest === '/index.html') {
         c.header('Vary', 'X-Forwarded-Host, Host', { append: true });
         return prefix + (isWikiHost(host, config) ? '/docs/index.html' : '/index.html');

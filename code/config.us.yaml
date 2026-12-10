@@ -35,6 +35,22 @@ docs:
     body: "Zero-server H5 & WebGL hosting with built-in cloud saves, leaderboards, and instant browser play."
     cta_label: "Open Creator Studio"
     cta_href: https://lumio.games/studio/
+  channels:
+    wechat_mp_title: "Lumio WeChat Official Account"
+    wechat_mp_desc: "Follow on WeChat for technical blog posts and curated series."
+    wechat_mp_qr: "https://s3.lumio.games/lumio-blog/brand/wechat-qr.png"
+    wechat_title: "Lumio WeChat Community Group"
+    wechat_desc: "Scan to join the Chinese indie game & AI dev group."
+    wechat_qr: "https://s3.lumio.games/lumio-blog/wiki/_attachments/7272164c2cd43f2b4b5a0761bb960a891b120451cb988e046c322a677231364e.jpg"
+    qq_title: "Lumio QQ Group (972220164)"
+    qq_desc: "Daily update digest pushed by our official QQ Bot."
+    qq_url: "https://qm.qq.com/q/PGkXh4tCyQ"
+    feishu_title: "LumioGame Developer Feishu Group"
+    feishu_desc: "Topic-threaded Feishu community with daily interactive update cards."
+    feishu_url: "https://applink.feishu.cn/client/chat/chatter/add_by_link?link_token=b24vf257-5a2b-41ce-935e-bc4ce19dc396"
+    discord_title: "Lumio Games Official Discord & RSS / Folo"
+    discord_desc: "Daily update embeds in #announcements, plus RSS & Folo feeds for Blog and Wiki."
+    discord_url: "https://lumio.games/discord"
 i18n:
   default_locale: en
   browser_redirect: auto

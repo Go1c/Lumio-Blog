@@ -95,7 +95,7 @@ function renderLumioGeoHeader(config: SiteConfig): string[] {
     '- [Lumio Games](' + platform + '/)',
     '- [' + t('studio') + '](' + studio + ')',
     '- [' + t('developerDocs') + '](' + abs(config, '/docs/index.html') + ')',
-    ...(community ? ['- [Discord](' + community + ')'] : []),
+    ...(community ? ['- [' + (/discord/i.test(community) ? 'Discord' : t('community')) + '](' + community + ')'] : []),
     '- [GitHub](https://github.com/LumioGames)', '', t('licenses'), '',
   ];
 }
@@ -205,7 +205,7 @@ export function renderWikiLlmsTxt(docs: NoteRow[], config: SiteConfig): string {
   lines.push(`- [Lumio Games](${platform}/)`);
   lines.push(`- [${t('studio')}](${studio})`);
   lines.push(`- [${docsTitle}](${wikiAbs(config, '/docs/index.html')})`);
-  if (community) lines.push(`- [Discord](${community})`);
+  if (community) lines.push(`- [${/discord/i.test(community) ? 'Discord' : t('community')}](${community})`);
   lines.push('- [GitHub](https://github.com/LumioGames)');
   lines.push('');
   lines.push(t('licenses'));
@@ -251,7 +251,7 @@ export function renderWikiLlmsFullTxt(config: SiteConfig, docDocuments: string[]
     `- [Lumio Games](${platform}/)`,
     `- [${t('studio')}](${studio})`,
     `- [${docsTitle}](${wikiAbs(config, '/docs/index.html')})`,
-    ...(community ? [`- [Discord](${community})`] : []),
+    ...(community ? [`- [${/discord/i.test(community) ? 'Discord' : t('community')}](${community})`] : []),
     '- [GitHub](https://github.com/LumioGames)',
     '',
     t('licenses'),

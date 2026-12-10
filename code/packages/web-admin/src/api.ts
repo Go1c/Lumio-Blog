@@ -106,6 +106,57 @@ export interface HealthInfo {
   visibility_counts: Record<Visibility, number>;
 }
 
+export interface DigestItem {
+  section: 'posts' | 'docs';
+  slug: string;
+  title: string;
+  url: string;
+  timestamp: string;
+  changelog?: string;
+}
+
+export interface DigestPreviewResponse {
+  items: DigestItem[];
+  payloads: {
+    wecom: { msgtype: 'markdown'; markdown: { content: string } };
+    feishu: unknown;
+    qq: { message: string; title: string; items: DigestItem[] };
+    discord: unknown;
+  };
+  subscriberCount: number;
+}
+
+export interface DigestSendResponse extends DigestPreviewResponse {
+  email: { sent: number; failed: number; provider?: 'smtp' | 'resend' } | { skipped: true; reason: string };
+  bots: Record<'wecom' | 'feishu' | 'qq' | 'discord', { ok: boolean; status: number } | { skipped: true; reason: string }>;
+  ok: boolean;
+}
+
+export interface QqBotGroupRow {
+  group_openid: string;
+  added_at: string;
+  last_event: string | null;
+  enabled: number;
+}
+
+export interface DigestStatusResponse {
+  channels: {
+    email: { configured: boolean; provider: 'smtp' | 'resend' | null; host?: string; from?: string };
+    feishu: { configured: boolean };
+    qq: { configured: boolean; mode: 'official' | 'onebot' | 'webhook' | null; allowUrls?: boolean; groupCount: number; groups: QqBotGroupRow[] };
+    wecom: { configured: boolean };
+    discord: { configured: boolean };
+  };
+  schedule: {
+    enabled: boolean;
+    schedule: string;
+    hour: number;
+    minute: number;
+    timezone: string;
+    lastRun: { run_date: string; ran_at: string; items_count: number; ok: number } | null;
+  };
+}
+
 export interface AuditEntry {
   id: number;
   ts: string;
@@ -599,6 +650,47 @@ export const api = {
     async delete(email: string): Promise<void> {
       await jsonOrThrow(
         await req(`/api/admin/subscribers/${encodeURIComponent(email)}`, { method: 'DELETE' }),
+      );
+    },
+  },
+
+  // ---- digest ----
+  digest: {
+    async status(): Promise<DigestStatusResponse> {
+      return jsonOrThrow(await req('/api/admin/digest/status'));
+    },
+    async preview(opts: { since?: string; includeAllWikiUpdates?: boolean } = {}): Promise<DigestPreviewResponse> {
+      return jsonOrThrow(
+        await req('/api/admin/digest/send', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ dryRun: true, ...opts }),
+        }),
+      );
+    },
+    async send(opts: { since?: string; includeAllWikiUpdates?: boolean } = {}): Promise<DigestSendResponse> {
+      const r = await req('/api/admin/digest/send', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ dryRun: false, ...opts }),
+      });
+      const body = (await r.json().catch(() => null)) as DigestSendResponse | { error?: { message?: string; code?: string } } | null;
+      if (body && 'ok' in body && 'bots' in body) return body;
+      const msg = (body && 'error' in body && (body.error?.message ?? body.error?.code)) || `HTTP ${r.status}`;
+      throw new Error(msg);
+    },
+    async addQqGroup(groupOpenId: string): Promise<{ ok: true; groups: QqBotGroupRow[] }> {
+      return jsonOrThrow(
+        await req('/api/admin/digest/qq-groups', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ group_openid: groupOpenId }),
+        }),
+      );
+    },
+    async removeQqGroup(groupOpenId: string): Promise<{ ok: true; groups: QqBotGroupRow[] }> {
+      return jsonOrThrow(
+        await req(`/api/admin/digest/qq-groups/${encodeURIComponent(groupOpenId)}`, { method: 'DELETE' }),
       );
     },
   },

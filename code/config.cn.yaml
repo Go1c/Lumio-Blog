@@ -2,6 +2,7 @@ site:
   title: Lumio 技术博客
   url: https://blog.lumiogames.cn
   language: zh-CN
+  timezone: Asia/Shanghai
   platform_url: https://lumiogames.cn
   studio_url: https://lumiogames.cn/studio/
   default_og_image: /og-default.png
@@ -34,6 +35,22 @@ docs:
     body: "支持 WebGL / H5 一键发布与免费云存档、排行榜 SDK，提交作品即可获得首页推荐曝光。"
     cta_label: "进入创作中心"
     cta_href: https://lumiogames.cn/studio/
+  channels:
+    wechat_mp_title: "Lumio 微信公众号"
+    wechat_mp_desc: "新博客同步推送与专题合集，微信扫码关注不错过。"
+    wechat_mp_qr: "https://s3.lumio.games/lumio-blog/brand/wechat-qr.png"
+    wechat_title: "Lumio 官方微信交流群"
+    wechat_desc: "游戏试玩反馈、Vibe Coding 与多平台发行交流；若群满 200 人请看知识库社群页加主理人拉群。"
+    wechat_qr: "https://s3.lumio.games/lumio-blog/wiki/_attachments/7272164c2cd43f2b4b5a0761bb960a891b120451cb988e046c322a677231364e.jpg"
+    qq_title: "Lumio 综合交流 QQ 群（972220164）"
+    qq_desc: "官方 QQ 机器人每日汇总推送新博客与知识库重大更新，支持进群交流。"
+    qq_url: "https://qm.qq.com/q/PGkXh4tCyQ"
+    feishu_title: "LumioGame 开发者社区（飞书话题群）"
+    feishu_desc: "群机器人每日推送富文本更新卡片，按话题沉淀 AI 游戏研发与上架实战。"
+    feishu_url: "https://applink.feishu.cn/client/chat/chatter/add_by_link?link_token=b24vf257-5a2b-41ce-935e-bc4ce19dc396"
+    discord_title: "Discord 海外社区 & RSS / Folo 订阅"
+    discord_desc: "海外开发者与玩家社群，也支持 Folo 一键订阅博客与知识库 RSS。"
+    discord_url: "https://lumio.games/discord"
 i18n:
   default_locale: zh-CN
   browser_redirect: off

@@ -10,6 +10,11 @@ import {
   type NoteRow, type SiteConfig,
 } from '@opennote/core';
 import { SubscribersRepo } from '@opennote/db';
+import { resolveSmtpConfigFromEnv, sendSmtpMail, type SmtpSendFn } from './smtp-client.js';
+import {
+  listAllQqBotGroups, listEnabledQqBotGroupIds, resolveQqOfficialConfig, resolveQqOneBotConfig,
+  sendQqOfficialMessage, sendQqOneBotMessage, type QqBotGroupRow,
+} from './qq-bot.js';
 
 export interface DigestItem {
   section: 'posts' | 'docs';
@@ -44,6 +49,7 @@ export interface DigestDeps extends Webhooks {
   salt?: string;
   vaultDir?: string;
   fetchImpl?: typeof fetch;
+  smtpSender?: SmtpSendFn;
 }
 
 export interface DispatchOptions extends DigestOptions, Webhooks {
@@ -182,6 +188,11 @@ export function formatDiscordPayload(digest: Digest) {
   };
 }
 
+/** Plain-text copy ready to paste into WeChat or QQ community groups. */
+export function formatForwardCopy(digest: Digest): string {
+  return formatQqPayload(digest).message;
+}
+
 export interface DigestPreview {
   items: DigestItem[];
   payloads: {
@@ -194,13 +205,81 @@ export interface DigestPreview {
 }
 
 type Skipped<Reason extends string> = { skipped: true; reason: Reason };
-type BotDelivery = { ok: boolean; status: number } | Skipped<'webhook_not_configured' | 'no_items' | 'already_sent' | 'in_progress'>;
-type EmailDelivery = { sent: number; failed: number } | Skipped<'resend_not_configured' | 'no_items' | 'no_subscribers'>;
+type BotDelivery =
+  | { ok: boolean; status: number }
+  | Skipped<'webhook_not_configured' | 'no_items' | 'already_sent' | 'in_progress' | 'no_qq_groups'>;
+type EmailDelivery =
+  | { sent: number; failed: number; provider?: 'smtp' | 'resend' }
+  | Skipped<'resend_not_configured' | 'no_items' | 'no_subscribers'>;
 
 export interface DigestDelivery extends DigestPreview {
   email: EmailDelivery;
   bots: Record<keyof DigestPreview['payloads'], BotDelivery>;
   ok: boolean;
+}
+
+export interface DigestChannelStatus {
+  email: {
+    configured: boolean;
+    provider: 'smtp' | 'resend' | null;
+    host?: string;
+    from?: string;
+  };
+  feishu: { configured: boolean };
+  qq: {
+    configured: boolean;
+    mode: 'official' | 'onebot' | 'webhook' | null;
+    allowUrls?: boolean;
+    groupCount: number;
+    groups: QqBotGroupRow[];
+  };
+  wecom: { configured: boolean };
+  discord: { configured: boolean };
+}
+
+export function getDigestChannelStatus(db: Database, env: NodeJS.ProcessEnv = process.env): DigestChannelStatus {
+  const smtp = resolveSmtpConfigFromEnv(env);
+  const resendConfigured = Boolean(env.RESEND_API_KEY?.trim() && env.RESEND_FROM?.trim());
+  const qqOfficial = resolveQqOfficialConfig(env);
+  const qqOneBot = resolveQqOneBotConfig(env);
+  const qqWebhook = Boolean(env.LUMIO_QQ_WEBHOOK?.trim() || env.QQ_WEBHOOK_URL?.trim());
+
+  const qqGroups = listAllQqBotGroups(db);
+  let qqMode: 'official' | 'onebot' | 'webhook' | null = null;
+  let qqGroupCount = 0;
+  if (qqOfficial) {
+    qqMode = 'official';
+    qqGroupCount = listEnabledQqBotGroupIds(db, qqOfficial.envGroupOpenIds).length;
+  } else if (qqOneBot) {
+    qqMode = 'onebot';
+    qqGroupCount = qqOneBot.groupIds.length;
+  } else if (qqWebhook) {
+    qqMode = 'webhook';
+    qqGroupCount = 1;
+  }
+
+  return {
+    email: smtp
+      ? { configured: true, provider: 'smtp', host: `${smtp.host}:${smtp.port}`, from: smtp.fromAddress }
+      : resendConfigured
+        ? { configured: true, provider: 'resend', from: env.RESEND_FROM!.trim() }
+        : { configured: false, provider: null },
+    feishu: { configured: Boolean(env.LUMIO_FEISHU_WEBHOOK?.trim() || env.FEISHU_WEBHOOK_URL?.trim()) },
+    qq: {
+      configured: qqMode !== null,
+      mode: qqMode,
+      ...(qqOfficial ? { allowUrls: qqOfficial.allowUrls } : {}),
+      groupCount: qqGroupCount,
+      groups: qqGroups,
+    },
+    wecom: { configured: Boolean(env.LUMIO_WECOM_WEBHOOK?.trim() || env.WECOM_WEBHOOK_URL?.trim()) },
+    discord: { configured: Boolean(env.LUMIO_DISCORD_WEBHOOK?.trim() || env.DISCORD_WEBHOOK_URL?.trim()) },
+  };
+}
+
+export function hasConfiguredDigestChannels(db: Database, env: NodeJS.ProcessEnv = process.env): boolean {
+  const st = getDigestChannelStatus(db, env);
+  return st.email.configured || st.feishu.configured || st.qq.configured || st.wecom.configured || st.discord.configured;
 }
 
 export function isSubscriberEmail(email: string): boolean {
@@ -236,8 +315,14 @@ async function postJson(fetcher: typeof fetch, url: string, payload: unknown, he
 
 // A retry of a partially delivered digest should only post to the remaining destinations.
 // Hold a short lease during the HTTP call so overlapping cron invocations cannot both send it.
-async function sendBot(db: Database, fetcher: typeof fetch, channel: string, url: string, payload: unknown) {
-  const key = createHash('sha256').update(JSON.stringify([channel, url, payload])).digest('hex');
+async function runWithBotLease<T extends { ok: boolean; status: number } | { skipped: true; reason: 'no_qq_groups' }>(
+  db: Database,
+  channel: string,
+  destinationKey: string,
+  payload: unknown,
+  sender: () => Promise<T>,
+): Promise<T | Skipped<'already_sent' | 'in_progress'>> {
+  const key = createHash('sha256').update(JSON.stringify([channel, destinationKey, payload])).digest('hex');
   const now = Date.now();
   const lease = now + 60_000;
   db.exec(`CREATE TABLE IF NOT EXISTS digest_bot_deliveries (
@@ -251,8 +336,16 @@ async function sendBot(db: Database, fetcher: typeof fetch, channel: string, url
     return 'claimed';
   }).immediate();
   if (claim !== 'claimed') return { skipped: true, reason: claim } as const;
-  const result = await postJson(fetcher, url, payload);
-  if (result.ok) {
+
+  let result: T;
+  try {
+    result = await sender();
+  } catch {
+    db.prepare('DELETE FROM digest_bot_deliveries WHERE delivery_key = ? AND expires_at = ?').run(key, lease);
+    return { ok: false, status: 0 } as T;
+  }
+
+  if ('ok' in result && result.ok) {
     db.prepare('UPDATE digest_bot_deliveries SET sent = 1, expires_at = ? WHERE delivery_key = ? AND expires_at = ?')
       .run(now + 86_400_000, key, lease);
   } else {
@@ -261,18 +354,29 @@ async function sendBot(db: Database, fetcher: typeof fetch, channel: string, url
   return result;
 }
 
+async function sendBot(db: Database, fetcher: typeof fetch, channel: string, url: string, payload: unknown) {
+  return runWithBotLease(db, channel, url, payload, () => postJson(fetcher, url, payload));
+}
+
 async function sendEmails(deps: DigestDeps, digest: Digest, recipients: string[], fetcher: typeof fetch): Promise<EmailDelivery> {
-  const apiKey = process.env.RESEND_API_KEY;
-  const from = process.env.RESEND_FROM;
-  if (!apiKey || !from) return { skipped: true, reason: 'resend_not_configured' } as const;
+  const smtpCfg = resolveSmtpConfigFromEnv();
+  const resendApiKey = process.env.RESEND_API_KEY?.trim();
+  const resendFrom = process.env.RESEND_FROM?.trim();
+  const provider: 'smtp' | 'resend' | null = smtpCfg ? 'smtp' : resendApiKey && resendFrom ? 'resend' : null;
+
+  if (!provider) return { skipped: true, reason: 'resend_not_configured' } as const;
   if (!digest.items.length) return { skipped: true, reason: 'no_items' } as const;
   if (!recipients.length) return { skipped: true, reason: 'no_subscribers' } as const;
+
   const salt = subscriberSalt(deps.db, deps.salt);
   const repo = new SubscribersRepo(deps.db);
+  const plainBodyBase = formatForwardCopy(digest);
   const content = await html`<h1>${digest.title}</h1>${sections(digest).map((g) =>
     html`<h2>${g.title}</h2><ul>${g.items.map((item) =>
       html`<li><a href="${item.url}">${item.title}</a>${item.changelog && ' — ' + item.changelog}</li>`)}
     </ul>`)}`;
+  const smtpSend = deps.smtpSender ?? sendSmtpMail;
+
   let sent = 0;
   let failed = 0;
   for (const email of recipients) {
@@ -281,20 +385,45 @@ async function sendEmails(deps: DigestDeps, digest: Digest, recipients: string[]
     const link = new URL('/api/unsubscribe', deps.config.site.url);
     link.searchParams.set('email', email);
     link.searchParams.set('token', signUnsubscribeToken(email, salt));
-    const message = {
-      from, to: [email], subject: digest.title,
-      html: String(await html`<!doctype html><html><body>${content}
-        <p><a href="${link.href}">取消订阅 · Unsubscribe</a></p></body></html>`),
-      headers: { 'List-Unsubscribe': '<' + link.href + '>', 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' },
+    const htmlBody = String(await html`<!doctype html><html><body>${content}
+        <p><a href="${link.href}">取消订阅 · Unsubscribe</a></p></body></html>`);
+    const headers = {
+      'List-Unsubscribe': '<' + link.href + '>',
+      'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
     };
-    const result = await postJson(fetcher, 'https://api.resend.com/emails', message, {
-      Authorization: 'Bearer ' + apiKey,
-      'Idempotency-Key': createHash('sha256').update(JSON.stringify(message)).digest('hex'),
-    });
-    if (result.ok) sent++;
-    else failed++;
+
+    if (provider === 'smtp' && smtpCfg) {
+      const textBody = `${plainBodyBase}\n\n取消订阅 · Unsubscribe: ${link.href}`;
+      const idempotencyKey = createHash('sha256')
+        .update(JSON.stringify([smtpCfg.fromAddress, email, digest.title, htmlBody]))
+        .digest('hex');
+      const result = await smtpSend(smtpCfg, {
+        to: email,
+        subject: digest.title,
+        text: textBody,
+        html: htmlBody,
+        headers,
+        idempotencyKey,
+      });
+      if (result.ok) sent++;
+      else failed++;
+    } else {
+      const message = {
+        from: resendFrom!,
+        to: [email],
+        subject: digest.title,
+        html: htmlBody,
+        headers,
+      };
+      const result = await postJson(fetcher, 'https://api.resend.com/emails', message, {
+        Authorization: 'Bearer ' + resendApiKey!,
+        'Idempotency-Key': createHash('sha256').update(JSON.stringify(message)).digest('hex'),
+      });
+      if (result.ok) sent++;
+      else failed++;
+    }
   }
-  return { sent, failed };
+  return { sent, failed, provider };
 }
 
 export function dispatchDigest(deps: DigestDeps, opts: DispatchOptions & { dryRun: true }): Promise<DigestPreview>;
@@ -322,11 +451,45 @@ export async function dispatchDigest(deps: DigestDeps, opts: DispatchOptions = {
     if (!items.length) return { skipped: true, reason: 'no_items' } as const;
     return sendBot(deps.db, fetcher, channel, url, payloads[channel]);
   };
+
+  const deliverQq = async (): Promise<BotDelivery> => {
+    const explicitWebhook = opts.qqWebhook ?? deps.qqWebhook;
+    if (explicitWebhook) return deliver('qq', explicitWebhook);
+
+    const official = resolveQqOfficialConfig();
+    if (official) {
+      if (!items.length) return { skipped: true, reason: 'no_items' } as const;
+      const groups = listEnabledQqBotGroupIds(deps.db, official.envGroupOpenIds);
+      if (!groups.length) return { skipped: true, reason: 'no_qq_groups' } as const;
+      return runWithBotLease(
+        deps.db,
+        'qq-official',
+        `${official.appId}:${groups.join(',')}`,
+        payloads.qq.message,
+        () => sendQqOfficialMessage(deps.db, official, payloads.qq.message, fetcher),
+      );
+    }
+
+    const onebot = resolveQqOneBotConfig();
+    if (onebot) {
+      if (!items.length) return { skipped: true, reason: 'no_items' } as const;
+      return runWithBotLease(
+        deps.db,
+        'qq-onebot',
+        `${onebot.baseUrl}:${onebot.groupIds.join(',')}`,
+        payloads.qq.message,
+        () => sendQqOneBotMessage(onebot, payloads.qq.message, fetcher),
+      );
+    }
+
+    return deliver('qq', process.env.LUMIO_QQ_WEBHOOK || process.env.QQ_WEBHOOK_URL);
+  };
+
   const [email, wecom, feishu, qq, discord] = await Promise.all([
     sendEmails(deps, digest, recipients, fetcher),
     deliver('wecom', opts.wecomWebhook ?? deps.wecomWebhook ?? (process.env.LUMIO_WECOM_WEBHOOK || process.env.WECOM_WEBHOOK_URL)),
     deliver('feishu', opts.feishuWebhook ?? deps.feishuWebhook ?? (process.env.LUMIO_FEISHU_WEBHOOK || process.env.FEISHU_WEBHOOK_URL)),
-    deliver('qq', opts.qqWebhook ?? deps.qqWebhook ?? (process.env.LUMIO_QQ_WEBHOOK || process.env.QQ_WEBHOOK_URL)),
+    deliverQq(),
     deliver('discord', opts.discordWebhook ?? deps.discordWebhook ?? (process.env.LUMIO_DISCORD_WEBHOOK || process.env.DISCORD_WEBHOOK_URL)),
   ]);
   const bots = { wecom, feishu, qq, discord };

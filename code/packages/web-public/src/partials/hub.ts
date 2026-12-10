@@ -41,7 +41,11 @@ const ICON_HEADPHONES = '<svg width="14" height="14" viewBox="0 0 24 24" fill="n
 
 /** 创作中心卡(面向开发者)。 */
 export function renderHubCard(medium: HubMedium, compact = false): string {
-  const community = platformLinks(renderContext()?.config).community;
+  const ctx = renderContext();
+  const community = platformLinks(ctx?.config).community;
+  const hasCommunityDoc = Object.keys(ctx?.alternates('/docs/community-and-links.html') ?? {}).length > 0;
+  const communityHref = community || (hasCommunityDoc ? `${prefix()}/docs/community-and-links.html` : studioHref('#community'));
+  const communityExternal = Boolean(community || !hasCommunityDoc);
   const chip = (href: string, icon: string, label: string, external = true) =>
     `<a class="hub-chip" href="${esc(href)}"${external ? ' target="_blank" rel="noopener"' : ''}><span class="hub-chip__ico" aria-hidden="true">${icon}</span><span class="hub-chip__txt">${label}</span></a>`;
   return `
@@ -50,7 +54,7 @@ export function renderHubCard(medium: HubMedium, compact = false): string {
       <div class="hub-card__title">${msg('hubTagline')}</div>
       <div class="hub-card__chips">
         <button type="button" class="hub-chip" data-open-subscribe><span class="hub-chip__ico" aria-hidden="true">🔔</span><span class="hub-chip__txt">${msg('subscribeUpdates')}</span></button>
-        <a class="hub-chip" href="${esc(community || studioHref('#community'))}" target="_blank" rel="noopener"><span class="hub-chip__ico" aria-hidden="true">💬</span><span class="hub-chip__txt">${!compact && community ? 'Discord' : msg('community')}</span></a>
+        <a class="hub-chip" href="${esc(communityHref)}"${communityExternal ? ' target="_blank" rel="noopener"' : ''}><span class="hub-chip__ico" aria-hidden="true">💬</span><span class="hub-chip__txt">${!compact && community && /discord/i.test(community) ? 'Discord' : msg('community')}</span></a>
         ${compact ? '' : chip('https://github.com/LumioGames', '🐙', 'GitHub') + chip(`${prefix()}/docs/index.html`, '📘', msg('wikiTab'), false)}
       </div>
       <a class="hub-card__cta" href="${esc(studioHref())}" target="_blank" rel="noopener">${msg('enterStudio')}${ICON_ARROW}</a>
