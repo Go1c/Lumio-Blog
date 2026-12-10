@@ -1,4 +1,4 @@
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Database } from 'better-sqlite3';
@@ -253,6 +253,95 @@ describe('public static serving end-to-end', () => {
         expect(docRes.status, alias).toBe(301);
         expect(docRes.headers.get('location')).toBe('https://wiki.lumio.games/docs/lumio-quickstart.html?lang=en');
       }
+    } finally {
+      await rm(out, { recursive: true, force: true });
+    }
+  });
+
+  it('301-redirects missing default-locale /posts and /tags to /zh fallback when zh exists, and serves 200 once en exists', async () => {
+    const out = await mkdtemp(join(tmpdir(), 'opennote-i18n-fallback-301-'));
+    try {
+      const multiConfig: SiteConfig = {
+        ...config,
+        site: { ...config.site, language: 'en' },
+        i18n: {
+          default_locale: 'en',
+          locales: {
+            en: { label: 'English', html_lang: 'en', og_locale: 'en_US', path_prefix: '', content_lang: 'en' },
+            ja: { label: '日本語', html_lang: 'ja', og_locale: 'ja_JP', path_prefix: '/ja', content_lang: 'ja' },
+            zh: { label: '中文', html_lang: 'zh', og_locale: 'zh_CN', path_prefix: '/zh', content_lang: 'zh-CN' },
+            'zh-CN': {
+              label: '简体中文',
+              html_lang: 'zh-CN',
+              og_locale: 'zh_CN',
+              path_prefix: '',
+              content_lang: 'zh-CN',
+              external_origin: 'https://blog.lumiogames.cn',
+            },
+          },
+        },
+      };
+
+      await mkdir(join(out, 'posts'), { recursive: true });
+      await mkdir(join(out, 'tags'), { recursive: true });
+      await mkdir(join(out, 'zh', 'posts'), { recursive: true });
+      await mkdir(join(out, 'zh', 'tags'), { recursive: true });
+      await mkdir(join(out, 'ja'), { recursive: true });
+      await writeFile(join(out, '404.html'), 'en-404');
+      await writeFile(join(out, 'ja', '404.html'), 'ja-404');
+      await writeFile(join(out, 'posts', 'translated-post.html'), 'en-translated');
+      await writeFile(join(out, 'zh', 'posts', 'translated-post.html'), 'zh-translated');
+      await writeFile(join(out, 'zh', 'posts', 'lgui-launch.html'), 'zh-lgui-html');
+      await writeFile(join(out, 'zh', 'posts', 'lgui-launch.md'), '# zh-lgui-md');
+      await writeFile(join(out, 'zh', 'tags', 'LumioGames.html'), 'zh-tag-lumio');
+      await writeFile(join(out, 'zh', 'tags', '游戏开发.html'), 'zh-tag-gamedev');
+      await writeFile(join(out, 'zh', 'tags', 'C%2B%2B.html'), 'zh-tag-cpp');
+
+      const app = new Hono();
+      registerPublicStatic(app, out, multiConfig);
+
+      // Existing English post returns 200 directly (never redirected)
+      const enPost = await app.request('http://blog.lumio.games/posts/translated-post.html');
+      expect(enPost.status).toBe(200);
+      expect(await enPost.text()).toBe('en-translated');
+
+      // Missing English historical post (.html & .md) 301-redirects to /zh/ preserving query string
+      const legacyHtml = await app.request('http://blog.lumio.games/posts/lgui-launch.html?ref=devto');
+      expect(legacyHtml.status).toBe(301);
+      expect(legacyHtml.headers.get('location')).toBe('/zh/posts/lgui-launch.html?ref=devto');
+
+      const legacyHead = await app.request('http://blog.lumio.games/posts/lgui-launch.html', { method: 'HEAD' });
+      expect(legacyHead.status).toBe(301);
+      expect(legacyHead.headers.get('location')).toBe('/zh/posts/lgui-launch.html');
+
+      const legacyMd = await app.request('http://blog.lumio.games/posts/lgui-launch.md');
+      expect(legacyMd.status).toBe(301);
+      expect(legacyMd.headers.get('location')).toBe('/zh/posts/lgui-launch.md');
+
+      // Missing English tag pages (ASCII, Chinese percent-encoded, reserved C++) 301-redirect to /zh/tags/
+      const tagRes = await app.request('http://blog.lumio.games/tags/LumioGames.html');
+      expect(tagRes.status).toBe(301);
+      expect(tagRes.headers.get('location')).toBe('/zh/tags/LumioGames.html');
+
+      const zhTagRes = await app.request('http://blog.lumio.games/tags/%E6%B8%B8%E6%88%8F%E5%BC%80%E5%8F%91.html');
+      expect(zhTagRes.status).toBe(301);
+      expect(zhTagRes.headers.get('location')).toBe('/zh/tags/%E6%B8%B8%E6%88%8F%E5%BC%80%E5%8F%91.html');
+
+      const cppTagRes = await app.request('http://blog.lumio.games/tags/C++.html');
+      expect(cppTagRes.status).toBe(301);
+      expect(cppTagRes.headers.get('location')).toBe('/zh/tags/C++.html');
+
+      // Once English translation is added later, root immediately returns 200 English
+      await writeFile(join(out, 'posts', 'lgui-launch.html'), 'en-lgui-now-live');
+      const promoted = await app.request('http://blog.lumio.games/posts/lgui-launch.html');
+      expect(promoted.status).toBe(200);
+      expect(await promoted.text()).toBe('en-lgui-now-live');
+
+      // Non-existent slugs and non-default locale paths stay 404 (and traversal stays 404)
+      expect((await app.request('http://blog.lumio.games/posts/does-not-exist.html')).status).toBe(404);
+      expect((await app.request('http://blog.lumio.games/tags/NoSuchTag.html')).status).toBe(404);
+      expect((await app.request('http://blog.lumio.games/ja/posts/lgui-launch.html')).status).toBe(404);
+      expect((await app.request('http://blog.lumio.games/posts/../../etc/passwd.html')).status).toBe(404);
     } finally {
       await rm(out, { recursive: true, force: true });
     }
