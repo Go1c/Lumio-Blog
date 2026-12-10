@@ -134,10 +134,43 @@ html:has(.lumio-dialog[open]) { overflow: hidden; }
 .cite-popover small, .cite-popover span { color: var(--muted); font-size: 12px; }
 .cite-popover strong { color: var(--ink); font-size: 14px; }
 .cite-popover > * { overflow-wrap: anywhere; }
-body.ui-public.lumio-public .post-prose.hf-prose .fs-cite:not(.fs-btn) { display: inline; color: #245BCA; padding: 1px 3px; border-radius: 5px; text-decoration: none; font-weight: 600; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
-body.ui-public.lumio-public .post-prose .fs-cite:not(.fs-btn):hover { background: var(--accent-soft); }
+/* 正文链接与站内引用：默认带柔和底线，提升可点击辨识度 */
+body.ui-public.lumio-public .post-prose.hf-prose a:not(.fs-btn):not(:has(img)):not(.fs-subcard):not(.heading-anchor):not(.cm-tag):not(.embed-file):not(.embed-pdf__fallback):not(.embed-note__title):not([class*="fs-gamecard__"]),
+body.ui-public.lumio-public .post-prose.hf-prose .fs-cite:not(.fs-btn) {
+  display: inline;
+  color: #245BCA;
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-thickness: 1.5px;
+  text-decoration-color: rgba(36, 91, 202, 0.36);
+  text-underline-offset: 4px;
+  border-bottom: 0;
+  border-radius: 4px;
+  padding: 1px 2px;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+  transition: background-color 0.14s ease, text-decoration-color 0.14s ease;
+}
+body.ui-public.lumio-public .post-prose.hf-prose a:not(.fs-btn):not(:has(img)):not(.fs-subcard):not(.heading-anchor):not(.cm-tag):not(.embed-file):not(.embed-pdf__fallback):not(.embed-note__title):not([class*="fs-gamecard__"]):hover,
+body.ui-public.lumio-public .post-prose.hf-prose .fs-cite:not(.fs-btn):hover {
+  background: rgba(36, 91, 202, 0.09);
+  text-decoration-color: currentColor;
+}
+body.ui-public.lumio-public .post-prose.hf-prose a:has(img):not(.fs-btn),
+body.ui-public.lumio-public .post-prose.hf-prose a.fs-subcard {
+  text-decoration: none;
+}
 .fs-cite .fs-cite__icon { display: inline; width: 15px; height: 15px; vertical-align: -2px; margin-right: 3px; }
-html[data-theme="dark"] body.ui-public.lumio-public .post-prose.hf-prose .fs-cite:not(.fs-btn) { color: #9DBEFF; }
+html[data-theme="dark"] body.ui-public.lumio-public .post-prose.hf-prose a:not(.fs-btn):not(:has(img)):not(.fs-subcard):not(.heading-anchor):not(.cm-tag):not(.embed-file):not(.embed-pdf__fallback):not(.embed-note__title):not([class*="fs-gamecard__"]),
+html[data-theme="dark"] body.ui-public.lumio-public .post-prose.hf-prose .fs-cite:not(.fs-btn) {
+  color: #8AB4FF;
+  text-decoration-color: rgba(138, 180, 255, 0.42);
+}
+html[data-theme="dark"] body.ui-public.lumio-public .post-prose.hf-prose a:not(.fs-btn):not(:has(img)):not(.fs-subcard):not(.heading-anchor):not(.cm-tag):not(.embed-file):not(.embed-pdf__fallback):not(.embed-note__title):not([class*="fs-gamecard__"]):hover,
+html[data-theme="dark"] body.ui-public.lumio-public .post-prose.hf-prose .fs-cite:not(.fs-btn):hover {
+  background: rgba(138, 180, 255, 0.14);
+  text-decoration-color: currentColor;
+}
 
 /* Full-bleed dual-wing workspace. Each wing scrolls independently. */
 .wiki-grid { display: grid; grid-template-columns: var(--wiki-left-w, 306px) minmax(0,1fr) 276px; align-items: start; }
@@ -315,5 +348,275 @@ html[data-theme="dark"] .code-copy.is-copied { color: #BDF5D6; background: rgba(
   .wiki-left { display: none; }
   .wiki-main { padding: 16px 16px 28px; }
   .fs-subpages, .wiki-blog-bridge__grid { grid-template-columns: 1fr; }
+}
+
+/* 方案 B 响应式作品体验卡（::: gamecards / ::: gamecard） */
+.fs-gamecards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 360px), 1fr));
+  gap: 14px;
+  margin: 16px 0 22px;
+}
+.fs-gamecards:has(> .fs-gamecard:only-child) {
+  grid-template-columns: minmax(0, 560px);
+}
+.fs-gamecard {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  border: 1px solid var(--border, #e2e8f0);
+  background: var(--card, var(--surface, #ffffff));
+  transition: border-color 0.16s ease, box-shadow 0.16s ease, transform 0.16s ease;
+}
+.post-prose > .fs-gamecard {
+  margin: 16px 0 22px;
+  max-width: 560px;
+}
+.fs-gamecard:hover {
+  border-color: #245BCA;
+  box-shadow: 0 6px 20px rgba(36, 91, 202, 0.12);
+  transform: translateY(-1px);
+}
+.fs-gamecard__left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  flex: 1;
+}
+.fs-gamecard__icon {
+  flex-shrink: 0;
+  width: 60px;
+  height: 60px;
+  border-radius: 14px;
+  overflow: hidden;
+  border: 1px solid var(--border, #e2e8f0);
+  display: block;
+  text-decoration: none !important;
+}
+.fs-gamecard__icon--fallback {
+  display: grid;
+  place-items: center;
+  background: linear-gradient(160deg, #2A70E2 0%, #184EB6 100%);
+  color: #ffffff !important;
+  font-size: 26px;
+  font-weight: 800;
+  line-height: 1;
+}
+.fs-gamecard__icon img,
+body.ui-public.lumio-public .post-prose.hf-prose .fs-gamecard__icon img {
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  object-fit: cover;
+  display: block;
+  cursor: inherit;
+}
+.fs-gamecard__meta {
+  min-width: 0;
+  flex: 1;
+}
+.fs-gamecard__head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  min-width: 0;
+}
+body.ui-public.lumio-public .post-prose.hf-prose a.fs-gamecard__title,
+.fs-gamecard__title {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  max-width: 100%;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.35;
+  color: #245BCA;
+  text-decoration: underline;
+  text-decoration-thickness: 1.5px;
+  text-decoration-color: rgba(36, 91, 202, 0.4);
+  text-underline-offset: 4px;
+  transition: text-decoration-color 0.14s ease;
+}
+body.ui-public.lumio-public .post-prose.hf-prose a.fs-gamecard__title:hover,
+a.fs-gamecard__title:hover {
+  text-decoration-color: currentColor;
+}
+.fs-gamecard__title--static {
+  color: var(--ink, #1E2A3A);
+  text-decoration: none;
+}
+.fs-gamecard__arrow {
+  flex-shrink: 0;
+  font-size: 0.9em;
+}
+.fs-gamecard__status {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 700;
+  line-height: 1.4;
+  background: var(--verified-bg, #EEFBF3);
+  color: var(--verified-ink, #18643A);
+}
+.fs-gamecard[data-status="prereg"] .fs-gamecard__status {
+  background: var(--official-bg, #FFF6E5);
+  color: var(--official-ink, #805000);
+}
+.fs-gamecard[data-status="demo"] .fs-gamecard__status {
+  background: var(--pending-bg, #EDF3FF);
+  color: var(--pending-ink, #234C9B);
+}
+.fs-gamecard__tagline {
+  margin: 4px 0 8px;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--muted, #5b6880);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.fs-gamecard__actions {
+  display: flex;
+  align-items: center;
+  gap: 4px 8px;
+  flex-wrap: wrap;
+  margin-top: 6px;
+}
+.fs-gamecard__tagline + .fs-gamecard__actions {
+  margin-top: 0;
+}
+body.ui-public.lumio-public .post-prose.hf-prose a.fs-gamecard__cta,
+.fs-gamecard__cta {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  border-radius: 7px;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.45;
+  background: #16794B;
+  color: #ffffff !important;
+  text-decoration: none !important;
+  transition: background-color 0.14s ease;
+}
+body.ui-public.lumio-public .post-prose.hf-prose a.fs-gamecard__cta:hover,
+.fs-gamecard__cta:hover {
+  background: #12623D;
+}
+.fs-gamecard__hint {
+  font-size: 11.5px;
+  line-height: 1.4;
+  color: var(--muted, #5b6880);
+}
+.fs-gamecard__qr-side {
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding-left: 14px;
+  border-left: 1px dashed var(--border, #e2e8f0);
+  text-decoration: none !important;
+}
+body.ui-public.lumio-public .post-prose.hf-prose a.fs-gamecard__qr-side {
+  color: inherit;
+  text-decoration: none;
+}
+.fs-gamecard__qr-box {
+  display: block;
+  width: 76px;
+  height: 76px;
+  box-sizing: border-box;
+  background: #ffffff;
+  padding: 4px;
+  border-radius: 8px;
+  border: 1px solid #e2e8f0;
+  transition: transform 0.18s ease;
+}
+.fs-gamecard__qr-side:hover .fs-gamecard__qr-box {
+  transform: scale(1.12);
+}
+.fs-gamecard__qr-box img,
+body.ui-public.lumio-public .post-prose.hf-prose .fs-gamecard__qr-box img {
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  object-fit: contain;
+  display: block;
+  cursor: inherit;
+}
+div.fs-gamecard__qr-side .fs-gamecard__qr-box img,
+body.ui-public.lumio-public .post-prose.hf-prose div.fs-gamecard__qr-side .fs-gamecard__qr-box img {
+  cursor: zoom-in;
+}
+.fs-gamecard__qr-cap {
+  margin-top: 4px;
+  font-size: 10.5px;
+  line-height: 1.3;
+  color: var(--muted, #5b6880);
+  white-space: nowrap;
+}
+html[data-theme="dark"] .fs-gamecard {
+  background: #141b2a;
+  border-color: #263147;
+}
+html[data-theme="dark"] .fs-gamecard:hover {
+  border-color: #4f78d6;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.42);
+}
+html[data-theme="dark"] .fs-gamecard__icon {
+  border-color: #263147;
+}
+html[data-theme="dark"] body.ui-public.lumio-public .post-prose.hf-prose a.fs-gamecard__title,
+html[data-theme="dark"] .fs-gamecard__title {
+  color: #8AB4FF;
+  text-decoration-color: rgba(138, 180, 255, 0.45);
+}
+html[data-theme="dark"] .fs-gamecard__title--static {
+  color: var(--ink, #F3F5F9);
+}
+html[data-theme="dark"] .fs-gamecard__qr-side {
+  border-left-color: #263147;
+}
+html[data-theme="dark"] body.ui-public.lumio-public .post-prose.hf-prose a.fs-gamecard__cta,
+html[data-theme="dark"] .fs-gamecard__cta {
+  background: #1b8a57;
+}
+html[data-theme="dark"] body.ui-public.lumio-public .post-prose.hf-prose a.fs-gamecard__cta:hover,
+html[data-theme="dark"] .fs-gamecard__cta:hover {
+  background: #16794B;
+}
+/* 移动端：若已有可点击按钮，自动隐藏右侧扫码区只留紧凑按钮；无 url 时保留扫码区方便长按识别 */
+@media (max-width: 640px) {
+  .fs-gamecards,
+  .fs-gamecards:has(> .fs-gamecard:only-child) { grid-template-columns: 1fr; }
+  .fs-gamecard { padding: 12px 13px; gap: 10px; }
+  .fs-gamecard__icon { width: 52px; height: 52px; border-radius: 12px; }
+  .fs-gamecard__icon--fallback { font-size: 22px; }
+  .fs-gamecard__qr-side { padding-left: 10px; }
+  .fs-gamecard__qr-box { width: 68px; height: 68px; }
+  .fs-gamecard:has(.fs-gamecard__cta) .fs-gamecard__qr-side { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fs-gamecard,
+  .fs-gamecard__qr-box { transition: none; }
+  .fs-gamecard:hover,
+  .fs-gamecard__qr-side:hover .fs-gamecard__qr-box { transform: none; }
 }
 `;

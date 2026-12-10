@@ -96,7 +96,7 @@ export function wikiProse(html: string, source: NoteRow, docs: readonly NoteRow[
     if (!doc && slug !== 'index') return tag;
     const classAttr = /\sclass\s*=\s*(["'])(.*?)\1/i;
     const classes = classAttr.exec(attrs)?.[2]?.split(/\s+/) ?? [];
-    if (classes.includes('fs-cite')) return tag;
+    if (classes.some(c => c === 'fs-cite' || c.startsWith('fs-gamecard__'))) return tag;
     // Explicit action buttons keep their author-selected appearance.
     const withClass = classAttr.test(attrs)
       ? attrs.replace(classAttr, (_full, quote: string, value: string) => ' class=' + quote + value + ' fs-cite' + quote)

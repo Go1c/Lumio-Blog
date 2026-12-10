@@ -628,6 +628,40 @@ describe('composeStyles', () => {
     expect(styles).toContain('.post-rail > .side-card { margin-bottom: 0; }');
     expect(styles).toContain('.post-rail .toc { position: static; }');
   });
+
+  it('adds soft underline and hover highlight to prose links and citations in light and dark mode without touching buttons or image links', () => {
+    const styles = composeStyles('');
+
+    expect(styles).toContain('body.ui-public.lumio-public .post-prose.hf-prose a:not(.fs-btn):not(:has(img))');
+    expect(styles).toContain('body.ui-public.lumio-public .post-prose.hf-prose .fs-cite:not(.fs-btn)');
+    expect(styles).toContain('text-decoration: underline;');
+    expect(styles).toContain('text-decoration-thickness: 1.5px;');
+    expect(styles).toContain('text-decoration-color: rgba(36, 91, 202, 0.36);');
+    expect(styles).toContain('text-underline-offset: 4px;');
+    expect(styles).toContain('background: rgba(36, 91, 202, 0.09);');
+    expect(styles).toContain('html[data-theme="dark"] body.ui-public.lumio-public .post-prose.hf-prose a:not(.fs-btn):not(:has(img))');
+    expect(styles).toContain('color: #8AB4FF;');
+    expect(styles).toContain('text-decoration-color: rgba(138, 180, 255, 0.42);');
+    expect(styles).toContain('background: rgba(138, 180, 255, 0.14);');
+    expect(styles).not.toMatch(/\.fs-cite:not\(\.fs-btn\)\s*\{[^}]*text-decoration:\s*none/);
+  });
+
+  it('includes Plan-B responsive gamecards CSS with dark theme, QR hover zoom, and mobile CTA-gated QR hiding', () => {
+    const styles = composeStyles('');
+
+    expect(styles).toContain('.fs-gamecards {');
+    expect(styles).toContain('.fs-gamecard {');
+    expect(styles).toContain('.fs-gamecard__icon {');
+    expect(styles).toContain('.fs-gamecard__title {');
+    expect(styles).toContain('.fs-gamecard__cta {');
+    expect(styles).toContain('background: #16794B;');
+    expect(styles).toContain('.fs-gamecard__qr-side {');
+    expect(styles).toContain('border-left: 1px dashed var(--border, #e2e8f0);');
+    expect(styles).toContain('.fs-gamecard__qr-side:hover .fs-gamecard__qr-box {\n  transform: scale(1.12);');
+    expect(styles).toContain('html[data-theme="dark"] .fs-gamecard {\n  background: #141b2a;\n  border-color: #263147;');
+    expect(styles).toContain('@media (max-width: 640px)');
+    expect(styles).toContain('.fs-gamecard:has(.fs-gamecard__cta) .fs-gamecard__qr-side { display: none; }');
+  });
 });
 
 const config: SiteConfig = {

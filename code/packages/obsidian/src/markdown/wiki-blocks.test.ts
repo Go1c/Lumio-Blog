@@ -197,3 +197,189 @@ describe('wiki blocks in the Markdown pipeline', () => {
     expect(elements(tables[0]!, 'td').map(toString)).toEqual(['A', 'B', 'C', 'D']);
   });
 });
+
+describe('wiki gamecards in the Markdown pipeline', () => {
+  it('renders ::: gamecards / ::: gamecard Plan-B DOM with icon, blue title arrow, status, tagline, CTA and QR side', async () => {
+    const { tree, html } = await render([
+      '::: gamecards',
+      '::: gamecard',
+      '- icon: ![《老八煎饼摊》游戏图标](https://s3.lumio.games/showcase/icon-laoba.png)',
+      '- qr: ![《老八煎饼摊》体验二维码](https://s3.lumio.games/showcase/qr-laoba-taptap.png)',
+      '- title: [《老八煎饼摊》](https://www.taptap.cn/app/1141418)',
+      '- status: live | 🟢 已上线可玩',
+      '- tagline: 天津卫早点摊像素风烹饪经营，免下载直接开摊',
+      '- cta: 点击试玩 ↗',
+      '- hint: 手机直跳 · 电脑扫右侧',
+      '- qr_caption: 扫码直玩',
+      ':::',
+      ':::',
+    ].join('\n'));
+
+    expect(html).not.toContain(':::');
+    expect(html).not.toContain('data-wiki-gamecard');
+
+    const [grid] = children(tree);
+    expect(grid!.properties.className).toEqual(['fs-gamecards']);
+    const [card] = children(grid!);
+    expect(card!.properties).toMatchObject({ className: ['fs-gamecard'], dataStatus: 'live' });
+
+    const [left, qrSide] = children(card!);
+    expect(left!.properties.className).toEqual(['fs-gamecard__left']);
+
+    const [iconLink, meta] = children(left!);
+    expect(iconLink!.tagName).toBe('a');
+    expect(iconLink!.properties).toMatchObject({
+      className: ['fs-gamecard__icon'],
+      href: 'https://www.taptap.cn/app/1141418',
+      target: '_blank',
+      rel: ['noopener'],
+    });
+    const iconImg = elements(iconLink!, 'img')[0]!;
+    expect(iconImg.properties).toMatchObject({
+      src: 'https://s3.lumio.games/showcase/icon-laoba.png',
+      alt: '《老八煎饼摊》游戏图标',
+      loading: 'lazy',
+    });
+
+    const [head, tagline, actions] = children(meta!);
+    expect(head!.properties.className).toEqual(['fs-gamecard__head']);
+    const [titleLink, statusPill] = children(head!);
+    expect(titleLink!.tagName).toBe('a');
+    expect(titleLink!.properties).toMatchObject({
+      className: ['fs-gamecard__title'],
+      href: 'https://www.taptap.cn/app/1141418',
+      target: '_blank',
+      rel: ['noopener'],
+    });
+    expect(toString(titleLink!)).toBe('《老八煎饼摊》↗');
+    expect(elements(titleLink!, 'span')[0]!.properties).toMatchObject({
+      className: ['fs-gamecard__arrow'],
+      ariaHidden: 'true',
+    });
+    expect(statusPill!.properties.className).toEqual(['fs-gamecard__status']);
+    expect(toString(statusPill!)).toBe('🟢 已上线可玩');
+
+    expect(tagline!.properties.className).toEqual(['fs-gamecard__tagline']);
+    expect(toString(tagline!)).toBe('天津卫早点摊像素风烹饪经营，免下载直接开摊');
+
+    const [ctaLink, hint] = children(actions!);
+    expect(ctaLink!.tagName).toBe('a');
+    expect(ctaLink!.properties).toMatchObject({
+      className: ['fs-gamecard__cta'],
+      href: 'https://www.taptap.cn/app/1141418',
+      target: '_blank',
+      rel: ['noopener'],
+    });
+    expect(toString(ctaLink!)).toBe('点击试玩 ↗');
+    expect(hint!.properties.className).toEqual(['fs-gamecard__hint']);
+    expect(toString(hint!)).toBe('手机直跳 · 电脑扫右侧');
+
+    expect(qrSide!.tagName).toBe('a');
+    expect(qrSide!.properties).toMatchObject({
+      className: ['fs-gamecard__qr-side'],
+      href: 'https://www.taptap.cn/app/1141418',
+      target: '_blank',
+      rel: ['noopener'],
+    });
+    const qrImg = elements(qrSide!, 'img')[0]!;
+    expect(qrImg.properties).toMatchObject({
+      src: 'https://s3.lumio.games/showcase/qr-laoba-taptap.png',
+      alt: '《老八煎饼摊》体验二维码',
+      loading: 'lazy',
+    });
+    expect(toString(children(qrSide!)[1]!)).toBe('扫码直玩');
+  });
+
+  it('degrades anchors to divs and omits CTA when no public URL is provided (e.g. WeChat MiniGame QR)', async () => {
+    const { tree } = await render([
+      '::: gamecards',
+      '::: gamecard',
+      '- qr: ![《老八煎饼摊》微信太阳码](https://s3.lumio.games/showcase/qr-laoba-wechat.png)',
+      '- title: 《老八煎饼摊》',
+      '- status: live | 🟢 已上线可玩',
+      '- tagline: 微信小游戏免下载即点即玩',
+      '- hint: 请用微信扫码或长按识别',
+      '- qr_caption: 扫码直玩',
+      ':::',
+      ':::',
+    ].join('\n'));
+
+    const card = children(children(tree)[0]!)[0]!;
+    expect(card.properties).toMatchObject({ className: ['fs-gamecard'], dataStatus: 'live' });
+    expect(elements(card, 'a')).toHaveLength(0);
+
+    const [left, qrSide] = children(card);
+    const [iconBox, meta] = children(left!);
+    expect(iconBox!.tagName).toBe('div');
+    expect(iconBox!.properties.className).toEqual(['fs-gamecard__icon', 'fs-gamecard__icon--fallback']);
+    expect(toString(iconBox!)).toBe('老');
+
+    const [head, , actions] = children(meta!);
+    const [titleDiv, statusPill] = children(head!);
+    expect(titleDiv!.tagName).toBe('div');
+    expect(titleDiv!.properties.className).toEqual(['fs-gamecard__title', 'fs-gamecard__title--static']);
+    expect(toString(titleDiv!)).toBe('《老八煎饼摊》');
+    expect(toString(statusPill!)).toBe('🟢 已上线可玩');
+
+    expect(children(actions!).map((n) => n.properties.className)).toEqual([['fs-gamecard__hint']]);
+    expect(toString(children(actions!)[0]!)).toBe('请用微信扫码或长按识别');
+
+    expect(qrSide!.tagName).toBe('div');
+    expect(qrSide!.properties.className).toEqual(['fs-gamecard__qr-side']);
+    expect(elements(qrSide!, 'img')[0]!.properties.src).toBe('https://s3.lumio.games/showcase/qr-laoba-wechat.png');
+  });
+
+  it('supports multiple gamecards, optional QR omission, CRLF, and rejects unsafe URL schemes', async () => {
+    const { tree } = await render([
+      '::: gamecards',
+      '::: gamecard',
+      '- title: [Clearwater Diary ↗](https://lumio.games/g/clearwater)',
+      '- status: prereg | 🟡 Pre-Order / Wishlist',
+      '- tagline: Cozy cartoon fishing sim',
+      '- cta: Wishlist ↗',
+      '- hint: Click to open directly',
+      ':::',
+      '::: gamecard',
+      '- icon: ![Evil](javascript:alert(1))',
+      '- qr: ![BadQR](javascript:alert(2))',
+      '- title: [Blocked Game](javascript:alert(3))',
+      '- status: demo | 🔵 Playable Demo',
+      '- cta: Should not render',
+      '- hint: Safe fallback',
+      ':::',
+      ':::',
+    ].join('\r\n'));
+
+    const cards = children(children(tree)[0]!);
+    expect(cards).toHaveLength(2);
+
+    // Card 1: no QR side, arrow not duplicated, prereg status
+    expect(cards[0]!.properties.dataStatus).toBe('prereg');
+    expect(children(cards[0]!)).toHaveLength(1);
+    const title1 = elements(cards[0]!, 'a')[1]!;
+    expect(toString(title1)).toBe('Clearwater Diary ↗');
+    expect(elements(title1, 'span')).toHaveLength(0);
+
+    // Card 2: javascript: URLs stripped so no links or unsafe img srcs exist
+    expect(cards[1]!.properties.dataStatus).toBe('demo');
+    expect(elements(cards[1]!, 'a')).toHaveLength(0);
+    expect(elements(cards[1]!, 'img')).toHaveLength(0);
+    expect(toString(cards[1]!)).toContain('Blocked Game');
+    expect(toString(cards[1]!)).not.toContain('Should not render');
+  });
+
+  it('leaves ::: gamecards / ::: gamecard literal inside fenced code blocks and escaped lines', async () => {
+    const sample = '::: gamecards\n::: gamecard\n- title: Demo\n:::\n:::';
+    const { tree } = await render([
+      '```markdown',
+      sample,
+      '```',
+      '',
+      '\\::: gamecards',
+    ].join('\n'));
+
+    expect(elements(tree, 'pre').map((n) => toString(n).trim())).toEqual([sample]);
+    expect(elements(tree, 'div').filter((n) => n.properties.className?.toString().includes('fs-gamecard'))).toHaveLength(0);
+    expect(elements(tree, 'p').map(toString)).toContain('::: gamecards');
+  });
+});

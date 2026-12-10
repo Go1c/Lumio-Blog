@@ -31,7 +31,7 @@ import { remarkInlineTags } from './plugins/inline-tags.js';
 import { remarkBlockIds } from './plugins/block-ids.js';
 import { remarkObsidianTasks } from './plugins/tasks.js';
 import { remarkMermaid } from './plugins/mermaid.js';
-import { remarkWikiBlocks, rehypeWikiButtons, rehypeWikiTables } from './plugins/wiki-blocks.js';
+import { remarkWikiBlocks, rehypeWikiButtons, rehypeWikiGamecards, rehypeWikiTables } from './plugins/wiki-blocks.js';
 
 const SHIKI_IDLE_DISPOSE_MS = 60_000;
 
@@ -290,6 +290,7 @@ export async function renderMarkdown(opts: RenderMarkdownOptions): Promise<Rende
       .use(remarkRehype, { allowDangerousHtml: true })
       .use(rehypeWikiButtons)
       .use(rehypeRaw)
+      .use(rehypeWikiGamecards)
       .use(rehypeWikiTables)
       .use(rehypeSlug)
       .use(rehypeAutolinkHeadings, {

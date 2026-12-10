@@ -300,6 +300,7 @@ export function renderPost(data: PostData, config: SiteConfig): string {
         prose.addEventListener('click', function(ev){
           var node = ev.target;
           if (!node || node.tagName !== 'IMG') return;
+          if (node.closest && node.closest('a')) return;
           var src = node.currentSrc || node.getAttribute('src');
           if (!src) return;
           ev.preventDefault();
