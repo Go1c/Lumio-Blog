@@ -147,6 +147,13 @@ export function registerPublicStatic(app: Hono, out: string, config: SiteConfig)
       }
       const prefix = activeLocale(localeForPath(config, path))?.path_prefix ?? '';
       const rest = path.slice(prefix.length);
+      if (rest === '/llms.txt' || rest === '/llms-full.txt') {
+        c.header('Vary', 'X-Forwarded-Host, Host', { append: true });
+        if (hasSeparateWikiOrigin(config) && isWikiHost(host, config)) {
+          return prefix + (rest === '/llms.txt' ? '/wiki-llms.txt' : '/wiki-llms-full.txt');
+        }
+        return prefix + rest;
+      }
       if (!rest || rest === '/' || rest === '/index.html') {
         c.header('Vary', 'X-Forwarded-Host, Host', { append: true });
         return prefix + (isWikiHost(host, config) ? '/docs/index.html' : '/index.html');

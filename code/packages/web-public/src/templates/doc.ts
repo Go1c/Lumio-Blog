@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { layout, esc } from './layout.js';
 import { isoDate, tagsForSlug, truncateDescription } from '../partials/shared.js';
-import { isMarkdownNote } from '../geo-outputs.js';
+import { hasSeparateWikiOrigin, isMarkdownNote } from '../geo-outputs.js';
 import {
   breadcrumbEntity,
   collectionEntities,
@@ -39,6 +39,21 @@ export interface DocGroup {
 
 export function docsTitleOf(config: SiteConfig): string {
   return config.docs?.title?.trim() || msg('developerDocs');
+}
+
+export function docsSiteTitleOf(config: SiteConfig): string {
+  return config.docs?.site_title?.trim()
+    || (hasSeparateWikiOrigin(config) ? msg('wikiSiteTitle') : config.site.title.trim());
+}
+
+/** 清理 HTML <title> 中的装饰性 Emoji（如 🏠），保持搜索引擎结果标题干净。 */
+export function stripTitleEmoji(raw: string): string {
+  const cleaned = raw
+    .replace(/(?:\p{Extended_Pictographic}|\uFE0E|\uFE0F|\u200D|\u20E3)/gu, '')
+    .replace(/\s+/g, ' ')
+    .replace(/^[\s·|—–-]+/, '')
+    .trim();
+  return cleaned || raw.trim();
 }
 
 export function docsDescriptionOf(config: SiteConfig): string {
@@ -273,7 +288,12 @@ export function renderDocsIndex(docs: DocNote[], config: SiteConfig, tree = buil
       renderEmptyState(msg('noDocs'), msg('publishDocs', docsFolderOf(config)))}
     ${renderInlineSubscribeCard(config, 'wiki-index')}`;
   const markdownAlternate = `<link rel="alternate" type="text/markdown" href="${prefix()}/docs/index.md" title="${esc(title)} (Markdown)">`;
-  return layout({ title: `${title} · ${config.site.title}`, description: truncateDescription(description),
+  const siteTitle = docsSiteTitleOf(config);
+  const indexHtmlTitle = stripTitleEmoji(title);
+  const finalTitle = siteTitle && !indexHtmlTitle.toLowerCase().includes(siteTitle.toLowerCase())
+    ? `${indexHtmlTitle} · ${siteTitle}`
+    : indexHtmlTitle;
+  return layout({ title: finalTitle, description: truncateDescription(description),
     config, path, active: 'docs', extraHead: markdownAlternate, ...canonicalOptions(config), body: wikiShell(config, title, tree, [], article, headings, true),
     jsonLd: collectionEntities({ config, path, name: title, description, order: 'ascending',
       items: sorted.map(d => ({ title: d.title, path: '/docs/' + encodedSlug(d) + '.html' })) }) });
@@ -361,9 +381,10 @@ export function renderDocPage(doc: DocNote, allDocs: DocNote[], config: SiteConf
     ? `<link rel="alternate" type="text/markdown" href="${prefix()}${esc(markdownHref)}" title="${esc(doc.title)} (Markdown)">`
     : '';
 
-  let title = doc.title.trim();
-  for (const suffix of [docsTitle, config.site.title.trim()]) {
-    if (!title.toLowerCase().includes(suffix.toLowerCase())) {
+  let title = stripTitleEmoji(doc.title);
+  const siteTitle = docsSiteTitleOf(config);
+  for (const suffix of [stripTitleEmoji(docsTitle), siteTitle]) {
+    if (suffix && !title.toLowerCase().includes(suffix.toLowerCase())) {
       title += ` · ${suffix}`;
     }
   }

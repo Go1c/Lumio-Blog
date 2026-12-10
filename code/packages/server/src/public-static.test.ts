@@ -241,6 +241,33 @@ describe('public static serving end-to-end', () => {
       expect(wikiRobotsBody).toContain('# llms.txt: https://wiki.lumio.games/llms.txt');
       expect(wikiRobotsBody).not.toContain('blog.lumio.games');
 
+      // Blog host gets blog llms.txt; Wiki host gets dedicated wiki llms.txt & llms-full.txt
+      const blogLlms = await app.request('http://localhost/llms.txt', {
+        headers: { host: 'blog.lumio.games' },
+      });
+      expect(blogLlms.status).toBe(200);
+      const blogLlmsBody = await blogLlms.text();
+      expect(blogLlmsBody.split('\n')[0]).toBe('# Lumio Blog');
+      expect(blogLlmsBody).toContain('https://wiki.lumio.games/llms.txt');
+
+      const wikiLlms = await app.request('http://localhost/llms.txt', {
+        headers: { host: 'wiki.lumio.games' },
+      });
+      expect(wikiLlms.status).toBe(200);
+      const wikiLlmsBody = await wikiLlms.text();
+      expect(wikiLlmsBody.split('\n')[0]).toBe('# Lumio Games 文档 · Vibe Games: All You Need');
+      expect(wikiLlmsBody).not.toContain('# Lumio Blog');
+      expect(wikiLlmsBody).toContain('https://wiki.lumio.games/docs/lumio-quickstart.html');
+      expect(wikiLlmsBody).not.toContain('/posts/devlog-2611.html');
+
+      const wikiLlmsFull = await app.request('http://localhost/llms-full.txt', {
+        headers: { host: 'wiki.lumio.games' },
+      });
+      expect(wikiLlmsFull.status).toBe(200);
+      const wikiLlmsFullBody = await wikiLlmsFull.text();
+      expect(wikiLlmsFullBody.split('\n')[0]).toBe('# Lumio Games 文档 — 全文合集');
+      expect(wikiLlmsFullBody).not.toContain('Blog Post');
+
       // Alias hosts 301-redirect to canonical wiki host preserving path & query
       for (const alias of ['docs.lumio.games', 'doc.lumio.games']) {
         const rootRes = await app.request('http://localhost/', { headers: { host: alias } });

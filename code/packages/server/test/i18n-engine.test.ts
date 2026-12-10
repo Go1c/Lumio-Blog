@@ -431,7 +431,18 @@ describe('two deployments of one multilingual vault', { timeout: 30_000 }, () =>
 
       const wikiRoot = await blogApp.request('/', { headers: { host: wikiHost } });
       expect(wikiRoot.status, wikiHost).toBe(200);
-      expect(await wikiRoot.text(), wikiHost).toContain('<link rel="canonical" href="' + wikiUrl + '/docs/index.html">');
+      const wikiRootHtml = await wikiRoot.text();
+      expect(wikiRootHtml, wikiHost).toContain('<link rel="canonical" href="' + wikiUrl + '/docs/index.html">');
+      expect(wikiRootHtml, wikiHost).not.toMatch(/<title>[^<]*(?:Lumio 技术博客|Lumio Games Tech Blog)/);
+
+      for (const pre of prefixes) {
+        const wikiLlmsRes = await blogApp.request(pre + '/llms.txt', { headers: { host: wikiHost } });
+        expect(wikiLlmsRes.status, wikiHost + pre + '/llms.txt').toBe(200);
+        const wikiLlmsText = await wikiLlmsRes.text();
+        expect(wikiLlmsText.split('\n')[0]).not.toMatch(/Lumio 技术博客|Lumio Games Tech Blog|技術ブログ|기술 블로그/);
+        expect(wikiLlmsText).toContain(wikiUrl + pre + '/docs/faq.html');
+        expect(wikiLlmsText).not.toContain('/posts/shared.html');
+      }
 
       for (const host of (cfg.docs?.hosts ?? []).filter((h) => h !== wikiHost)) {
         const res = await blogApp.request('/', { headers: { host } });

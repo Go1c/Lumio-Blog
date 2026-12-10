@@ -45,7 +45,7 @@ const localeSchema = z.object({
   external_docs_origin: originUrl.optional(),
   x_default: z.boolean().optional(), platform_games_locale: languageTag.optional(),
   site_title: z.string().optional(), site_description: z.string().optional(),
-  author_bio: z.string().optional(), docs_title: z.string().optional(), docs_description: z.string().optional(),
+  author_bio: z.string().optional(), docs_title: z.string().optional(), docs_site_title: z.string().optional(), docs_description: z.string().optional(),
   docs_promo_ad: promoAdSchema.optional(),
 });
 export const i18nSchema = z.object({
@@ -146,6 +146,7 @@ export const docsConfigSchema = z
   .object({
     folder: z.string().min(1).default('Doc'),
     title: z.string().optional(),
+    site_title: z.string().optional(),
     description: z.string().optional(),
     url: webUrl.optional(),
     hosts: z.array(z.string().min(1)).optional(),

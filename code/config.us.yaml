@@ -20,6 +20,8 @@ platform_games:
 docs:
   folder: en/Doc
   title: "Vibe Games: All You Need"
+  site_title: Lumio Games Docs
+  description: "Lumio Games developer knowledge base and official documentation: AI game development workflows, toolchain architecture, cross-platform publishing, and @lumiogames/sdk reference."
   space_badge: V
   url: https://wiki.lumio.games
   hosts:
@@ -48,6 +50,8 @@ i18n:
       x_default: true
       site_title: Lumio Games Tech Blog
       site_description: Game systems, AI workflows and lessons from building and shipping games.
+      docs_site_title: Lumio Games Docs
+      docs_description: "Lumio Games developer knowledge base and official documentation: AI game development workflows, toolchain architecture, cross-platform publishing, and @lumiogames/sdk reference."
       author_bio: Notes from the developers at Lumio Games.
       platform_games_locale: en
     ja:
@@ -60,6 +64,8 @@ i18n:
       docs_folder: ja/Doc
       site_title: Lumio Games 技術ブログ
       site_description: ゲームシステム、AI を活用した開発、ゲーム公開までの実践記録。
+      docs_site_title: Lumio Games ドキュメント
+      docs_description: "Lumio Games 開発者向けナレッジベース・公式ドキュメント：AI ゲーム開発ワークフロー、ツールチェーン設計、クロスプラットフォーム公開、@lumiogames/sdk リファレンス。"
       author_bio: Lumio Games の開発チームによる技術ノートです。
       # Switch to ja once LumioPlatformNext Phase 3 adds ja to SupportedLocale.
       platform_games_locale: en
@@ -80,6 +86,8 @@ i18n:
       docs_folder: ko/Doc
       site_title: Lumio Games 기술 블로그
       site_description: 게임 시스템과 AI 개발 워크플로, 게임 출시 과정에서 배운 점을 기록합니다.
+      docs_site_title: Lumio Games 문서
+      docs_description: "Lumio Games 개발자 지식 베이스 및 공식 문서: AI 게임 개발 워크플로, 툴체인 아키텍처, 크로스 플랫폼 출시와 @lumiogames/sdk 레퍼런스."
       author_bio: Lumio Games 개발팀의 기술 노트입니다.
       # Switch to ko once LumioPlatformNext Phase 3 adds ko to SupportedLocale.
       platform_games_locale: en
@@ -101,6 +109,8 @@ i18n:
       docs_folder: Doc
       site_title: Lumio 技术博客
       site_description: 游戏系统、AI 工作流，以及独立开发里踩过的坑。来自 Lumio。
+      docs_site_title: Lumio Games 文档
+      docs_description: "Lumio Games 开发者知识库与官方文档：AI 游戏开发方法论、工具链架构、跨平台打包上架与 @lumiogames/sdk 指南。"
       author_bio: 游戏、工具，以及踩过的工程坑。
       platform_games_locale: zh-CN
       docs_promo_ad:

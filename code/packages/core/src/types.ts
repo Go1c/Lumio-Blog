@@ -206,6 +206,7 @@ export interface LocaleConfig extends PlatformLinks {
   site_description?: string;
   author_bio?: string;
   docs_title?: string;
+  docs_site_title?: string;
   docs_description?: string;
   docs_promo_ad?: DocsPromoAd;
   platform_games_locale?: string;
@@ -298,6 +299,7 @@ export interface DocsPromoAd {
 export interface DocsSettings {
   folder?: string;
   title?: string;
+  site_title?: string;
   description?: string;
   url?: string;
   hosts?: string[];
