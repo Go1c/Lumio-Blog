@@ -389,7 +389,7 @@ describe('Rich editorial digest formatting (covers, TL;DR, full email body, Feis
     const feishuBody = JSON.parse(String(feishuCall?.[1]?.body)) as { card: { elements: Array<Record<string, unknown>> } };
     expect(feishuBody.card.elements[0]).toMatchObject({ tag: 'img', img_key: 'img_v3_cached_key' });
     expect(JSON.stringify(feishuBody.card)).toContain('实测透明底 UI 切图');
-    expect(JSON.stringify(feishuBody.card)).toContain('阅读全文 ↗');
+    expect(JSON.stringify(feishuBody.card)).toContain('查看更多详情 ↗');
 
     // Discord checks: hero cover image + rich TL;DR embed
     const discordCall = fetcher.mock.calls.find(([u]) => String(u).includes('discord.com'));

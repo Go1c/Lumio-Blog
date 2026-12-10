@@ -470,9 +470,15 @@ function formatRichMarkdownItem(item: DigestItem, opts: { rich: boolean; zh?: bo
     }
   }
   if (item.highlights?.length) {
-    const headingLabel = opts.zh === false ? '**Key takeaways:**' : '**核心要点：**';
+    const headingLabel = opts.zh === false ? '**Key takeaways:**' : '**核心看点：**';
     lines.push(headingLabel + '\n' + item.highlights.slice(0, 4).map((h) => `• ${markdownText(h)}`).join('\n'));
   }
+  const ctaText = opts.zh === false
+    ? `👉 [Read full details & more →](${url})`
+    : (item.readingMinutes
+        ? `👉 [查看更多详情与完整内容（约 ${item.readingMinutes} 分钟）↗](${url})`
+        : `👉 [查看更多详情与完整内容 ↗](${url})`);
+  lines.push(ctaText);
   return { full: lines.join('\n\n'), compact: compactBase };
 }
 
@@ -556,7 +562,7 @@ export function formatFeishuPayload(digest: Digest, opts: FeishuFormatOptions = 
       actions: [
         {
           tag: 'button',
-          text: { tag: 'plain_text', content: zh ? '阅读全文 ↗' : 'Read full article ↗' },
+          text: { tag: 'plain_text', content: zh ? '查看更多详情 ↗' : 'Read full details ↗' },
           type: 'primary',
           url: lead.url,
         },
@@ -564,29 +570,59 @@ export function formatFeishuPayload(digest: Digest, opts: FeishuFormatOptions = 
     });
   }
 
+  const headerTitle = rich && digest.items.length === 1 && lead
+    ? `${zh ? 'Lumio 更新' : 'Lumio Update'}｜${lead.title}`.slice(0, 200)
+    : digest.title.slice(0, 200);
+
   return {
     msg_type: 'interactive' as const,
     card: {
       config: { wide_screen_mode: true },
-      header: { template: 'blue', title: { tag: 'plain_text' as const, content: digest.title.slice(0, 200) } },
+      header: { template: 'blue', title: { tag: 'plain_text' as const, content: headerTitle } },
       elements,
     },
   };
 }
 
 export function formatQqPayload(digest: Digest) {
+  const rich = hasRichMeta(digest.items);
+  const coverUrl = digest.items.find((i) => i.coverUrl)?.coverUrl;
+
+  if (rich && digest.items.length === 1) {
+    const item = digest.items[0]!;
+    const parts: string[] = [`【${item.title}】`];
+    if (item.changelog) parts.push(`本次更新：${item.changelog}`);
+    if (item.summary) parts.push(item.summary);
+    if (item.highlights?.length) {
+      parts.push('核心看点：\n' + item.highlights.slice(0, 3).map((h) => `• ${h}`).join('\n'));
+    }
+    const cta = item.readingMinutes
+      ? `👉 更多详情与完整内容，点此查看（约 ${item.readingMinutes} 分钟）：\n${item.url}`
+      : `👉 更多详情与完整内容，点此查看：\n${item.url}`;
+    parts.push(cta);
+    const full = parts.join('\n\n');
+    const message = full.length <= 1950 ? full : full.slice(0, 1940) + '\n…';
+    return {
+      message,
+      title: digest.title,
+      items: digest.items,
+      ...(coverUrl ? { coverUrl } : {}),
+    };
+  }
+
   const blocks = sections(digest).map((g) => {
     const formatted = g.items.map((item) => {
-      const header =
-        item.title
-        + (item.readingMinutes ? `（约 ${item.readingMinutes} 分钟）` : '')
-        + (item.changelog ? ` — ${item.changelog}` : '');
-      const parts = [header];
-      if (item.summary) parts.push(`📌 ${item.summary}`);
-      if (g.items.length <= 2 && item.highlights?.length) {
-        parts.push('💡 要点：\n' + item.highlights.slice(0, 3).map((h) => `• ${h}`).join('\n'));
+      if (!rich) {
+        return item.title + (item.changelog ? ' — ' + item.changelog : '') + '\n' + item.url;
       }
-      parts.push(item.url);
+      const header = `【${item.title}】` + (item.readingMinutes ? `（约 ${item.readingMinutes} 分钟）` : '');
+      const parts = [header];
+      if (item.changelog) parts.push(`本次更新：${item.changelog}`);
+      if (item.summary) parts.push(item.summary);
+      if (g.items.length <= 2 && item.highlights?.length) {
+        parts.push('核心看点：\n' + item.highlights.slice(0, 3).map((h) => `• ${h}`).join('\n'));
+      }
+      parts.push(`👉 更多详情：\n${item.url}`);
       return parts.join('\n');
     });
     return [g.title, ...formatted].join('\n\n');
@@ -594,7 +630,6 @@ export function formatQqPayload(digest: Digest) {
 
   const full = [digest.title, ...blocks].join('\n\n');
   const message = full.length <= 1950 ? full : full.slice(0, 1940) + '\n…';
-  const coverUrl = digest.items.find((i) => i.coverUrl)?.coverUrl;
   return {
     message,
     title: digest.title,
