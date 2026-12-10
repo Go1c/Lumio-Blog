@@ -455,10 +455,119 @@ describe('Rich editorial digest formatting (covers, TL;DR, full email body, Feis
     expect(mail.html).toContain('Read full article (12 min)');
     expect(mail.html).not.toContain('中文翻译');
 
-    const safe = sanitizeHtmlForEmail('<p onclick="x()">ok</p><iframe src="https://evil"></iframe><img src="data:image/png;base64,abc">', 'https://blog.lumio.games');
+    const safe = sanitizeHtmlForEmail('<h2 id="s1">小节标题<a class="heading-anchor" href="#s1">#</a></h2><p onclick="x()">ok</p><iframe src="https://evil"></iframe><img src="data:image/png;base64,abc">', 'https://blog.lumio.games');
+    expect(safe).toContain('小节标题');
+    expect(safe).not.toContain('heading-anchor');
+    expect(safe).not.toContain('>#<');
     expect(safe).toContain('ok');
     expect(safe).not.toContain('onclick');
     expect(safe).not.toContain('iframe');
     expect(safe).not.toContain('data:image');
+  });
+
+  it('preserves inline code in excerpts, excludes trailing recommendation headings from highlights, and auto-renders recent recommendations + WeChat MP QR in emails with deduplication', async () => {
+    vi.stubEnv('SMTP_HOST', 'smtpdm.aliyun.com');
+    vi.stubEnv('SMTP_USER', 'digest@mail.lumiogames.cn');
+    vi.stubEnv('SMTP_PASS', 'secret');
+    const richConfig: SiteConfig = {
+      ...config,
+      docs: {
+        folder: 'Doc',
+        url: 'https://wiki.lumiogames.cn',
+        channels: {
+          wechat_mp_title: 'Lumio 微信公众号',
+          wechat_mp_desc: '新博客同步推送与专题合集，微信扫码关注不错过。',
+          wechat_mp_qr: 'https://s3.lumio.games/lumio-blog/brand/wechat-qr.png',
+          qq_url: 'https://qm.qq.com/q/PGkXh4tCyQ',
+          feishu_url: 'https://applink.feishu.cn/client/chat/example',
+          discord_url: 'https://lumio.games/discord',
+        },
+      },
+    };
+    new SubscribersRepo(db).subscribe({ email: 'reader@example.test' });
+
+    // Older published posts for automatic "往期推荐"
+    addNote('past-post-1', {
+      title: 'Bowerbird 游戏美术资产管理实战',
+      summary: '本地资产库与 MCP 联调指南。',
+      published_at: '2026-06-04T00:00:00.000Z',
+      reading_minutes: 5,
+    });
+    addNote('past-post-2', {
+      title: 'LGUI 面向 Agent 的游戏 UI 框架',
+      summary: '让 AI 直接写出可维护的游戏界面。',
+      published_at: '2026-06-02T00:00:00.000Z',
+      reading_minutes: 7,
+    });
+    // Wiki doc should NOT appear in blog recent recommendations
+    addNote('doc-guide', {
+      source_path: 'Doc/guide.md',
+      title: '内部知识库指南',
+      published_at: '2026-06-05T00:00:00.000Z',
+    });
+
+    // Case 1: New post WITHOUT manual recommendations or WeChat QR -> auto-appends both
+    addNote('fresh-post', {
+      title: 'Nano Banana 3 深度实测',
+      summary: '一句话 TLDR。',
+      reading_minutes: 6,
+      body_text: '今天测了 gemini-nano-banana-3 生图效果非常好。',
+      body_html:
+        '<p>今天测了最新模型 Nano Banana 3（<code>gemini-nano-banana-3</code>），透明底切图非常干净，可以直接导入游戏引擎使用。</p>'
+        + '<h2>一、核心实测效果<a class="heading-anchor" href="#s1">#</a></h2><p>详细内容。</p>'
+        + '<h2>往期推荐<a class="heading-anchor" href="#rec">#</a></h2><ul><li>old</li></ul>',
+    });
+
+    const smtpSender1 = vi.fn<SmtpSendFn>(async () => ({ ok: true, status: 250 }));
+    const res1 = await dispatchDigest({ db, config: richConfig, smtpSender: smtpSender1 }, {});
+    expect(res1.items[0]?.excerpt).toContain('gemini-nano-banana-3');
+    expect(res1.items[0]?.excerpt).not.toContain('（）');
+    expect(res1.items[0]?.highlights).toEqual(['一、核心实测效果']);
+    expect(res1.items[0]?.highlights).not.toContain('往期推荐');
+
+    // Because fresh-post had an inline <h2>往期推荐</h2>, auto-recs deduplicate; WeChat QR was NOT inline so QR renders!
+    const mail1 = smtpSender1.mock.calls[0]![1];
+    expect(mail1.html).not.toContain('📚 往期推荐');
+    expect(mail1.html).toContain('https://s3.lumio.games/lumio-blog/brand/wechat-qr.png');
+    expect(mail1.html).toContain('Lumio 微信公众号');
+    expect(mail1.html).toContain('飞书开发者社区');
+    expect(mail1.html).toContain('QQ 交流群 (972220164)');
+
+    // Case 2: New post WITHOUT any inline 往期推荐 or QR -> auto-appends BOTH recent recommendations AND WeChat QR
+    db.prepare('DELETE FROM notes WHERE slug = ?').run('fresh-post');
+    addNote('clean-post', {
+      title: '零手写页脚的新博客',
+      summary: '验证邮件自动附带往期推荐和公众号二维码。',
+      reading_minutes: 4,
+      body_text: '这是一篇没有手动写往期推荐的普通博客正文。',
+      body_html: '<p>这是一篇没有手动写往期推荐也没有手动贴公众号二维码的普通博客正文。</p><h2>核心架构</h2><p>详情。</p>',
+    });
+
+    const smtpSender2 = vi.fn<SmtpSendFn>(async () => ({ ok: true, status: 250 }));
+    await dispatchDigest({ db, config: richConfig, smtpSender: smtpSender2 }, {});
+    const mail2 = smtpSender2.mock.calls[0]![1];
+    expect(mail2.html).toContain('📚 往期推荐');
+    expect(mail2.html).toContain('Bowerbird 游戏美术资产管理实战');
+    expect(mail2.html).toContain('LGUI 面向 Agent 的游戏 UI 框架');
+    expect(mail2.html).not.toContain('内部知识库指南');
+    expect(mail2.html).toContain('https://s3.lumio.games/lumio-blog/brand/wechat-qr.png');
+    expect(mail2.html).toContain('Lumio 微信公众号');
+
+    // Case 3: Post that ALREADY embeds wechat-qr.png inline -> does NOT duplicate the QR image
+    db.prepare('DELETE FROM notes WHERE slug = ?').run('clean-post');
+    addNote('post-with-qr', {
+      title: '正文已放二维码的文章',
+      summary: '验证二维码智能去重。',
+      body_text: '正文里已经贴了二维码。',
+      body_html: '<p>正文内容很丰富，最后已经手动贴了公众号二维码。</p><p><img src="https://s3.lumio.games/lumio-blog/brand/wechat-qr.png" alt="qr"></p>',
+    });
+
+    const smtpSender3 = vi.fn<SmtpSendFn>(async () => ({ ok: true, status: 250 }));
+    await dispatchDigest({ db, config: richConfig, smtpSender: smtpSender3 }, {});
+    const mail3 = smtpSender3.mock.calls[0]![1];
+    const qrMatches = mail3.html.match(/brand\/wechat-qr\.png/g) ?? [];
+    expect(qrMatches).toHaveLength(1);
+    expect(mail3.html).toContain('📚 往期推荐');
+    expect(mail3.html).toContain('加入社区 &amp; 更多订阅方式');
   });
 });

@@ -32,6 +32,14 @@ export interface DigestItem {
   tags?: readonly string[];
 }
 
+export interface DigestRecommendation {
+  title: string;
+  url: string;
+  summary?: string;
+  readingMinutes?: number;
+  publishedDate?: string;
+}
+
 export interface Digest {
   title: string;
   items: readonly DigestItem[];
@@ -188,7 +196,11 @@ function resolvePublicMediaUrl(rawUrl: string | null | undefined, baseOrigin: st
   }
 }
 
-function extractFirstInlineImage(bodyHtml: string | null | undefined, baseOrigin: string): string | undefined {
+function extractFirstInlineImage(
+  bodyHtml: string | null | undefined,
+  baseOrigin: string,
+  skipUrls?: ReadonlySet<string>,
+): string | undefined {
   if (!bodyHtml) return undefined;
   const imgRe = /<img\b[^>]*\bsrc=(?:"([^"]+)"|'([^']+)')[^>]*>/gi;
   let match: RegExpExecArray | null;
@@ -196,7 +208,9 @@ function extractFirstInlineImage(bodyHtml: string | null | undefined, baseOrigin
     const src = (match[1] ?? match[2] ?? '').trim();
     if (!src || src.startsWith('data:') || /\.svg(?:\?|$)/i.test(src)) continue;
     const resolved = resolvePublicMediaUrl(src, baseOrigin);
-    if (resolved) return resolved;
+    if (!resolved) continue;
+    if (skipUrls?.has(resolved) || /(?:wechat[-_]?qr|qrcode)/i.test(resolved)) continue;
+    return resolved;
   }
   return undefined;
 }
@@ -204,8 +218,9 @@ function extractFirstInlineImage(bodyHtml: string | null | undefined, baseOrigin
 function extractLeadParagraphs(bodyHtml: string | null | undefined, bodyText: string | null | undefined): string[] {
   const paras: string[] = [];
   if (bodyHtml) {
+    // Strip block-level embeds/code fences but preserve inline <code> inside paragraphs.
     const cleaned = bodyHtml
-      .replace(/<(?:script|style|pre|code|table|figure|figcaption|blockquote)\b[^>]*>[\s\S]*?<\/(?:script|style|pre|code|table|figure|figcaption|blockquote)>/gi, '');
+      .replace(/<(?:script|style|pre|table|figure|figcaption|blockquote)\b[^>]*>[\s\S]*?<\/(?:script|style|pre|table|figure|figcaption|blockquote)>/gi, '');
     const pRe = /<p\b[^>]*>([\s\S]*?)<\/p>/gi;
     let match: RegExpExecArray | null;
     while ((match = pRe.exec(cleaned)) !== null && paras.length < 4) {
@@ -223,14 +238,24 @@ function extractLeadParagraphs(bodyHtml: string | null | undefined, bodyText: st
   return paras;
 }
 
+const NON_HIGHLIGHT_HEADING_RE =
+  /^(?:往期推荐|往期精选|相关推荐|相关阅读|延伸阅读|推荐阅读|扩展阅读|参考资料|参考链接|further\s+reading|related\s+(?:posts?|reading|articles?)|references?|see\s+also|more\s+from\b)/i;
+
+const INLINE_RECS_HEADING_RE =
+  /<h[23]\b[^>]*>[^<]*(?:往期推荐|往期精选|相关推荐|further\s+reading|related\s+posts?)/i;
+
 function extractHighlights(bodyHtml: string | null | undefined): string[] {
   if (!bodyHtml) return [];
   const headings: string[] = [];
   const hRe = /<h2\b[^>]*>([\s\S]*?)<\/h2>/gi;
   let match: RegExpExecArray | null;
   while ((match = hRe.exec(bodyHtml)) !== null && headings.length < 4) {
-    const text = stripTags(match[1] ?? '').replace(/^#+\s*/, '').replace(/\s*#$/, '').trim();
-    if (text.length >= 4 && text.length <= 90) headings.push(text);
+    const inner = (match[1] ?? '')
+      .replace(/<a\b[^>]*\bclass=(?:"[^"]*\bheading-anchor\b[^"]*"|'[^']*\bheading-anchor\b[^']*')[^>]*>[\s\S]*?<\/a>/gi, '');
+    const text = stripTags(inner).replace(/^#+\s*/, '').replace(/\s*#$/, '').trim();
+    if (text.length >= 4 && text.length <= 90 && !NON_HIGHLIGHT_HEADING_RE.test(text)) {
+      headings.push(text);
+    }
   }
   return headings;
 }
@@ -253,6 +278,7 @@ function overlapsSignificantly(a: string, b: string): boolean {
 export function sanitizeHtmlForEmail(rawHtml: string, baseOrigin: string): string {
   const origin = baseOrigin.replace(/\/+$/, '');
   let clean = rawHtml
+    .replace(/<a\b[^>]*\bclass=(?:"[^"]*\bheading-anchor\b[^"]*"|'[^']*\bheading-anchor\b[^']*')[^>]*>[\s\S]*?<\/a>/gi, '')
     .replace(/<(?:script|style|iframe|object|embed|form|svg|video|audio|canvas|noscript)\b[^>]*>[\s\S]*?<\/(?:script|style|iframe|object|embed|form|svg|video|audio|canvas|noscript)>/gi, '')
     .replace(/<(?:input|button|textarea|select|link|meta|base|iframe|object|embed)\b[^>]*\/?>/gi, '')
     .replace(/\s+on[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '')
@@ -372,11 +398,17 @@ async function collectDigestData(
       ? truncateText(distinctLeads.slice(0, 2).join('\n\n'), 360)
       : undefined;
 
+    const channelQrUrls = new Set(
+      [
+        resolvePublicMediaUrl(config.docs?.channels?.wechat_mp_qr, siteOrigin),
+        resolvePublicMediaUrl(config.docs?.channels?.wechat_qr, siteOrigin),
+      ].filter((u): u is string => Boolean(u)),
+    );
     const highlights = extractHighlights(row.body_html);
     const explicitCover =
       resolvePublicMediaUrl(fm.cover, siteOrigin)
       ?? resolvePublicMediaUrl(row.cover, siteOrigin)
-      ?? extractFirstInlineImage(row.body_html, siteOrigin);
+      ?? extractFirstInlineImage(row.body_html, siteOrigin, channelQrUrls);
     const hasSubstance = Boolean(summary || (row.body_text && row.body_text.trim().length > 0));
     const ogFallback = hasSubstance ? `${siteOrigin}/og/${encodeURIComponent(row.slug)}.png` : undefined;
     const coverUrl = explicitCover ?? ogFallback;
@@ -416,6 +448,67 @@ async function collectDigestData(
 export async function collectDigestItems(db: Database, config: SiteConfig, opts: DigestOptions = {}): Promise<DigestItem[]> {
   const { items } = await collectDigestData(db, config, opts);
   return items;
+}
+
+export function collectRecentRecommendations(
+  db: Database,
+  config: SiteConfig,
+  excludeUrls: ReadonlySet<string>,
+  opts: Pick<DigestOptions, 'locales'> = {},
+  limit = 3,
+): DigestRecommendation[] {
+  if (limit <= 0) return [];
+  const nowMs = Date.now();
+  const rows = db.prepare<[], DigestRow>(`
+    SELECT slug, url_slug, lang, title, summary, cover, body_html, body_text, reading_minutes,
+           source_path, published_at, created_at, updated_at
+    FROM notes
+    WHERE visibility = 'public'
+    ORDER BY julianday(COALESCE(published_at, created_at)) DESC
+    LIMIT 40
+  `).all();
+
+  const allowedLocales = parseAllowedLocales(opts.locales);
+  const locales = new Map(Object.entries(config.i18n?.locales ?? {})
+    .filter(([key, locale]) => {
+      if (locale.external_origin) return false;
+      if (!allowedLocales) return true;
+      return allowedLocales.has(key.toLowerCase()) || allowedLocales.has(locale.content_lang.toLowerCase());
+    })
+    .map(([key, locale]) => [locale.content_lang, forLocale(config, key)]));
+
+  const recs: DigestRecommendation[] = [];
+  const seen = new Set(excludeUrls);
+  for (const row of rows) {
+    if (recs.length >= limit) break;
+    const local = config.i18n ? locales.get(row.lang ?? '') : config;
+    if (!local) continue;
+    if (row.published_at && Date.parse(row.published_at) > nowMs) continue;
+    if (isDocSourcePath(row.source_path, docsFolderOf(local))) continue;
+
+    const base = local.site.url.replace(/\/+$/, '');
+    const url = base + localePath(local, '/posts/' + encodedSlug(row) + '.html');
+    if (seen.has(url)) continue;
+    seen.add(url);
+
+    const rawSummary = row.summary?.trim().replace(/\s+/g, ' ') || '';
+    const summary = rawSummary ? truncateText(rawSummary, 100) : undefined;
+    const readingMinutes = typeof row.reading_minutes === 'number' && row.reading_minutes > 0
+      ? Math.round(row.reading_minutes)
+      : undefined;
+    const ts = row.published_at ?? row.created_at;
+    const parsedTs = ts ? Date.parse(ts) : NaN;
+    const publishedDate = Number.isFinite(parsedTs) ? new Date(parsedTs).toISOString().slice(0, 10) : undefined;
+
+    recs.push({
+      title: row.title,
+      url,
+      ...(summary && { summary }),
+      ...(readingMinutes && { readingMinutes }),
+      ...(publishedDate && { publishedDate }),
+    });
+  }
+  return recs;
 }
 
 const sectionNames = { posts: '📝 技术博客 · Blog posts', docs: '📘 知识库 · Wiki updates' } as const;
@@ -951,11 +1044,19 @@ export async function renderDigestEmailHtml(
   config: SiteConfig,
   unsubscribeHref: string,
   fullBodies: Map<string, RichEmailBody> = new Map(),
+  recommendations: readonly DigestRecommendation[] = [],
 ): Promise<string> {
   const zh = isZhLanguage(config.site.language);
   const singlePost = digest.items.length === 1;
   const groups = sections(digest);
   const dateLabel = new Date().toISOString().slice(0, 10);
+  const singleFullBody = singlePost && digest.items[0] ? fullBodies.get(digest.items[0].url) : undefined;
+  const rendersSingleFullBody = Boolean(
+    singleFullBody && singleFullBody.chars > 0 && singleFullBody.chars <= EMAIL_FULL_BODY_MAX_CHARS,
+  );
+  const bodyAlreadyHasRecs = Boolean(
+    rendersSingleFullBody && singleFullBody && INLINE_RECS_HEADING_RE.test(singleFullBody.html),
+  );
 
   const sectionBlocks = await Promise.all(groups.map(async (g) => {
     const cards = await Promise.all(g.items.map(async (item) => {
@@ -1014,6 +1115,68 @@ export async function renderDigestEmailHtml(
 
   const siteUrl = config.site.url.replace(/\/+$/, '');
   const wikiUrl = (config.docs as { url?: string } | undefined)?.url?.replace(/\/+$/, '');
+  const channels = config.docs?.channels;
+  const wechatMpQr = resolvePublicMediaUrl(channels?.wechat_mp_qr, siteUrl);
+  const bodyAlreadyHasWechatQr = Boolean(
+    rendersSingleFullBody && singleFullBody && wechatMpQr && singleFullBody.html.includes(wechatMpQr),
+  );
+  const feishuUrl = resolvePublicMediaUrl(channels?.feishu_url, siteUrl);
+  const qqUrl = resolvePublicMediaUrl(channels?.qq_url, siteUrl);
+  const discordUrl = resolvePublicMediaUrl(channels?.discord_url ?? config.site.community_url, siteUrl);
+  const foloUrl = `https://app.folo.is/add?url=${encodeURIComponent(`${siteUrl}/feed.xml`)}`;
+
+  const showAutoRecs = !bodyAlreadyHasRecs && recommendations.length > 0;
+  const recsBlock = showAutoRecs
+    ? html`<section style="margin:4px 0 22px;padding:16px 18px;background:#f8fafc;border-radius:10px;border:1px solid #e5e7eb;">
+        <p style="margin:0 0 12px;font-size:14px;font-weight:700;color:#111827;">${zh ? '📚 往期推荐' : '📚 Recent Posts'}</p>
+        ${recommendations.map((rec, idx) => html`<div style="margin:0;padding:${idx === 0 ? '0 0 10px' : '10px 0 0'};${idx > 0 ? 'border-top:1px solid #e5e7eb;' : ''}">
+          <a href="${rec.url}" style="font-size:14px;font-weight:600;color:#1d4ed8;text-decoration:none;line-height:1.45;">${rec.title}</a>
+          ${rec.publishedDate || rec.readingMinutes ? html`<span style="margin-left:6px;font-size:12px;color:#6b7280;">${[
+            rec.publishedDate,
+            rec.readingMinutes ? (zh ? `约 ${rec.readingMinutes} 分钟` : `${rec.readingMinutes} min`) : '',
+          ].filter(Boolean).join(' · ')}</span>` : ''}
+          ${rec.summary ? html`<p style="margin:4px 0 0;font-size:13px;line-height:1.55;color:#4b5563;">${rec.summary}</p>` : ''}
+        </div>`)}
+      </section>`
+    : '';
+
+  const communityLinks: Array<{ label: string; href: string }> = zh
+    ? [
+        ...(feishuUrl ? [{ label: '🐦 飞书开发者社区', href: feishuUrl }] : []),
+        ...(qqUrl ? [{ label: '🐧 QQ 交流群 (972220164)', href: qqUrl }] : []),
+        ...(discordUrl ? [{ label: '👾 Discord 社区', href: discordUrl }] : []),
+        ...(wikiUrl ? [{ label: '📘 开发者知识库', href: `${wikiUrl}/` }] : []),
+        { label: '🟠 Folo / RSS 订阅', href: foloUrl },
+      ]
+    : [
+        ...(discordUrl ? [{ label: '👾 Discord Community', href: discordUrl }] : []),
+        ...(wikiUrl ? [{ label: '📘 Developer Docs', href: `${wikiUrl}/` }] : []),
+        { label: '🟠 Follow via Folo / RSS', href: foloUrl },
+      ];
+
+  const showWechatMpCard = Boolean(wechatMpQr && !bodyAlreadyHasWechatQr);
+  const showCommunityCard = showWechatMpCard || communityLinks.length > 0;
+  const communityBlock = showCommunityCard
+    ? html`<section style="margin:4px 0 22px;padding:16px 18px;background:#f8fafc;border-radius:10px;border:1px solid #e5e7eb;">
+        ${showWechatMpCard && wechatMpQr ? html`<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;margin:0 0 ${communityLinks.length ? '12px' : '0'};">
+          <tr>
+            <td width="96" valign="top" style="padding:0 14px 0 0;">
+              <img src="${wechatMpQr}" alt="${channels?.wechat_mp_title ?? (zh ? 'Lumio 微信公众号' : 'Lumio WeChat Official Account')}" width="88" height="88" style="display:block;width:88px;height:88px;border-radius:8px;border:1px solid #e5e7eb;background:#ffffff;">
+            </td>
+            <td valign="middle">
+              <p style="margin:0 0 4px;font-size:14px;font-weight:700;color:#111827;">💬 ${channels?.wechat_mp_title ?? (zh ? 'Lumio 微信公众号' : 'Lumio WeChat Official Account')}</p>
+              <p style="margin:0;font-size:13px;line-height:1.6;color:#4b5563;">${channels?.wechat_mp_desc ?? (zh ? '微信扫码或搜一搜关注，获取新博客同步推送与专题合集。' : 'Scan on WeChat for new blog posts and curated developer series.')}</p>
+            </td>
+          </tr>
+        </table>` : ''}
+        ${communityLinks.length ? html`<div style="${showWechatMpCard ? 'padding-top:10px;border-top:1px solid #e5e7eb;' : ''}">
+          <p style="margin:0 0 8px;font-size:12px;font-weight:700;color:#4b5563;">${zh ? '🔔 加入社区 & 更多订阅方式' : '🔔 Join Community & More Ways to Follow'}</p>
+          <p style="margin:0;font-size:13px;line-height:1.9;color:#374151;">
+            ${communityLinks.map((c, idx) => html`${idx > 0 ? raw(' &nbsp;·&nbsp; ') : ''}<a href="${c.href}" style="color:#2563eb;text-decoration:none;font-weight:500;">${c.label}</a>`)}
+          </p>
+        </div>` : ''}
+      </section>`
+    : '';
 
   return String(await html`<!doctype html>
 <html lang="${config.site.language ?? 'zh-CN'}">
@@ -1026,6 +1189,8 @@ export async function renderDigestEmailHtml(
     </header>
     <main style="padding:24px 28px 8px;">
       ${sectionBlocks}
+      ${recsBlock}
+      ${communityBlock}
     </main>
     <footer style="padding:16px 28px 24px;background:#f9fafb;border-top:1px solid #e5e7eb;font-size:12px;line-height:1.7;color:#6b7280;">
       <p style="margin:0 0 6px;">
@@ -1047,6 +1212,7 @@ async function sendEmails(
   recipients: string[],
   fetcher: typeof fetch,
   fullBodies: Map<string, RichEmailBody>,
+  recommendations: readonly DigestRecommendation[] = [],
 ): Promise<EmailDelivery> {
   const smtpCfg = resolveSmtpConfigFromEnv();
   const resendApiKey = process.env.RESEND_API_KEY?.trim();
@@ -1073,7 +1239,7 @@ async function sendEmails(
     const link = new URL('/api/unsubscribe', deps.config.site.url);
     link.searchParams.set('email', email);
     link.searchParams.set('token', signUnsubscribeToken(email, salt));
-    const htmlBody = await renderDigestEmailHtml(digest, deps.config, link.href, fullBodies);
+    const htmlBody = await renderDigestEmailHtml(digest, deps.config, link.href, fullBodies, recommendations);
     const headers = {
       'List-Unsubscribe': '<' + link.href + '>',
       'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
@@ -1196,8 +1362,12 @@ export async function dispatchDigest(deps: DigestDeps, opts: DispatchOptions = {
     return deliver('qq', process.env.LUMIO_QQ_WEBHOOK || process.env.QQ_WEBHOOK_URL);
   };
 
+  const recommendations = items.length
+    ? collectRecentRecommendations(deps.db, deps.config, new Set(items.map((i) => i.url)), opts, 3)
+    : [];
+
   const [email, wecom, feishu, qq, discord] = await Promise.all([
-    sendEmails(deps, digest, recipients, fetcher, fullBodies),
+    sendEmails(deps, digest, recipients, fetcher, fullBodies, recommendations),
     deliver('wecom', opts.wecomWebhook ?? deps.wecomWebhook ?? (process.env.LUMIO_WECOM_WEBHOOK || process.env.WECOM_WEBHOOK_URL)),
     deliverFeishu(),
     deliverQq(),
