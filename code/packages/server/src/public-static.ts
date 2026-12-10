@@ -54,6 +54,12 @@ export function canonicalWikiOrigin(config: SiteConfig): string | undefined {
   return new URL(raw).origin;
 }
 
+export function canonicalBlogOrigin(config: SiteConfig): string | undefined {
+  const raw = config.site.url?.trim();
+  if (!raw || !/^https?:\/\//i.test(raw) || !URL.canParse(raw)) return undefined;
+  return new URL(raw).origin;
+}
+
 export function hasSeparateWikiOrigin(config: SiteConfig): boolean {
   const wiki = canonicalWikiOrigin(config);
   const siteRaw = config.site.url?.trim();
@@ -166,13 +172,20 @@ export function registerPublicStatic(app: Hono, out: string, config: SiteConfig)
   // 仅在 serveStatic 未命中默认语言产物时触发，若日后补齐英文版则自动优先返回 200 英文页。
   app.use('/*', async (c, next) => {
     if (c.req.method === 'GET' || c.req.method === 'HEAD') {
+      const host = requestHost(c);
       const zhPrefix = fallbackChinesePrefix(config);
       const reqPath = c.req.path;
-      if (zhPrefix && (activeLocale(localeForPath(config, reqPath))?.path_prefix ?? '') === '') {
+      if (
+        zhPrefix &&
+        !isWikiHost(host, config) &&
+        (activeLocale(localeForPath(config, reqPath))?.path_prefix ?? '') === ''
+      ) {
         const matched = await resolveStaticFallbackFile(out, zhPrefix, reqPath);
         if (matched) {
           const url = new URL(c.req.url);
-          return c.redirect(`${zhPrefix}${url.pathname}${url.search}`, 301);
+          const origin = canonicalBlogOrigin(config) ?? '';
+          c.header('Vary', 'X-Forwarded-Host, Host', { append: true });
+          return c.redirect(`${origin}${zhPrefix}${url.pathname}${url.search}`, 301);
         }
       }
     }

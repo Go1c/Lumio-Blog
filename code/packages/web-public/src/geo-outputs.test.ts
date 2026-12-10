@@ -168,15 +168,19 @@ describe('renderLlmsTxt', () => {
     };
     const wikiTxt = renderWikiLlmsTxt(docs, wikiCnConfig);
     expect(wikiTxt.split('\n')[0]).toBe('# Lumio Games 文档 · Vibe Games: All You Need');
-    expect(wikiTxt).not.toMatch(/^# Lumio 技术博客/m);
+    expect(wikiTxt).not.toContain('Lumio 技术博客');
+    expect(wikiTxt).not.toContain('blog.lumiogames.cn');
+    expect(wikiTxt).not.toContain('blog.lumio.games');
     expect(wikiTxt).toContain('> Lumio Games 开发者知识库。');
     expect(wikiTxt).toContain('- [快速开始](https://wiki.lumiogames.cn/docs/lumio-quickstart.html): 从建项到上线。');
     expect(wikiTxt).toContain('https://wiki.lumiogames.cn/llms-full.txt');
     expect(wikiTxt).toContain('https://wiki.lumiogames.cn/sitemap.xml');
-    expect(wikiTxt).toContain('https://blog.lumiogames.cn/llms.txt');
 
     const wikiFull = renderWikiLlmsFullTxt(wikiCnConfig, ['# 快速开始\n\n正文\n']);
     expect(wikiFull.split('\n')[0]).toBe('# Lumio Games 文档 — 全文合集');
+    expect(wikiFull).not.toContain('Lumio 技术博客');
+    expect(wikiFull).not.toContain('blog.lumiogames.cn');
+    expect(wikiFull).not.toContain('blog.lumio.games');
     expect(wikiFull).toContain('共 1 篇 Lumio Games 知识库公开文档');
     expect(wikiFull).toContain('https://wiki.lumiogames.cn/docs/<slug>.md');
   });

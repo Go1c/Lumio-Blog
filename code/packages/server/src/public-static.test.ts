@@ -254,9 +254,11 @@ describe('public static serving end-to-end', () => {
         headers: { host: 'wiki.lumio.games' },
       });
       expect(wikiLlms.status).toBe(200);
+      expect(wikiLlms.headers.get('vary')).toContain('X-Forwarded-Host');
       const wikiLlmsBody = await wikiLlms.text();
       expect(wikiLlmsBody.split('\n')[0]).toBe('# Lumio Games 文档 · Vibe Games: All You Need');
-      expect(wikiLlmsBody).not.toContain('# Lumio Blog');
+      expect(wikiLlmsBody).not.toContain('Lumio Blog');
+      expect(wikiLlmsBody).not.toContain('blog.lumio.games');
       expect(wikiLlmsBody).toContain('https://wiki.lumio.games/docs/lumio-quickstart.html');
       expect(wikiLlmsBody).not.toContain('/posts/devlog-2611.html');
 
@@ -264,8 +266,10 @@ describe('public static serving end-to-end', () => {
         headers: { host: 'wiki.lumio.games' },
       });
       expect(wikiLlmsFull.status).toBe(200);
+      expect(wikiLlmsFull.headers.get('vary')).toContain('X-Forwarded-Host');
       const wikiLlmsFullBody = await wikiLlmsFull.text();
       expect(wikiLlmsFullBody.split('\n')[0]).toBe('# Lumio Games 文档 — 全文合集');
+      expect(wikiLlmsFullBody).not.toContain('blog.lumio.games');
       expect(wikiLlmsFullBody).not.toContain('Blog Post');
 
       // Alias hosts 301-redirect to canonical wiki host preserving path & query
@@ -291,6 +295,7 @@ describe('public static serving end-to-end', () => {
       const multiConfig: SiteConfig = {
         ...config,
         site: { ...config.site, language: 'en' },
+        docs: { url: 'https://wiki.lumio.games', hosts: ['wiki.lumio.games'] },
         i18n: {
           default_locale: 'en',
           locales: {
@@ -332,31 +337,35 @@ describe('public static serving end-to-end', () => {
       expect(enPost.status).toBe(200);
       expect(await enPost.text()).toBe('en-translated');
 
-      // Missing English historical post (.html & .md) 301-redirects to /zh/ preserving query string
+      // Missing English historical post (.html & .md) 301-redirects to canonical /zh/ preserving query string
       const legacyHtml = await app.request('http://blog.lumio.games/posts/lgui-launch.html?ref=devto');
       expect(legacyHtml.status).toBe(301);
-      expect(legacyHtml.headers.get('location')).toBe('/zh/posts/lgui-launch.html?ref=devto');
+      expect(legacyHtml.headers.get('location')).toBe('https://blog.lumio.games/zh/posts/lgui-launch.html?ref=devto');
 
       const legacyHead = await app.request('http://blog.lumio.games/posts/lgui-launch.html', { method: 'HEAD' });
       expect(legacyHead.status).toBe(301);
-      expect(legacyHead.headers.get('location')).toBe('/zh/posts/lgui-launch.html');
+      expect(legacyHead.headers.get('location')).toBe('https://blog.lumio.games/zh/posts/lgui-launch.html');
 
       const legacyMd = await app.request('http://blog.lumio.games/posts/lgui-launch.md');
       expect(legacyMd.status).toBe(301);
-      expect(legacyMd.headers.get('location')).toBe('/zh/posts/lgui-launch.md');
+      expect(legacyMd.headers.get('location')).toBe('https://blog.lumio.games/zh/posts/lgui-launch.md');
+
+      // Wiki host does not trigger blog legacy 301 fallback
+      const wikiLegacy = await app.request('http://wiki.lumio.games/posts/lgui-launch.html');
+      expect(wikiLegacy.status).toBe(404);
 
       // Missing English tag pages (ASCII, Chinese percent-encoded, reserved C++) 301-redirect to /zh/tags/
       const tagRes = await app.request('http://blog.lumio.games/tags/LumioGames.html');
       expect(tagRes.status).toBe(301);
-      expect(tagRes.headers.get('location')).toBe('/zh/tags/LumioGames.html');
+      expect(tagRes.headers.get('location')).toBe('https://blog.lumio.games/zh/tags/LumioGames.html');
 
       const zhTagRes = await app.request('http://blog.lumio.games/tags/%E6%B8%B8%E6%88%8F%E5%BC%80%E5%8F%91.html');
       expect(zhTagRes.status).toBe(301);
-      expect(zhTagRes.headers.get('location')).toBe('/zh/tags/%E6%B8%B8%E6%88%8F%E5%BC%80%E5%8F%91.html');
+      expect(zhTagRes.headers.get('location')).toBe('https://blog.lumio.games/zh/tags/%E6%B8%B8%E6%88%8F%E5%BC%80%E5%8F%91.html');
 
       const cppTagRes = await app.request('http://blog.lumio.games/tags/C++.html');
       expect(cppTagRes.status).toBe(301);
-      expect(cppTagRes.headers.get('location')).toBe('/zh/tags/C++.html');
+      expect(cppTagRes.headers.get('location')).toBe('https://blog.lumio.games/zh/tags/C++.html');
 
       // Once English translation is added later, root immediately returns 200 English
       await writeFile(join(out, 'posts', 'lgui-launch.html'), 'en-lgui-now-live');

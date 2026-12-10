@@ -188,7 +188,6 @@ export function renderWikiLlmsTxt(docs: NoteRow[], config: SiteConfig): string {
     : siteTitle;
   const description = config.docs?.description?.trim() || t('docsDesc');
   const wikiBase = wikiOrigin(config) ?? siteBase(config);
-  const blogBase = `${siteBase(config)}${localePath(config, '')}`;
 
   const lines: string[] = [];
   lines.push(`# ${heading}`);
@@ -206,7 +205,6 @@ export function renderWikiLlmsTxt(docs: NoteRow[], config: SiteConfig): string {
   lines.push(`- [Lumio Games](${platform}/)`);
   lines.push(`- [${t('studio')}](${studio})`);
   lines.push(`- [${docsTitle}](${wikiAbs(config, '/docs/index.html')})`);
-  lines.push(`- [${config.site.title}](${blogBase}/)`);
   if (community) lines.push(`- [Discord](${community})`);
   lines.push('- [GitHub](https://github.com/LumioGames)');
   lines.push('');
@@ -230,7 +228,6 @@ export function renderWikiLlmsTxt(docs: NoteRow[], config: SiteConfig): string {
   lines.push('');
   lines.push(`- [${t('fullText')}](${wikiAbs(config, '/llms-full.txt')}): ${t('wikiFullDescription')}`);
   lines.push(`- [Sitemap](${wikiBase}/sitemap.xml): ${t('indexableUrls')}`);
-  lines.push(`- [${config.site.title} llms.txt](${blogBase}/llms.txt): ${t('techBlog')}`);
   lines.push('');
   return lines.join('\n');
 }
@@ -242,7 +239,6 @@ export function renderWikiLlmsFullTxt(config: SiteConfig, docDocuments: string[]
   const siteTitle = wikiSiteTitleOf(config);
   const docsTitle = config.docs?.title?.trim() || t('developerDocs');
   const description = config.docs?.description?.trim() || t('docsDesc');
-  const blogBase = `${siteBase(config)}${localePath(config, '')}`;
   const head = [`# ${siteTitle} — ${t('fullText')}`, ''];
   if (description) head.push(`> ${description}`, '');
   head.push(
@@ -255,7 +251,6 @@ export function renderWikiLlmsFullTxt(config: SiteConfig, docDocuments: string[]
     `- [Lumio Games](${platform}/)`,
     `- [${t('studio')}](${studio})`,
     `- [${docsTitle}](${wikiAbs(config, '/docs/index.html')})`,
-    `- [${config.site.title}](${blogBase}/)`,
     ...(community ? [`- [Discord](${community})`] : []),
     '- [GitHub](https://github.com/LumioGames)',
     '',
