@@ -34,6 +34,8 @@ export interface VaultNoteRef {
   stem: string;
   /** 渲染后的 slug;由调用方决定(一般 slugify(stem) 或 frontmatter.slug) */
   slug: string;
+  /** 可选:对外公开的 url_slug(同语种去前缀后的 slug),用于 wikilink 兜底匹配 */
+  url_slug?: string;
   kind: NoteKind;
 }
 
@@ -43,6 +45,10 @@ export interface VaultIndex {
   notesByStem: Map<string, VaultNoteRef>;
   /** notesByStem 的 case-sensitive 版本(同名时优先精确匹配) */
   notesByStemExact: Map<string, VaultNoteRef>;
+  /** 兜底索引:按 url_slug / slug 索引,大小写不敏感(仅在 path 与 stem 未命中时使用) */
+  notesBySlug: Map<string, VaultNoteRef>;
+  /** notesBySlug 的 case-sensitive 版本(url_slug 优先于 slug) */
+  notesBySlugExact: Map<string, VaultNoteRef>;
   /** 所有附件按 basename(含扩展名) 索引;最常用的 lookup 方式 */
   assetsByBasename: Map<string, VaultAsset>;
   /** 同上,大小写不敏感后备 */

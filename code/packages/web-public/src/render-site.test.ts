@@ -669,6 +669,14 @@ describe('composeStyles', () => {
     expect(styles).toContain('html[data-theme="dark"] .fs-gamecard {\n  background: #141b2a;\n  border-color: #263147;');
     expect(styles).toContain('@media (max-width: 640px)');
     expect(styles).toContain('.fs-gamecard:has(.fs-gamecard__cta) .fs-gamecard__qr-side { display: none; }');
+    // Extended status capsule palettes (light + dark)
+    expect(styles).toContain('--rejected-bg: #FEF2F2; --rejected-ink: #B91C1C;');
+    expect(styles).toContain('--paused-bg: #F1F5F9; --paused-ink: #475569;');
+    expect(styles).toContain('--rejected-bg: rgba(239,68,68,.16); --rejected-ink: #FCA5A5;');
+    expect(styles).toContain('--paused-bg: rgba(148,163,184,.16); --paused-ink: #CBD5E1;');
+    expect(styles).toContain('.fs-gamecard[data-status="prereg"] .fs-gamecard__status,\n.fs-gamecard[data-status="reviewing"] .fs-gamecard__status,\n.fs-gamecard[data-status="suspended"] .fs-gamecard__status {');
+    expect(styles).toContain('.fs-gamecard[data-status="rejected"] .fs-gamecard__status {\n  background: var(--rejected-bg, #FEF2F2);\n  color: var(--rejected-ink, #B91C1C);');
+    expect(styles).toContain('.fs-gamecard[data-status="paused"] .fs-gamecard__status {\n  background: var(--paused-bg, #F1F5F9);\n  color: var(--paused-ink, #475569);');
   });
 });
 

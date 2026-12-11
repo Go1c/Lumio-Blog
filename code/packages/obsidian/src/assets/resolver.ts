@@ -38,6 +38,15 @@ export function resolveNoteTarget(
   const ci = index.notesByStem.get(baseStem.toLowerCase());
   if (ci) return ci;
 
+  // 3. 兜底:按同语种笔记的 url_slug / slug 匹配(保持文件名 stem 优先)
+  if (lastSlash < 0) {
+    const slugExact = index.notesBySlugExact.get(t);
+    if (slugExact) return slugExact;
+
+    const slugCi = index.notesBySlug.get(t.toLowerCase());
+    if (slugCi) return slugCi;
+  }
+
   return null;
 }
 

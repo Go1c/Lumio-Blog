@@ -82,6 +82,8 @@ export function buildVaultIndex(
   const idx: VaultIndex = {
     notesByStem: new Map(),
     notesByStemExact: new Map(),
+    notesBySlug: new Map(),
+    notesBySlugExact: new Map(),
     assetsByBasename: new Map(),
     assetsByBasenameLower: new Map(),
     assetsByPath: new Map(),
@@ -95,6 +97,17 @@ export function buildVaultIndex(
     // 同名笔记冲突时,先到先得;exact 表会承担精确匹配
     if (!idx.notesByStem.has(lc)) idx.notesByStem.set(lc, n);
   }
+
+  // 兜底索引:url_slug 优先于 slug,均只在 path / stem 未命中时使用
+  const registerSlug = (raw: string | undefined, n: VaultNoteRef) => {
+    const key = raw?.trim();
+    if (!key) return;
+    if (!idx.notesBySlugExact.has(key)) idx.notesBySlugExact.set(key, n);
+    const lc = key.toLowerCase();
+    if (!idx.notesBySlug.has(lc)) idx.notesBySlug.set(lc, n);
+  };
+  for (const n of notes) registerSlug(n.url_slug, n);
+  for (const n of notes) registerSlug(n.slug, n);
 
   for (const a of assets) {
     idx.assetsByPath.set(a.source_path, a);

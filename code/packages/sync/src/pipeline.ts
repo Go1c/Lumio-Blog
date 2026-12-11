@@ -251,11 +251,14 @@ function allocateIdentities(
 /** Only note targets and transclusions are language-scoped. Attachments are shared. */
 function renderContext(
   opts: SyncOptions, notes: VaultNoteRef[], assets: VaultAsset[],
-  mappings: Map<string, Pick<NoteRow, 'slug' | 'lang'>>, lang: string,
+  mappings: Map<string, Pick<NoteRow, 'slug' | 'lang'> & { url_slug?: string | null }>, lang: string,
 ): RenderContext {
   const local = notes.flatMap((ref) => {
     const note = mappings.get(ref.source_path);
-    return note && note.lang === lang ? [{ ...ref, slug: note.slug }] : [];
+    if (!note || note.lang !== lang) return [];
+    const item: VaultNoteRef = { ...ref, slug: note.slug };
+    if (note.url_slug) item.url_slug = note.url_slug;
+    return [item];
   });
   return createRenderContext({
     index: buildVaultIndex(local, assets), vaultRoot: opts.vault, outRoot: opts.out,
@@ -327,7 +330,9 @@ export async function syncAll(opts: SyncOptions): Promise<SyncStats> {
   for (const n of [...dbExisting, ...parsedAll]) {
     const old = bySource.get(n.source_path);
     const next = mappings.get(n.source_path);
-    if (old?.slug !== next?.slug || old?.lang !== next?.lang) changedLanguages.add(n.lang!);
+    const oldUrl = old ? publicSlug(old) : undefined;
+    const nextUrl = next ? publicSlug(next) : undefined;
+    if (old?.slug !== next?.slug || oldUrl !== nextUrl || old?.lang !== next?.lang) changedLanguages.add(n.lang!);
   }
   const contexts = new Map<string, RenderContext>();
 
