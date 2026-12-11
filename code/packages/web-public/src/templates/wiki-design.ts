@@ -8,12 +8,16 @@ html { --nav-h: 68px; --wiki-left-w: 306px; --blog-left-w: 248px; }
   --verified-bg: #EEFBF3; --verified-ink: #18643A;
   --official-bg: #FFF6E5; --official-ink: #805000;
   --pending-bg: #EDF3FF; --pending-ink: #234C9B;
+  --rejected-bg: #FEF2F2; --rejected-ink: #B91C1C;
+  --paused-bg: #F1F5F9; --paused-ink: #475569;
 }
 html[data-theme="dark"] body.ui-public.lumio-public {
   --wiki-surface: #0E1117; --wiki-panel: #13161E; --action: #6372F2;
   --verified-bg: rgba(46,196,122,.14); --verified-ink: #BDF5D6;
   --official-bg: rgba(255,180,92,.14); --official-ink: #FFE2BA;
   --pending-bg: rgba(86,148,255,.15); --pending-ink: #CFE2FF;
+  --rejected-bg: rgba(239,68,68,.16); --rejected-ink: #FCA5A5;
+  --paused-bg: rgba(148,163,184,.16); --paused-ink: #CBD5E1;
 }
 /* Single-row three-column documentation header (~68px) */
 .ui-public__nav.nav {
@@ -889,13 +893,23 @@ a.fs-gamecard__title:hover {
   background: var(--verified-bg, #EEFBF3);
   color: var(--verified-ink, #18643A);
 }
-.fs-gamecard[data-status="prereg"] .fs-gamecard__status {
+.fs-gamecard[data-status="prereg"] .fs-gamecard__status,
+.fs-gamecard[data-status="reviewing"] .fs-gamecard__status,
+.fs-gamecard[data-status="suspended"] .fs-gamecard__status {
   background: var(--official-bg, #FFF6E5);
   color: var(--official-ink, #805000);
 }
 .fs-gamecard[data-status="demo"] .fs-gamecard__status {
   background: var(--pending-bg, #EDF3FF);
   color: var(--pending-ink, #234C9B);
+}
+.fs-gamecard[data-status="rejected"] .fs-gamecard__status {
+  background: var(--rejected-bg, #FEF2F2);
+  color: var(--rejected-ink, #B91C1C);
+}
+.fs-gamecard[data-status="paused"] .fs-gamecard__status {
+  background: var(--paused-bg, #F1F5F9);
+  color: var(--paused-ink, #475569);
 }
 .fs-gamecard__tagline {
   margin: 4px 0 8px;

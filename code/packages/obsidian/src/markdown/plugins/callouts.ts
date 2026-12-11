@@ -1,6 +1,6 @@
-import { visit } from 'unist-util-visit';
+import { visit, SKIP } from 'unist-util-visit';
 import type { Plugin } from 'unified';
-import type { Root, Blockquote, Paragraph, Text } from 'mdast';
+import type { Root, Blockquote, Paragraph, Text, PhrasingContent } from 'mdast';
 
 /**
  * Obsidian 13 种 callout + 任意自定义类型。语法:
@@ -100,8 +100,8 @@ export const remarkCallouts: Plugin<[Options?], Root> = (options) => {
       if (!head || head.type !== 'text') return;
       const text = head as Text;
       // 形如 "[!note]" / "[!note]-" / "[!note]+ Some title\nbody..."
-      // 注意 (.*) 对换行不贪心(无 s 标志):.* 只到第一个 \n,正好把 title 切出来
-      const m = text.value.match(/^\[!([^\]]+)\]([+-]?)[ \t]*([^\n]*)(?:\n([\s\S]*))?$/);
+      // 注意 [^\r\n]* 对换行不贪心:只切出位于 head 里的首行标题文本
+      const m = text.value.match(/^\[!([^\]]+)\]([+-]?)[ \t]*([^\r\n]*)(?:\r?\n([\s\S]*))?$/);
       if (!m) return;
       const tag = m[1]!.trim();
       const type = tag.split(/[ \t]/, 1)[0]!.toLowerCase();
@@ -109,21 +109,56 @@ export const remarkCallouts: Plugin<[Options?], Root> = (options) => {
       const rawType = known ? type : tag.toLowerCase();
       const emoji = known ? tag.slice(type.length).trim() : '';
       const fold = m[2]; // '', '+', '-'
-      const titleInline = (m[3] ?? '').trim();
+      const headTitleText = m[3] ?? '';
+      const hasNewlineInHead = m[4] !== undefined;
       const bodyTextAfterTitle = m[4] ?? '';
 
       if (!known && !allowCustom) return;
       const cssType = known ? ALIAS[type]! : 'note';
 
-      // 第一段:把 title 行剃掉,余下文字 + 同段后续 inline child 进 body 第一段
-      const rest = para.children.slice(1);
-      const bodyParas: Blockquote['children'] = [];
+      // 第一段:将首行直到第一个换行前的全部行内 AST 节点(含 inlineCode / strong 等)
+      // 保留为 titleNodes,换行后的文本与剩余行内节点进入 body 第一段
+      const titleNodes: PhrasingContent[] = [];
       const firstParaChildren: Paragraph['children'] = [];
-      if (bodyTextAfterTitle.trim()) {
-        firstParaChildren.push({ type: 'text', value: bodyTextAfterTitle });
+      let restForBody: Paragraph['children'];
+
+      if (headTitleText) {
+        titleNodes.push({ type: 'text', value: headTitleText });
       }
+
+      if (hasNewlineInHead) {
+        if (bodyTextAfterTitle.trim()) {
+          firstParaChildren.push({ type: 'text', value: bodyTextAfterTitle });
+        }
+        restForBody = para.children.slice(1);
+      } else {
+        restForBody = [];
+        for (let i = 1; i < para.children.length; i++) {
+          const child = para.children[i]!;
+          if (child.type === 'break') {
+            restForBody = para.children.slice(i + 1);
+            break;
+          }
+          if (child.type === 'text') {
+            const nl = child.value.search(/\r?\n/);
+            if (nl >= 0) {
+              const before = child.value.slice(0, nl);
+              const after = child.value.slice(nl).replace(/^\r?\n/, '');
+              if (before) titleNodes.push({ type: 'text', value: before });
+              if (after.trim()) firstParaChildren.push({ type: 'text', value: after });
+              restForBody = para.children.slice(i + 1);
+              break;
+            }
+          }
+          titleNodes.push(child);
+        }
+      }
+
+      trimTitleEdgeWhitespace(titleNodes);
+
+      const bodyParas: Blockquote['children'] = [];
       // 跳掉首个 break(softbreak),后面 inline 节点接着塞进同一段
-      const cleaned = trimLeadingBreaks(rest) as Paragraph['children'];
+      const cleaned = trimLeadingBreaks(restForBody) as Paragraph['children'];
       firstParaChildren.push(...cleaned);
       if (firstParaChildren.length > 0) {
         bodyParas.push({ type: 'paragraph', children: firstParaChildren });
@@ -133,36 +168,82 @@ export const remarkCallouts: Plugin<[Options?], Root> = (options) => {
 
       const foldable = fold === '+' || fold === '-';
       const collapsed = fold === '-';
-      const untitledColorCallout = !titleInline && !foldable && FEISHU_COLOR_TYPES.has(type);
-      const titleText = titleInline || prettyType(rawType);
+      const hasCustomTitle = titleNodes.length > 0;
+      const untitledColorCallout = !hasCustomTitle && !foldable && FEISHU_COLOR_TYPES.has(type);
       const iconHtml = `<span class="callout__icon${emoji ? ' callout__icon--emoji' : ''}" aria-hidden="true">${emoji ? esc(emoji) : ICONS[cssType]}</span>`;
+      const asideOpen = `<aside class="callout callout--${esc(cssType)}${untitledColorCallout ? ' callout--untitled' : ''}${foldable ? ' is-foldable' : ''}${collapsed ? ' is-collapsed' : ''}" data-callout="${esc(rawType)}">`;
 
-      const headerHtml = untitledColorCallout
-        ? iconHtml
-        : `<div class="callout__title">
-        ${iconHtml}
-        <span class="callout__title-text">${esc(titleText)}</span>
-        ${foldable ? '<span class="callout__chevron" aria-hidden="true">▾</span>' : ''}
-      </div>`;
-
-      // 生成 mdast html node 包住 header + body container 开标签;最后一个 html node 关 body+aside
-      const openTag: Root['children'][number] = {
-        type: 'html',
-        value: `<aside class="callout callout--${esc(cssType)}${untitledColorCallout ? ' callout--untitled' : ''}${foldable ? ' is-foldable' : ''}${collapsed ? ' is-collapsed' : ''}" data-callout="${esc(rawType)}">
-          ${headerHtml}
+      // 生成 mdast html node 包住 header + body container 开标签;title 内容以真实 mdast 节点渲染,
+      // 保留 inlineCode / strong / link 等行内 AST;最后一个 html node 关 body+aside
+      const replacement: Root['children'] = [];
+      if (untitledColorCallout) {
+        replacement.push({
+          type: 'html',
+          value: `${asideOpen}
+          ${iconHtml}
           <div class="callout__body">`,
-      } as unknown as Root['children'][number];
+        } as unknown as Root['children'][number]);
+      } else {
+        const titleChildren: PhrasingContent[] = hasCustomTitle
+          ? titleNodes
+          : [{ type: 'text', value: prettyType(rawType) }];
+        const titleTextNode = {
+          type: 'calloutTitleText',
+          data: {
+            hName: 'span',
+            hProperties: { className: ['callout__title-text'] },
+          },
+          children: titleChildren,
+        } as unknown as Root['children'][number];
+
+        replacement.push(
+          {
+            type: 'html',
+            value: `${asideOpen}
+          <div class="callout__title">
+        ${iconHtml}`,
+          } as unknown as Root['children'][number],
+          titleTextNode,
+          {
+            type: 'html',
+            value: `${foldable ? '<span class="callout__chevron" aria-hidden="true">▾</span>' : ''}
+      </div>
+          <div class="callout__body">`,
+          } as unknown as Root['children'][number],
+        );
+      }
 
       const closeTag: Root['children'][number] = {
         type: 'html',
         value: `</div></aside>`,
       } as unknown as Root['children'][number];
 
-      const replacement = [openTag, ...bodyParas as unknown as Root['children'], closeTag];
+      replacement.push(...bodyParas as unknown as Root['children'], closeTag);
       (parent.children as Root['children']).splice(index, 1, ...replacement);
+      return [SKIP, index + 1];
     });
   };
 };
+
+function trimTitleEdgeWhitespace(nodes: PhrasingContent[]): void {
+  while (nodes.length > 0 && nodes[0]?.type === 'text') {
+    const trimmed = nodes[0].value.replace(/^[ \t]+/, '');
+    if (trimmed) {
+      nodes[0] = { type: 'text', value: trimmed };
+      break;
+    }
+    nodes.shift();
+  }
+  while (nodes.length > 0 && nodes[nodes.length - 1]?.type === 'text') {
+    const last = nodes[nodes.length - 1] as Text;
+    const trimmed = last.value.replace(/[ \t]+$/, '');
+    if (trimmed) {
+      nodes[nodes.length - 1] = { type: 'text', value: trimmed };
+      break;
+    }
+    nodes.pop();
+  }
+}
 
 function trimLeadingBreaks<T extends { type: string }>(arr: T[]): T[] {
   const out = [...arr];

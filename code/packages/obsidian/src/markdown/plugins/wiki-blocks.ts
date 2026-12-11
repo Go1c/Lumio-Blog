@@ -312,7 +312,7 @@ function parseGamecardFields(node: Element): GamecardFields {
       if (pipe >= 0) {
         fields.statusCode = raw.slice(0, pipe).trim().toLowerCase().replace(/[^a-z0-9_-]/g, '');
         fields.statusLabel = raw.slice(pipe + 1).trim();
-      } else if (/^(?:live|prereg|demo)$/i.test(raw)) {
+      } else if (/^(?:live|prereg|demo|rejected|paused|reviewing|suspended)$/i.test(raw)) {
         fields.statusCode = raw.toLowerCase();
       } else {
         fields.statusLabel = raw;

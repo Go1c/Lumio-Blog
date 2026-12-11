@@ -65,6 +65,89 @@ describe('wiki callouts', () => {
     expect(toString(aside)).toContain('💡');
     expect(toString(aside)).toContain('省流提示');
   });
+
+  it('preserves full inline AST nodes (inlineCode, strong, emphasis, wikilinks) on the callout title line until newline', async () => {
+    const { tree } = await render([
+      '> [!gray 🔗] 与 `03 · Lumio 平台与 SDK 文档` 的分工',
+      '> 本文负责上架流程，SDK API 见文档 03。',
+      '',
+      '> [!purple 💡] `SDK` 与 **平台** *说明*（含 [[faq|常见问题]]）',
+      '> **正文首行** 继续说明',
+      '',
+      '> [!tip]+ 仅首行含 `inline-code` 无正文',
+      '',
+      '> [!purple 💡]  ',
+      '> **硬换行无标题**',
+    ].join('\n'));
+
+    const asides = elements(tree, 'aside');
+    expect(asides).toHaveLength(4);
+
+    // 1. Prompt regression case: inlineCode + trailing text stay inside .callout__title-text
+    const title1 = elements(asides[0]!, 'span').find((s) =>
+      Array.isArray(s.properties.className) && s.properties.className.includes('callout__title-text'),
+    )!;
+    const body1 = elements(asides[0]!, 'div').find((d) =>
+      Array.isArray(d.properties.className) && d.properties.className.includes('callout__body'),
+    )!;
+    expect(toString(title1)).toBe('与 03 · Lumio 平台与 SDK 文档 的分工');
+    expect(elements(title1, 'code').map(toString)).toEqual(['03 · Lumio 平台与 SDK 文档']);
+    expect(toString(body1).trim()).toBe('本文负责上架流程，SDK API 见文档 03。');
+    expect(elements(body1, 'code')).toHaveLength(0);
+
+    // 2. Title starting directly with inlineCode + strong + emphasis + wikilink is not treated as untitled
+    expect(asides[1]!.properties.className).toEqual(['callout', 'callout--purple']);
+    const title2 = elements(asides[1]!, 'span').find((s) =>
+      Array.isArray(s.properties.className) && s.properties.className.includes('callout__title-text'),
+    )!;
+    const body2 = elements(asides[1]!, 'div').find((d) =>
+      Array.isArray(d.properties.className) && d.properties.className.includes('callout__body'),
+    )!;
+    expect(toString(title2)).toBe('SDK 与 平台 说明（含 常见问题）');
+    expect(elements(title2, 'code').map(toString)).toEqual(['SDK']);
+    expect(elements(title2, 'strong').map(toString)).toEqual(['平台']);
+    expect(elements(title2, 'em').map(toString)).toEqual(['说明']);
+    expect(elements(title2, 'a').map((a) => [a.properties.href, toString(a)])).toEqual([['/posts/faq.html', '常见问题']]);
+    expect(toString(body2).trim()).toBe('正文首行 继续说明');
+    expect(elements(body2, 'strong').map(toString)).toEqual(['正文首行']);
+
+    // 3. Foldable callout with inlineCode and no body
+    expect(asides[2]!.properties.className).toEqual(['callout', 'callout--tip', 'is-foldable']);
+    const title3 = elements(asides[2]!, 'span').find((s) =>
+      Array.isArray(s.properties.className) && s.properties.className.includes('callout__title-text'),
+    )!;
+    const body3 = elements(asides[2]!, 'div').find((d) =>
+      Array.isArray(d.properties.className) && d.properties.className.includes('callout__body'),
+    )!;
+    expect(toString(title3)).toBe('仅首行含 inline-code 无正文');
+    expect(elements(title3, 'code').map(toString)).toEqual(['inline-code']);
+    expect(toString(body3).trim()).toBe('');
+
+    // 4. Hard break after untitled color callout marker still stays untitled
+    expect(asides[3]!.properties.className).toEqual(['callout', 'callout--purple', 'callout--untitled']);
+    const body4 = elements(asides[3]!, 'div').find((d) =>
+      Array.isArray(d.properties.className) && d.properties.className.includes('callout__body'),
+    )!;
+    expect(toString(body4).trim()).toBe('硬换行无标题');
+  });
+
+  it('keeps nested callouts working when both outer and inner titles contain inline code', async () => {
+    const { tree } = await render([
+      '> [!note] 外层 `outer` 标题',
+      '> > [!tip] 内层 `inner` 标题',
+      '> > 内层正文',
+    ].join('\n'));
+
+    const asides = elements(tree, 'aside');
+    expect(asides).toHaveLength(2);
+    const titles = asides.map((a) => {
+      const span = elements(a, 'span').find((s) =>
+        Array.isArray(s.properties.className) && s.properties.className.includes('callout__title-text'),
+      )!;
+      return toString(span);
+    });
+    expect(titles).toEqual(['外层 outer 标题', '内层 inner 标题']);
+  });
 });
 
 describe('wiki blocks in the Markdown pipeline', () => {
@@ -381,5 +464,44 @@ describe('wiki gamecards in the Markdown pipeline', () => {
     expect(elements(tree, 'pre').map((n) => toString(n).trim())).toEqual([sample]);
     expect(elements(tree, 'div').filter((n) => n.properties.className?.toString().includes('fs-gamecard'))).toHaveLength(0);
     expect(elements(tree, 'p').map(toString)).toContain('::: gamecards');
+  });
+
+  it('recognizes extended gamecard statuses (rejected, paused, reviewing, suspended) with or without label', async () => {
+    const { tree } = await render([
+      '::: gamecards',
+      '::: gamecard',
+      '- title: Game A',
+      '- status: rejected | 已驳回',
+      ':::',
+      '::: gamecard',
+      '- title: Game B',
+      '- status: paused | 已暂停',
+      ':::',
+      '::: gamecard',
+      '- title: Game C',
+      '- status: reviewing | 审核中',
+      ':::',
+      '::: gamecard',
+      '- title: Game D',
+      '- status: suspended | 已下架',
+      ':::',
+      '::: gamecard',
+      '- title: Game E',
+      '- status: paused',
+      ':::',
+      ':::',
+    ].join('\n'));
+
+    const cards = children(children(tree)[0]!);
+    expect(cards.map((c) => c.properties.dataStatus)).toEqual([
+      'rejected', 'paused', 'reviewing', 'suspended', 'paused',
+    ]);
+    const labels = cards.map((c) => {
+      const pill = elements(c, 'span').find((s) =>
+        Array.isArray(s.properties.className) && s.properties.className.includes('fs-gamecard__status'),
+      );
+      return pill ? toString(pill) : null;
+    });
+    expect(labels).toEqual(['已驳回', '已暂停', '审核中', '已下架', null]);
   });
 });

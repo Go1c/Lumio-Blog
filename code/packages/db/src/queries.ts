@@ -234,13 +234,13 @@ export class NoteRepo {
   }
 
   /**
-   * 增量同步用：拿全量 source_path → slug 映射，给 wikilink 解析建表。
+   * 增量同步用：拿全量 source_path → slug/url_slug 映射，给 wikilink 解析建表。
    * 数据量级是 vault 大小，全量加载没问题（每行 ~80B，1 万条 < 1MB）。
    */
-  allSourceMappings(): { slug: string; source_path: string; lang: string }[] {
+  allSourceMappings(): { slug: string; url_slug: string | null; source_path: string; lang: string }[] {
     return this.db
-      .prepare<unknown[], { slug: string; source_path: string; lang: string }>(
-        'SELECT slug, source_path, lang FROM notes',
+      .prepare<unknown[], { slug: string; url_slug: string | null; source_path: string; lang: string }>(
+        'SELECT slug, url_slug, source_path, lang FROM notes',
       )
       .all();
   }
