@@ -95,12 +95,16 @@ describe('two deployments of one multilingual vault', { timeout: 30_000 }, () =>
     await note('ko/Posts/Secret.md', { title: 'Unlisted preview', slug: 'preview', translation_key: 'exclusive', visibility: 'unlisted' }, 'Direct links only.');
     await note('en/Posts/Special.md', { title: 'English tutorial', slug: 'walkthrough', translation_key: 'tutorial-group' }, 'English tutorial.');
     await note('ja/Doc/Special.md', { title: 'Japanese manual', url_slug: '手引き', translation_key: 'tutorial-group' }, 'Japanese manual.');
+    await note('Posts/lgui-launch.md', { title: 'LGUI 发布', slug: 'lgui-launch' }, 'LGUI 中文首发文章。');
+    await note('Doc/cn-only-guide.md', { title: '仅中文知识库', slug: 'cn-only-guide' }, '仅中文知识库正文。');
+    await note('Posts/bilingual-zh.md', { title: '双语异名文章', slug: 'bilingual-zh', translation_key: 'bilingual-diff' }, '双语异名中文版。');
+    await note('en/Posts/bilingual-en.md', { title: 'Bilingual Different Slug', slug: 'bilingual-en', translation_key: 'bilingual-diff' }, 'English counterpart with a distinct slug.');
     db = openDb(':memory:');
     peer = openDb(':memory:');
     for (const [cfg, handle] of [[us, db], [cn, peer]] as const) {
       const stats = await syncAll({ vault, db: handle, out: cfg.paths.out, config: cfg });
       expect(stats.failed).toBe(0);
-      expect(stats.added).toBe(13);
+      expect(stats.added).toBe(17);
       await renderSite({ db: handle, out: cfg.paths.out, config: cfg });
       const app = new Hono();
       registerSearch(app, { db: handle, config: cfg });
@@ -201,10 +205,13 @@ describe('two deployments of one multilingual vault', { timeout: 30_000 }, () =>
         const html = await page(cfg, file);
         const source = html.match(/<link rel="canonical" href="([^"]+)"/)?.[1];
         const lang = html.match(/<html lang="([^"]+)"/)![1]!;
-        for (const [targetLang, url] of Object.entries(alternates(html))) {
+        const sourceAlts = alternates(html);
+        for (const [targetLang, url] of Object.entries(sourceAlts)) {
           const target = await apps.get(new URL(url).origin)!.request(url);
           expect(target.status, file + ' -> ' + url).toBe(200);
-          if (targetLang !== 'x-default') expect(alternates(await target.text())[lang], file + ' -> ' + url).toBe(source);
+          const targetAlts = alternates(await target.text());
+          expect(targetAlts['x-default'], file + ' -> ' + url + ' (x-default)').toBe(sourceAlts['x-default']);
+          if (targetLang !== 'x-default') expect(targetAlts[lang], file + ' -> ' + url).toBe(source);
         }
       }
     }
@@ -216,6 +223,35 @@ describe('two deployments of one multilingual vault', { timeout: 30_000 }, () =>
     expect(solo).toContain('data-language="ja" lang="ja" href="' + overseas + '/ja/"');
     expect(en).toContain('data-language="ja" lang="ja" href="' + jaUrl + '"');
     expect(alternates(await page(us, 'ko/posts/preview.html'))).toEqual({});
+
+    // Chinese-only post across dual domains: both variants point x-default to blog.lumiogames.cn
+    const expectedCnOnlyPost = {
+      zh: overseas + '/zh/posts/lgui-launch.html',
+      'zh-CN': mainland + '/posts/lgui-launch.html',
+      'x-default': mainland + '/posts/lgui-launch.html',
+    };
+    expect(alternates(await page(us, 'zh/posts/lgui-launch.html'))).toEqual(expectedCnOnlyPost);
+    expect(alternates(await page(cn, 'posts/lgui-launch.html'))).toEqual(expectedCnOnlyPost);
+
+    // Chinese-only wiki doc across dual domains: both variants point x-default to wiki.lumiogames.cn
+    const expectedCnOnlyDoc = {
+      zh: overseasWiki + '/zh/docs/cn-only-guide.html',
+      'zh-CN': mainlandWiki + '/docs/cn-only-guide.html',
+      'x-default': mainlandWiki + '/docs/cn-only-guide.html',
+    };
+    expect(alternates(await page(us, 'zh/docs/cn-only-guide.html'))).toEqual(expectedCnOnlyDoc);
+    expect(alternates(await page(cn, 'docs/cn-only-guide.html'))).toEqual(expectedCnOnlyDoc);
+
+    // Bilingual EN + ZH with distinct slugs across dual domains: every variant points x-default to blog.lumio.games English slug
+    const expectedBilingualDiff = {
+      en: overseas + '/posts/bilingual-en.html',
+      zh: overseas + '/zh/posts/bilingual-zh.html',
+      'zh-CN': mainland + '/posts/bilingual-zh.html',
+      'x-default': overseas + '/posts/bilingual-en.html',
+    };
+    expect(alternates(await page(us, 'posts/bilingual-en.html'))).toEqual(expectedBilingualDiff);
+    expect(alternates(await page(us, 'zh/posts/bilingual-zh.html'))).toEqual(expectedBilingualDiff);
+    expect(alternates(await page(cn, 'posts/bilingual-zh.html'))).toEqual(expectedBilingualDiff);
   });
 
   it('keeps navigation in the current locale and serves every linked internal page', async () => {
@@ -433,14 +469,14 @@ describe('two deployments of one multilingual vault', { timeout: 30_000 }, () =>
       expect(wikiRoot.status, wikiHost).toBe(200);
       const wikiRootHtml = await wikiRoot.text();
       expect(wikiRootHtml, wikiHost).toContain('<link rel="canonical" href="' + wikiUrl + '/docs/index.html">');
-      expect(wikiRootHtml, wikiHost).not.toMatch(/<title>[^<]*(?:Lumio 技术博客|Lumio Games Tech Blog)/);
+      expect(wikiRootHtml, wikiHost).not.toMatch(/<title>[^<]*(?:Lumio(?: Games)? 技术博客|Lumio Games Tech Blog)/);
 
       for (const pre of prefixes) {
         const wikiLlmsRes = await blogApp.request(pre + '/llms.txt', { headers: { host: wikiHost } });
         expect(wikiLlmsRes.status, wikiHost + pre + '/llms.txt').toBe(200);
         expect(wikiLlmsRes.headers.get('vary'), wikiHost + pre + '/llms.txt').toContain('X-Forwarded-Host');
         const wikiLlmsText = await wikiLlmsRes.text();
-        expect(wikiLlmsText.split('\n')[0]).not.toMatch(/Lumio 技术博客|Lumio Games Tech Blog|技術ブログ|기술 블로그/);
+        expect(wikiLlmsText.split('\n')[0]).not.toMatch(/Lumio(?: Games)? 技术博客|Lumio Games Tech Blog|技術ブログ|기술 블로그/);
         expect(wikiLlmsText).toContain(wikiUrl + pre + '/docs/faq.html');
         expect(wikiLlmsText).not.toContain(blogHost);
         expect(wikiLlmsText).not.toContain('/posts/shared.html');
@@ -460,6 +496,11 @@ describe('two deployments of one multilingual vault', { timeout: 30_000 }, () =>
     }
     const cnRoot = await page(cn, 'index.html');
     expect(cnRoot).toContain('href="https://lumiogames.cn/"');
+    expect(cnRoot).toContain('<title>Lumio Games 技术博客 — AI 做游戏 Skill、游戏 UI 实测与独立开发踩坑</title>');
+    const usRoot = await page(us, 'index.html');
+    expect(usRoot).toContain('<title>Lumio Games Tech Blog — AI Game Dev Skills, Transparent Asset APIs &amp; WebGL</title>');
+    const usWikiRoot = await page(us, 'docs/index.html');
+    expect(usWikiRoot).toContain('Open 20-platform game publishing wiki for indie and vibe-coded web games: YouTube Playables, Poki, CrazyGames, TikTok Mini Games, Steam W-8BEN tax, Apple D-U-N-S, and WeChat Mini Games.');
     expect(await readdir(cn.paths.out)).not.toContain('ja');
     const png = await readFile(join(us.paths.out, 'og-default.png'));
     expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([1200, 630]);
