@@ -1,9 +1,52 @@
-import type { SiteConfig } from '@opennote/core';
+import type { LocaleConfig, SiteConfig } from '@opennote/core';
 import { translator, scriptValue } from '../i18n.js';
 import { escHtml } from './public-layout.js';
 
 const GLOBE_SVG = '<svg class="language-menu__globe" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M2.5 12h19M12 2.5a14.5 14.5 0 0 1 0 19M12 2.5a14.5 14.5 0 0 0 0 19"/></svg>';
 const CHECK_SVG = '<svg class="language-menu__check" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8.5 6.5 11.5 12.5 4.5"/></svg>';
+
+/**
+ * Resolve a deterministic, deployment-independent `x-default` URL across all
+ * language variants of a page so dual-domain clusters never disagree:
+ *  1. English version (always preferred for articles/docs and when `x_default`)
+ *  2. Configured `x_default: true` locale
+ *  3. English version (fallback if another locale was marked `x_default`)
+ *  4. Primary Chinese (`zh-CN`, e.g. `blog.lumiogames.cn` / `wiki.lumiogames.cn`)
+ *     for Chinese-only articles/docs/archives without an English counterpart
+ *  5. Root-path (`path_prefix === ''`) verified locale (sorted by hreflang tag)
+ *  6. Lowest hreflang tag among verified alternates
+ */
+function resolveXDefault(
+  entries: [string, LocaleConfig][],
+  verified: [string, LocaleConfig][],
+  urls: Record<string, string>,
+  canonical: string,
+): string {
+  const pickVerified = (predicate: (entry: [string, LocaleConfig]) => boolean): string | undefined => {
+    const matches = verified
+      .filter(predicate)
+      .sort(([aId, aCfg], [bId, bCfg]) => {
+        const aTag = (aCfg.hreflang ?? aId).toLowerCase();
+        const bTag = (bCfg.hreflang ?? bId).toLowerCase();
+        return aTag < bTag ? -1 : aTag > bTag ? 1 : 0;
+      });
+    return matches[0] ? urls[matches[0][0]] : undefined;
+  };
+  const preferred = entries.find(([, cfg]) => cfg.x_default)?.[0] ?? 'en';
+  const notePage = /\/(posts|docs)\/[^/]+\.html$/.test(canonical) && !canonical.endsWith('/docs/index.html');
+  const enUrl = pickVerified(([id, cfg]) => id === 'en' || (cfg.hreflang ?? id).toLowerCase() === 'en');
+  const preferredUrl = pickVerified(([id]) => id === preferred);
+  const zhCnUrl = pickVerified(([id, cfg]) => (cfg.hreflang ?? id).toLowerCase() === 'zh-cn');
+  return (
+    (notePage ? enUrl : undefined)
+    ?? preferredUrl
+    ?? enUrl
+    ?? zhCnUrl
+    ?? pickVerified(([, cfg]) => cfg.path_prefix === '')
+    ?? pickVerified(() => true)
+    ?? canonical
+  );
+}
 
 export function languageNavigation(config: SiteConfig, urls: Record<string, string>, canonical: string) {
   const result = { alternates: '', switcher: '', head: '', banner: '' };
@@ -12,12 +55,10 @@ export function languageNavigation(config: SiteConfig, urls: Record<string, stri
   const key = config.activeLocale ?? i18n.default_locale;
   const entries = Object.entries(i18n.locales);
   const msg = translator(config.site.language);
-  const preferred = entries.find(([, cfg]) => cfg.x_default)?.[0] ?? 'en';
-  const notePage = /\/(posts|docs)\/[^/]+\.html$/.test(canonical) && !canonical.endsWith('/docs/index.html');
-  const fallback = (notePage ? urls.en : undefined) ?? urls[preferred] ?? canonical;
   const link = (lang: string, url: string) =>
     `<link rel="alternate" hreflang="${escHtml(lang)}" href="${escHtml(url)}">`;
-  const verified = entries.filter(([id]) => urls[id]);
+  const verified = entries.filter(([id]) => Boolean(urls[id]));
+  const fallback = resolveXDefault(entries, verified, urls, canonical);
   if (verified.length) result.alternates = [...verified.map(([id, cfg]) => link(cfg.hreflang ?? id, urls[id]!)), link('x-default', fallback)].join('\n  ');
   const visibleEntries = entries.filter(([id, cfg]) => id === key || cfg.show_in_switcher !== false);
   if (visibleEntries.length < 2) return result;
