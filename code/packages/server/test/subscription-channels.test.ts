@@ -20,6 +20,7 @@ const old = '2026-05-01T00:00:00.000Z';
 
 const envKeys = [
   'SMTP_URL', 'SMTP_HOST', 'SMTP_PORT', 'SMTP_USER', 'SMTP_PASS', 'SMTP_FROM', 'SMTP_SECURE',
+  'SMTP_REPLY_TO', 'SMTP_EHLO_DOMAIN', 'RESEND_REPLY_TO', 'DIGEST_REPLY_TO',
   'RESEND_API_KEY', 'RESEND_FROM',
   'QQ_BOT_APP_ID', 'QQ_BOT_APP_SECRET', 'QQ_BOT_GROUP_OPENIDS', 'QQ_BOT_ALLOW_URLS', 'QQ_BOT_SANDBOX',
   'QQ_ONEBOT_URL', 'QQ_ONEBOT_GROUP_IDS', 'QQ_ONEBOT_TOKEN',
@@ -107,9 +108,15 @@ describe('Aliyun DirectMail / SMTP digest delivery', () => {
     expect(mime).toContain('Subject: =?UTF-8?B?');
     expect(mime).toContain('List-Unsubscribe: <https://blog.lumiogames.cn/api/unsubscribe');
     expect(mime).toContain('List-Unsubscribe-Post: List-Unsubscribe=One-Click');
+    expect(mime).toContain('Auto-Submitted: auto-generated');
+    expect(mime).toContain('Reply-To: <digest@mail.lumiogames.cn>');
+    expect(mime).toMatch(/^Date: .*\+0000$/m);
+    expect(mime).not.toMatch(/^Date: .*GMT$/m);
     expect(mime).toContain('Content-Type: multipart/alternative;');
     expect(mime).toContain('Content-Type: text/plain; charset=UTF-8');
     expect(mime).toContain('Content-Type: text/html; charset=UTF-8');
+    expect(mime).toContain('Content-Transfer-Encoding: quoted-printable');
+    expect(mime).not.toContain('Content-Transfer-Encoding: base64');
 
     const urlCfg = resolveSmtpConfigFromEnv({
       SMTP_URL: 'smtps://digest%40mail.lumiogames.cn:p%40ss@smtpdm.aliyun.com:465',
@@ -148,6 +155,63 @@ describe('Aliyun DirectMail / SMTP digest delivery', () => {
     expect(msg.html).toContain('阿里云发信实测');
     expect(msg.text).toContain('取消订阅');
     expect(msg.headers?.['List-Unsubscribe']).toContain('/api/unsubscribe');
+    expect(msg.headers?.['Auto-Submitted']).toBe('auto-generated');
+    expect(msg.headers?.['Reply-To']).toBe('<digest@mail.lumiogames.cn>');
+  });
+
+  it('logs sanitized email failure diagnostics and bot statuses in digest scheduler runs', async () => {
+    vi.stubEnv('SMTP_HOST', 'smtpdm.aliyun.com');
+    vi.stubEnv('SMTP_PORT', '465');
+    vi.stubEnv('SMTP_USER', 'digest@mail.lumiogames.cn');
+    vi.stubEnv('SMTP_PASS', 'super-secret-smtp-pass');
+    vi.stubEnv('DISCORD_WEBHOOK_URL', 'https://discord.com/api/webhooks/123/secret-token');
+
+    new SubscribersRepo(db).subscribe({ email: 'private-user@gmail.com' });
+    addNote('sched-fail-post', { title: '调度排障测试' });
+
+    const smtpSender = vi.fn<SmtpSendFn>(async () => ({
+      ok: false,
+      status: 554,
+      error: 'Reject by content spam',
+    }));
+    const fetcher = vi.fn<typeof fetch>(async () => new Response(null, { status: 204 }));
+    const logs: Array<{ level: string; msg: string; meta?: Record<string, unknown> }> = [];
+
+    let clock = new Date('2026-06-08T09:59:00.000Z');
+    const sched = startDigestScheduler({
+      db,
+      config,
+      vaultDir: vault,
+      schedule: '18:00',
+      timezone: 'Asia/Shanghai',
+      now: () => clock,
+      fetchImpl: fetcher,
+      smtpSender,
+      log: (level, msg, meta) => logs.push({ level, msg, ...(meta && { meta }) }),
+    });
+    sched.stop();
+    clock = new Date('2026-06-08T10:03:00.000Z');
+    expect(await sched.tick()).toBe(true);
+
+    const entry = logs.find((l) => l.msg === 'digest.schedule.completed');
+    expect(entry).toBeDefined();
+    expect(entry?.level).toBe('warn');
+    expect(entry?.meta).toMatchObject({
+      ok: false,
+      email: {
+        sent: 0,
+        failed: 1,
+        provider: 'smtp',
+        errors: [{ status: 554, reason: 'Reject by content spam' }],
+      },
+      bots: {
+        discord: { ok: true, status: 204 },
+      },
+    });
+    const serialized = JSON.stringify(entry);
+    expect(serialized).not.toContain('private-user@gmail.com');
+    expect(serialized).not.toContain('super-secret-smtp-pass');
+    expect(serialized).not.toContain('secret-token');
   });
 });
 
@@ -534,6 +598,22 @@ describe('Rich editorial digest formatting (covers, TL;DR, full email body, Feis
     expect(mail1.html).toContain('Lumio 微信公众号');
     expect(mail1.html).toContain('飞书开发者社区');
     expect(mail1.html).toContain('QQ 交流群 (972220164)');
+    expect(mail1.html).toContain('https://wiki.lumiogames.cn/docs/community-and-links.html');
+    expect(mail1.html).toContain('https://blog.lumiogames.cn/feed/index.html');
+    expect(mail1.html).not.toContain('qm.qq.com');
+    expect(mail1.html).not.toContain('applink.feishu.cn');
+    expect(mail1.text).not.toContain('qm.qq.com');
+    expect(mail1.text).not.toContain('applink.feishu.cn');
+
+    // Even if an article body itself contains qm.qq.com / applink.feishu.cn links, sanitizeHtmlForEmail rewrites them
+    const sanitizedShortlinks = sanitizeHtmlForEmail(
+      '<p>加入 <a href="https://qm.qq.com/q/PGkXh4tCyQ">QQ群</a> 或 <a href="https://applink.feishu.cn/client/chat/abc">飞书群</a></p>',
+      'https://blog.lumiogames.cn',
+      'https://wiki.lumiogames.cn/docs/community-and-links.html',
+    );
+    expect(sanitizedShortlinks).not.toContain('qm.qq.com');
+    expect(sanitizedShortlinks).not.toContain('applink.feishu.cn');
+    expect(sanitizedShortlinks).toContain('https://wiki.lumiogames.cn/docs/community-and-links.html');
 
     // Case 2: New post WITHOUT any inline 往期推荐 or QR -> auto-appends BOTH recent recommendations AND WeChat QR
     db.prepare('DELETE FROM notes WHERE slug = ?').run('fresh-post');

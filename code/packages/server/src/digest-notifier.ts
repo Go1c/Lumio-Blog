@@ -11,7 +11,9 @@ import {
   type NoteRow, type SiteConfig,
 } from '@opennote/core';
 import { SubscribersRepo } from '@opennote/db';
-import { resolveSmtpConfigFromEnv, sendSmtpMail, type SmtpSendFn } from './smtp-client.js';
+import {
+  formatFromHeader, parseMailbox, resolveSmtpConfigFromEnv, sendSmtpMail, type SmtpSendFn,
+} from './smtp-client.js';
 import {
   listAllQqBotGroups, listEnabledQqBotGroupIds, resolveQqOfficialConfig, resolveQqOneBotConfig,
   sendQqOfficialMessage, sendQqOneBotMessage, type QqBotGroupRow,
@@ -79,6 +81,24 @@ interface RichEmailBody {
 
 const EMAIL_FULL_BODY_MAX_CHARS = 4500;
 const FEISHU_IMAGE_MAX_BYTES = 8 * 1024 * 1024;
+const HIGH_RISK_EMAIL_HOSTS = new Set(['qm.qq.com', 'applink.feishu.cn']);
+
+export function isHighRiskEmailUrl(rawUrl: string): boolean {
+  try {
+    const host = new URL(rawUrl).hostname.toLowerCase();
+    for (const blocked of HIGH_RISK_EMAIL_HOSTS) {
+      if (host === blocked || host.endsWith(`.${blocked}`)) return true;
+    }
+    return false;
+  } catch {
+    return true;
+  }
+}
+
+function resolveCommunityPageUrl(siteUrl: string, wikiUrl?: string): string {
+  const base = (wikiUrl || siteUrl).replace(/\/+$/, '');
+  return `${base}/docs/community-and-links.html`;
+}
 
 export function signUnsubscribeToken(email: string, secret: string): string {
   return createHmac('sha256', secret).update(email.trim().toLowerCase()).digest('hex');
@@ -272,11 +292,13 @@ function overlapsSignificantly(a: string, b: string): boolean {
 /**
  * Sanitize article HTML for email clients:
  * - removes scripts, styles, iframes, embeds, forms, svgs, media and event handlers;
- * - strips javascript:/data: URLs and resolves relative href/src against baseOrigin;
+ * - strips javascript:/data: URLs, rewrites high-risk third-party shortlinks (qm.qq.com / applink.feishu.cn)
+ *   to the own-domain community directory, and resolves relative href/src against baseOrigin;
  * - applies clean email-safe inline styles to common editorial blocks.
  */
-export function sanitizeHtmlForEmail(rawHtml: string, baseOrigin: string): string {
+export function sanitizeHtmlForEmail(rawHtml: string, baseOrigin: string, communityFallbackUrl?: string): string {
   const origin = baseOrigin.replace(/\/+$/, '');
+  const fallbackCommunityHref = communityFallbackUrl ?? resolveCommunityPageUrl(origin);
   let clean = rawHtml
     .replace(/<a\b[^>]*\bclass=(?:"[^"]*\bheading-anchor\b[^"]*"|'[^']*\bheading-anchor\b[^']*')[^>]*>[\s\S]*?<\/a>/gi, '')
     .replace(/<(?:script|style|iframe|object|embed|form|svg|video|audio|canvas|noscript)\b[^>]*>[\s\S]*?<\/(?:script|style|iframe|object|embed|form|svg|video|audio|canvas|noscript)>/gi, '')
@@ -287,7 +309,12 @@ export function sanitizeHtmlForEmail(rawHtml: string, baseOrigin: string): strin
   // Rewrite <a href="..."> safely
   clean = clean.replace(/<a\b([^>]*)\bhref=(?:"([^"]*)"|'([^']*)')([^>]*)>/gi, (_m, pre: string, d1: string, d2: string, post: string) => {
     const rawHref = (d1 ?? d2 ?? '').trim();
-    const safeHref = resolvePublicMediaUrl(rawHref, origin) ?? '#';
+    const resolvedHref = resolvePublicMediaUrl(rawHref, origin);
+    const safeHref = !resolvedHref
+      ? '#'
+      : isHighRiskEmailUrl(resolvedHref)
+        ? fallbackCommunityHref
+        : resolvedHref;
     const escapedHref = safeHref.replace(/&/g, '&amp;').replace(/"/g, '&quot;');
     return `<a${pre} href="${escapedHref}" style="color:#2563eb;text-decoration:underline;"${post}>`;
   });
@@ -419,7 +446,7 @@ async function collectDigestData(
     const tags = tagsStmt ? tagsStmt.all(row.slug).map((r) => r.tag).filter(Boolean) : [];
 
     if (row.body_html?.trim()) {
-      const sanitized = sanitizeHtmlForEmail(row.body_html, siteOrigin);
+      const sanitized = sanitizeHtmlForEmail(row.body_html, siteOrigin, resolveCommunityPageUrl(siteOrigin, wikiUrl));
       if (sanitized) {
         fullBodies.set(url, { html: sanitized, chars: (row.body_text ?? '').trim().length });
       }
@@ -786,8 +813,13 @@ type Skipped<Reason extends string> = { skipped: true; reason: Reason };
 type BotDelivery =
   | { ok: boolean; status: number }
   | Skipped<'webhook_not_configured' | 'no_items' | 'already_sent' | 'in_progress' | 'no_qq_groups'>;
+export interface EmailDeliveryError {
+  readonly status: number;
+  readonly reason?: string;
+}
+
 type EmailDelivery =
-  | { sent: number; failed: number; provider?: 'smtp' | 'resend' }
+  | { sent: number; failed: number; provider?: 'smtp' | 'resend'; errors?: readonly EmailDeliveryError[] }
   | Skipped<'resend_not_configured' | 'no_items' | 'no_subscribers'>;
 
 export interface DigestDelivery extends DigestPreview {
@@ -1128,15 +1160,20 @@ export async function renderDigestEmailHtml(
 
   const siteUrl = config.site.url.replace(/\/+$/, '');
   const wikiUrl = (config.docs as { url?: string } | undefined)?.url?.replace(/\/+$/, '');
+  const communityPageUrl = resolveCommunityPageUrl(siteUrl, wikiUrl);
+  const subscribeGuideUrl = `${siteUrl}/feed/index.html`;
   const channels = config.docs?.channels;
   const wechatMpQr = resolvePublicMediaUrl(channels?.wechat_mp_qr, siteUrl);
   const bodyAlreadyHasWechatQr = Boolean(
     rendersSingleFullBody && singleFullBody && wechatMpQr && singleFullBody.html.includes(wechatMpQr),
   );
-  const feishuUrl = resolvePublicMediaUrl(channels?.feishu_url, siteUrl);
-  const qqUrl = resolvePublicMediaUrl(channels?.qq_url, siteUrl);
-  const discordUrl = resolvePublicMediaUrl(channels?.discord_url ?? config.site.community_url, siteUrl);
-  const foloUrl = `https://app.folo.is/add?url=${encodeURIComponent(`${siteUrl}/feed.xml`)}`;
+  const rawFeishuUrl = resolvePublicMediaUrl(channels?.feishu_url, siteUrl);
+  const safeFeishuUrl = rawFeishuUrl && !isHighRiskEmailUrl(rawFeishuUrl) ? rawFeishuUrl : undefined;
+  const rawQqUrl = resolvePublicMediaUrl(channels?.qq_url, siteUrl);
+  const safeQqUrl = rawQqUrl && !isHighRiskEmailUrl(rawQqUrl) ? rawQqUrl : undefined;
+  const rawDiscordUrl = resolvePublicMediaUrl(channels?.discord_url ?? config.site.community_url, siteUrl);
+  const safeDiscordUrl = rawDiscordUrl && !isHighRiskEmailUrl(rawDiscordUrl) ? rawDiscordUrl : undefined;
+  const qqGroupNumber = /\d{6,12}/.exec(channels?.qq_title ?? '')?.[0] ?? '972220164';
 
   const showAutoRecs = !bodyAlreadyHasRecs && recommendations.length > 0;
   const recsBlock = showAutoRecs
@@ -1153,18 +1190,21 @@ export async function renderDigestEmailHtml(
       </section>`
     : '';
 
-  const communityLinks: Array<{ label: string; href: string }> = zh
+  const communityLinks: Array<{ label: string; href?: string }> = zh
     ? [
-        ...(feishuUrl ? [{ label: '🐦 飞书开发者社区', href: feishuUrl }] : []),
-        ...(qqUrl ? [{ label: '🐧 QQ 交流群 (972220164)', href: qqUrl }] : []),
-        ...(discordUrl ? [{ label: '👾 Discord 社区', href: discordUrl }] : []),
+        ...(rawFeishuUrl ? [{ label: '🐦 飞书开发者社区', href: safeFeishuUrl ?? communityPageUrl }] : []),
+        ...(rawQqUrl || channels?.qq_title
+          ? [{ label: `🐧 QQ 交流群 (${qqGroupNumber})`, ...(safeQqUrl && { href: safeQqUrl }) }]
+          : []),
+        ...(safeDiscordUrl ? [{ label: '👾 Discord 社区', href: safeDiscordUrl }] : []),
         ...(wikiUrl ? [{ label: '📘 开发者知识库', href: `${wikiUrl}/` }] : []),
-        { label: '🟠 Folo / RSS 订阅', href: foloUrl },
+        { label: '🟠 RSS / 订阅指南', href: subscribeGuideUrl },
       ]
     : [
-        ...(discordUrl ? [{ label: '👾 Discord Community', href: discordUrl }] : []),
+        ...(safeDiscordUrl ? [{ label: '👾 Discord Community', href: safeDiscordUrl }] : []),
         ...(wikiUrl ? [{ label: '📘 Developer Docs', href: `${wikiUrl}/` }] : []),
-        { label: '🟠 Follow via Folo / RSS', href: foloUrl },
+        ...(wikiUrl || rawFeishuUrl || rawQqUrl ? [{ label: '🔔 Official Communities', href: communityPageUrl }] : []),
+        { label: '🟠 RSS / Subscribe', href: subscribeGuideUrl },
       ];
 
   const showWechatMpCard = Boolean(wechatMpQr && !bodyAlreadyHasWechatQr);
@@ -1185,7 +1225,9 @@ export async function renderDigestEmailHtml(
         ${communityLinks.length ? html`<div style="${showWechatMpCard ? 'padding-top:10px;border-top:1px solid #e5e7eb;' : ''}">
           <p style="margin:0 0 8px;font-size:12px;font-weight:700;color:#4b5563;">${zh ? '🔔 加入社区 & 更多订阅方式' : '🔔 Join Community & More Ways to Follow'}</p>
           <p style="margin:0;font-size:13px;line-height:1.9;color:#374151;">
-            ${communityLinks.map((c, idx) => html`${idx > 0 ? raw(' &nbsp;·&nbsp; ') : ''}<a href="${c.href}" style="color:#2563eb;text-decoration:none;font-weight:500;">${c.label}</a>`)}
+            ${communityLinks.map((c, idx) => html`${idx > 0 ? raw(' &nbsp;·&nbsp; ') : ''}${c.href
+              ? html`<a href="${c.href}" style="color:#2563eb;text-decoration:none;font-weight:500;">${c.label}</a>`
+              : html`<span style="color:#374151;font-weight:500;">${c.label}</span>`}`)}
           </p>
         </div>` : ''}
       </section>`
@@ -1219,6 +1261,22 @@ export async function renderDigestEmailHtml(
 </html>`);
 }
 
+function resolveDigestReplyTo(
+  provider: 'smtp' | 'resend',
+  fallbackFrom: string,
+  env: NodeJS.ProcessEnv = process.env,
+): { header: string; address: string } | null {
+  const overrideRaw = provider === 'smtp'
+    ? (env.SMTP_REPLY_TO?.trim() || env.DIGEST_REPLY_TO?.trim())
+    : (env.RESEND_REPLY_TO?.trim() || env.DIGEST_REPLY_TO?.trim());
+  const parsed = (overrideRaw ? parseMailbox(overrideRaw) : null) ?? parseMailbox(fallbackFrom);
+  if (!parsed) return null;
+  return {
+    address: parsed.address,
+    header: formatFromHeader(parsed.address, parsed.displayName),
+  };
+}
+
 async function sendEmails(
   deps: DigestDeps,
   digest: Digest,
@@ -1243,23 +1301,34 @@ async function sendEmails(
     ? `${deps.config.site.title}｜${digest.items[0]!.title}`.slice(0, 180)
     : digest.title;
   const smtpSend = deps.smtpSender ?? sendSmtpMail;
+  const replyTo = resolveDigestReplyTo(provider, provider === 'smtp' ? smtpCfg!.fromAddress : resendFrom!);
 
   let sent = 0;
   let failed = 0;
+  const errors: EmailDeliveryError[] = [];
   for (const email of recipients) {
     if (repo.getByEmail(email)?.unsubscribed_at !== null) continue;
-    if (!isSubscriberEmail(email)) { failed++; continue; }
+    if (!isSubscriberEmail(email)) {
+      failed++;
+      if (errors.length < 5) errors.push({ status: 400, reason: 'invalid_subscriber_email' });
+      continue;
+    }
     const link = new URL('/api/unsubscribe', deps.config.site.url);
     link.searchParams.set('email', email);
     link.searchParams.set('token', signUnsubscribeToken(email, salt));
     const htmlBody = await renderDigestEmailHtml(digest, deps.config, link.href, fullBodies, recommendations);
-    const headers = {
+    const textBody = `${plainBodyBase}\n\n取消订阅 · Unsubscribe: ${link.href}`;
+    const baseHeaders: Record<string, string> = {
       'List-Unsubscribe': '<' + link.href + '>',
       'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
+      'Auto-Submitted': 'auto-generated',
     };
 
     if (provider === 'smtp' && smtpCfg) {
-      const textBody = `${plainBodyBase}\n\n取消订阅 · Unsubscribe: ${link.href}`;
+      const headers: Record<string, string> = {
+        ...baseHeaders,
+        ...(replyTo ? { 'Reply-To': replyTo.header } : {}),
+      };
       const idempotencyKey = createHash('sha256')
         .update(JSON.stringify([smtpCfg.fromAddress, email, subject, htmlBody]))
         .digest('hex');
@@ -1271,25 +1340,39 @@ async function sendEmails(
         headers,
         idempotencyKey,
       });
-      if (result.ok) sent++;
-      else failed++;
+      if (result.ok) {
+        sent++;
+      } else {
+        failed++;
+        if (errors.length < 5) {
+          errors.push({ status: result.status, ...(result.error && { reason: result.error }) });
+        }
+      }
     } else {
       const message = {
         from: resendFrom!,
         to: [email],
         subject,
+        text: textBody,
         html: htmlBody,
-        headers,
+        ...(replyTo ? { reply_to: replyTo.address } : {}),
+        headers: baseHeaders,
       };
       const result = await postJson(fetcher, 'https://api.resend.com/emails', message, {
         Authorization: 'Bearer ' + resendApiKey!,
         'Idempotency-Key': createHash('sha256').update(JSON.stringify(message)).digest('hex'),
       });
-      if (result.ok) sent++;
-      else failed++;
+      if (result.ok) {
+        sent++;
+      } else {
+        failed++;
+        if (errors.length < 5) {
+          errors.push({ status: result.status });
+        }
+      }
     }
   }
-  return { sent, failed, provider };
+  return { sent, failed, provider, ...(errors.length ? { errors } : {}) };
 }
 
 export function dispatchDigest(deps: DigestDeps, opts: DispatchOptions & { dryRun: true }): Promise<DigestPreview>;

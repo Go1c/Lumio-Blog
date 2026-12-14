@@ -156,6 +156,8 @@ export function startDigestScheduler(deps: DigestSchedulerDeps): { stop: () => v
         items: result.items.length,
         subscribers: result.subscriberCount,
         ok: result.ok,
+        email: result.email,
+        bots: result.bots,
       });
       return true;
     } catch (error) {

@@ -33,7 +33,11 @@ let config: SiteConfig;
 beforeEach(async () => {
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(now);
-  for (const key of ['RESEND_API_KEY', 'RESEND_FROM', 'OPENNOTE_SUBSCRIBERS_SALT', ...hookEnvs]) vi.stubEnv(key, '');
+  for (const key of [
+    'RESEND_API_KEY', 'RESEND_FROM', 'RESEND_REPLY_TO', 'DIGEST_REPLY_TO', 'SMTP_REPLY_TO',
+    'SMTP_URL', 'SMTP_HOST', 'SMTP_USER', 'SMTP_PASS', 'SMTP_FROM', 'SMTP_EHLO_DOMAIN',
+    'OPENNOTE_SUBSCRIBERS_SALT', ...hookEnvs,
+  ]) vi.stubEnv(key, '');
   db = new Database(':memory:');
   runMigrations(db);
   vault = await mkdtemp(join(tmpdir(), 'lumio-digest-'));
@@ -241,6 +245,10 @@ describe('dispatchDigest', () => {
       expect(link.searchParams.get('token')).toBe(signUnsubscribeToken(email, secret));
       expect(payload.html).toContain('href="' + link.href.replaceAll('&', '&amp;') + '"');
       expect(payload.headers['List-Unsubscribe-Post']).toBe('List-Unsubscribe=One-Click');
+      expect(payload.headers['Auto-Submitted']).toBe('auto-generated');
+      expect(payload.reply_to).toBe('digest@example.test');
+      expect(typeof payload.text).toBe('string');
+      expect(payload.text).toContain(link.href);
       const confirmation = await app.request(link.href);
       expect(confirmation.status).toBe(200);
       expect(confirmation.headers.get('content-type')).toMatch(/^text\/html/);
