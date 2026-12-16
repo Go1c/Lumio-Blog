@@ -826,7 +826,7 @@ export async function renderLighting(config: SiteConfig): Promise<string> {
         name: 'Lumio Games',
         url: platformCanonical,
       },
-      codeRepository: 'https://github.com/LumioGames',
+      codeRepository: 'https://github.com/LumioGames/lumio-lighting',
     },
     {
       '@context': 'https://schema.org',
@@ -1310,7 +1310,7 @@ ${hreflangs.map(([h, u]) => `<link rel="alternate" hreflang="${h}" href="${esc(u
       <a href="${esc(articleHref)}" data-i18n="navArticle">${esc(ui.navArticle!)}</a>
       <a href="${esc(studioUrl)}" target="_blank" rel="noopener" data-i18n="navStudio">${esc(ui.navStudio!)}</a>
       <a href="${esc(wikiUrl)}" target="_blank" rel="noopener" data-i18n="navWiki">${esc(ui.navWiki!)}</a>
-      <a href="https://github.com/LumioGames" target="_blank" rel="noopener">GitHub</a>
+      <a href="https://github.com/LumioGames/lumio-lighting" target="_blank" rel="noopener">GitHub (MIT)</a>
       <a href="${esc(platformUrl)}" target="_blank" rel="noopener">${esc(platformLabel)}</a>
     </div>
   </div>
