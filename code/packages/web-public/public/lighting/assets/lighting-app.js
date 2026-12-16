@@ -96,6 +96,7 @@
 
   const audio = window.createLumioLightingAudio?.({
     trackUrl: BOOT.trackUrl,
+    toggleSelector: '#btn-toggle-audio',
     onChange: renderAudioButton,
   });
 
@@ -849,6 +850,11 @@
         if (ev.persisted) audio.setEnabled(false);
         else audio.dispose();
       });
+      audio.setEnabled(true);
+    } else if (els.audioBtn) {
+      els.audioBtn.setAttribute('aria-pressed', 'false');
+      const span = els.audioBtn.querySelector('span');
+      if (span) span.textContent = t('soundOff');
     }
 
     // Language switcher

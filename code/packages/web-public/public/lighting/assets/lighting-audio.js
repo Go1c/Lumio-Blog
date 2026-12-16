@@ -60,6 +60,44 @@
     let phrase = 0;
     let nextPhrase = 0;
     let lastCue = -Infinity;
+    let unlockArmed = false;
+    const UNLOCK_EVENTS = ['pointerdown', 'touchstart', 'keydown', 'click'];
+
+    function detachUnlock() {
+      if (!unlockArmed || typeof window.removeEventListener !== 'function') return;
+      unlockArmed = false;
+      for (const name of UNLOCK_EVENTS) {
+        window.removeEventListener(name, handleUnlock, true);
+      }
+    }
+
+    function handleUnlock(ev) {
+      if (disposed || !enabled || !ctx) {
+        detachUnlock();
+        return;
+      }
+      if (opts.toggleSelector && ev?.target?.closest?.(opts.toggleSelector)) {
+        detachUnlock();
+        return;
+      }
+      Promise.resolve(ctx.resume()).then(() => {
+        if (disposed || !enabled || !ctx) return;
+        if (ctx.state === 'running') {
+          detachUnlock();
+          mixMood(master.gain.value ? MOOD_FADE : 0);
+          fade(master.gain, 0.95, 1);
+          if (procedural && !phraseTimer) schedulePhrase();
+        }
+      }).catch(() => {});
+    }
+
+    function attachUnlock() {
+      if (unlockArmed || disposed || typeof window.addEventListener !== 'function') return;
+      unlockArmed = true;
+      for (const name of UNLOCK_EVENTS) {
+        window.addEventListener(name, handleUnlock, { capture: true, passive: true });
+      }
+    }
 
     function gain(output, value) {
       const node = ctx.createGain();
@@ -256,20 +294,27 @@
         if (!AudioContext) return false;
         try {
           if (!ctx) ctx = new AudioContext();
-          // Keep resume in the click handler, before awaiting any network I/O.
-          ctx.resume().catch(() => {
-            if (!disposed && ctx.state !== 'running') setEnabled(false);
-          });
           if (!master) init();
           clearTimeout(suspendTimer);
           mixMood(master.gain.value ? MOOD_FADE : 0);
           fade(master.gain, 0.95, 1);
           if (procedural) schedulePhrase();
+          // Keep resume in the current call stack; if browser autoplay blocks initial playback,
+          // stay armed and resume smoothly on the visitor's first interaction anywhere on the page.
+          Promise.resolve(ctx.resume()).then(() => {
+            if (disposed || !enabled || !ctx) return;
+            if (ctx.state === 'running') detachUnlock();
+            else attachUnlock();
+          }).catch(() => {
+            if (!disposed && enabled) attachUnlock();
+          });
+          if (ctx.state !== 'running') attachUnlock();
         } catch {
           dispose();
           return false;
         }
       } else {
+        detachUnlock();
         clearTimeout(phraseTimer);
         fade(master.gain, 0, 0.5);
         suspendTimer = setTimeout(() => {
@@ -285,6 +330,7 @@
       if (disposed) return;
       disposed = true;
       enabled = false;
+      detachUnlock();
       clearTimeout(phraseTimer);
       clearTimeout(suspendTimer);
       clearTimeout(requestTimer);

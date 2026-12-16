@@ -930,12 +930,12 @@ ${hreflangs.map(([h, u]) => `<link rel="alternate" hreflang="${h}" href="${esc(u
       </nav>
     </div>
     <div class="folio-nav">
-      <button type="button" id="btn-toggle-audio" class="folio-audio" aria-pressed="false" disabled>
+      <button type="button" id="btn-toggle-audio" class="folio-audio" aria-pressed="true" disabled>
         <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
           <path d="M9 18V5l11-2v13M9 9l11-2" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
           <ellipse cx="6" cy="18" rx="4" ry="3"/><ellipse cx="17" cy="16" rx="4" ry="3"/>
         </svg>
-        <span>${esc(ui.soundOff!)}</span>
+        <span>${esc(ui.soundOn!)}</span>
       </button>
       <div class="lang-switch" role="group" aria-label="Language switcher">${langButtonsHtml}</div>
       <a class="folio-studio-link" href="${esc(studioUrl)}" target="_blank" rel="noopener" data-i18n="navStudio">${esc(ui.navStudio!)}</a>
