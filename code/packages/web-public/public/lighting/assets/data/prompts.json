@@ -1,0 +1,552 @@
+[
+  {
+    "index": 1,
+    "slug": "first-light",
+    "nameEn": "First Light",
+    "nameZh": "清晨",
+    "disclaimer": "Original showcase frames are real-time procedural WebGL 2 / Three.js renders, not AI-generated images. These prompts are curated generative and coding references derived from the measured Three.js parameters.",
+    "measuredParams": {
+      "sunColor": "#FFC179",
+      "sunAzimuthDeg": 4,
+      "sunElevationDeg": 13,
+      "sunIntensity": 4.25,
+      "ambientColor": "#91C6FF",
+      "groundColor": "#BAB7B0",
+      "ambientIntensity": 1.43,
+      "fogColor": "#ABBFC6",
+      "fogDensity": 0.019,
+      "exposure": 0.98,
+      "bloomStrength": 0.32,
+      "skyZenith": "#5A99C2",
+      "skyHorizon": "#FFC381",
+      "skyLuminance": 0.96,
+      "cloudCover": 0.32,
+      "discLight": 1.24,
+      "lampIntensity": 0.096,
+      "neon": 0,
+      "rain": 0,
+      "snow": 0,
+      "moon": 0,
+      "lightShafts": 0.032,
+      "saturation": 1.14,
+      "shadowTint": "#12323E",
+      "lampColor": "#FFB662",
+      "filmGrain": 0.034
+    },
+    "prompts": {
+      "image": {
+        "en": "Cinematic early-morning coastal street lighting. Low 13-degree warm golden-apricot directional sunlight (#FFC179) filtering from straight ahead through tree foliage, casting long soft raking shadows across damp cobblestones. Cool pastel sky-blue ambient fill (#91C6FF) lifting shaded building facades and subtle teal-slate shadow tint (#12323E). Light morning sea mist (#ABBFC6) creating gentle aerial perspective over distant hills, crisp golden sun specular streaks on shallow puddles, subtle sunbeams through leaves, restrained bloom on highlights, ACES filmic dynamic range, fine 35mm film grain.",
+        "zh": "电影感海滨老街清晨光照。13 度低仰角暖杏金色直射晨光（#FFC179）从正前方穿过树冠洒向街道，在湿润青石板上拉出柔和长影；浅天蓝环境漫反射（#91C6FF）托起建筑背光面，暗部带克制的青灰冷调（#12323E）。薄晨雾（#ABBFC6）在远山与海湾间拉出空气透视，积水反射拉长金色高光，树叶间透出细微丁达尔光柱，ACES 电影色调映射与轻度胶片颗粒。",
+        "ja": "シネマティックな海辺の朝のライティング。正面寄りの低い仰角13度から温かなアプリコット色の太陽光（#FFC179）が木漏れ日として差し込み、濡れた石畳に長い柔らかな影と金色の反射を描く。澄んだ水色の環境光（#91C6FF）が日陰の壁面を自然に持ち上げ、暗部には落ち着いた青緑のティント（#12323E）。薄い朝霧（#ABBFC6）が遠景に空気遠近法を与え、控えめなブルームとACESトーンマッピング、繊細なフィルムグレイン。",
+        "ko": "시네마틱한 바닷가 거리의 이른 아침 라이팅. 정면 낮은 13도 고도에서 내려오는 따뜻한 살구빛 직사광(#FFC179)이 나뭇잎 사이를 통과해 젖은 돌길에 길고 부드러운 그림자와 금빛 반사를 드리운다. 맑은 하늘빛 환경광(#91C6FF)이 그늘진 건물 외벽을 살리고, 암부에는 차분한 청록 틴트(#12323E)가 감돈다. 옅은 아침 안개(#ABBFC6)로 원경 공기원근감을 만들고, 절제된 블룸과 ACES 톤매핑, 미세한 필름 그레인 적용."
+      },
+      "coding": {
+        "en": "Reproduce the \"First Light\" lighting preset in my Three.js WebGL scene without altering existing geometry, materials, or camera framing.\n\nExact Measured Parameters (from LUMIO-Lighting JSON):\n- Key DirectionalLight: color #FFC179, intensity 4.25, azimuth 4 deg (from -Z toward +X), elevation 13 deg; direction = (sin(az)*cos(el), sin(el), -cos(az)*cos(el)); shadow radius scaled by cloudCover 0.32.\n- HemisphereLight: skyColor #91C6FF, groundColor #BAB7B0, intensity 1.43.\n- Exponential Fog: new THREE.FogExp2('#ABBFC6', 0.019).\n- Sky Dome Gradient: zenith #5A99C2, horizon #FFC381, skyLuminance 0.96, cloudCover 0.32, solar discLight 1.24.\n- Renderer & Post-Processing: THREE.ACESFilmicToneMapping, SRGBColorSpace, toneMappingExposure = 0.98; multi-mip HDR bloom strength = 0.32 (threshold ~0.85); color grading saturation = 1.14, shadowTint = #12323E applied to low-luminance shadows, subtle filmGrain = 0.034.\n- Practicals & Atmosphere: warm practical point lights (#FFB662) at intensity scale 0.096; subtle screen-space/shadow-map volumetric light shafts (gain 0.032).\n\nImplementation Notes: Keep shadow bias around -0.00016 and normalBias around 0.014 with PCFShadowMap. Apply exposure and ACES tone mapping before final saturation/shadow-tint grading so highlights roll off smoothly.",
+        "zh": "请在我的 Three.js WebGL 场景中复现「清晨（First Light）」光照预设，不要改动现有模型、材质和相机构图。\n\n实测核心数值（来自 LUMIO-Lighting JSON）：\n- 主方向光 DirectionalLight：颜色 #FFC179，强度 4.25，方位角 4°（由 -Z 向 +X），仰角 13°；方向向量 (sin(az)*cos(el), sin(el), -cos(az)*cos(el))；阴影柔和半径按 cloudCover=0.32 放大。\n- 半球环境光 HemisphereLight：天光色 #91C6FF，地反光色 #BAB7B0，强度 1.43。\n- 指数雾：new THREE.FogExp2('#ABBFC6', 0.019)。\n- 天空渐变：天顶 #5A99C2，地平线 #FFC381，天空亮度 0.96，云量 0.32，太阳圆盘光 1.24。\n- 渲染与后期：THREE.ACESFilmicToneMapping + SRGBColorSpace，toneMappingExposure = 0.98；多级 HDR Bloom 强度 = 0.32（高亮阈值约 0.85）；后处理饱和度 1.14，暗部偏色 shadowTint = #12323E，胶片颗粒 0.034。\n- 实景光源与天气：lampIntensity=0.096（#FFB662），neon=0，rain=0，snow=0，moon=0，lightShafts=0.032。\n\n实现建议：PCFShadowMap 搭配 shadow.bias=-0.00016、normalBias=0.014；先做 HDR Bloom 与 ACES 色调映射，最后叠加饱和度、暗部偏色与颗粒。",
+        "ja": "既存のジオメトリ・マテリアル・カメラ構図を変更せず、Three.js WebGLシーンに「夜明け（First Light）」プリセットを再現してください。\n\n実測パラメータ（LUMIO-Lighting JSON準拠）：\n- DirectionalLight：色 #FFC179、強度 4.25、方位角 4°（-Zから+X方向）、仰角 13°。方向ベクトル (sin(az)*cos(el), sin(el), -cos(az)*cos(el))、cloudCover=0.32 に応じて影の柔らかさを調整。\n- HemisphereLight：空色 #91C6FF、地面色 #BAB7B0、強度 1.43。\n- 指数フォグ：new THREE.FogExp2('#ABBFC6', 0.019)。\n- スカイグラデーション：天頂 #5A99C2、地平線 #FFC381、輝度 0.96、雲量 0.32、太陽ディスク光 1.24。\n- トーンマッピング＆ポストプロセス：THREE.ACESFilmicToneMapping / SRGBColorSpace、toneMappingExposure = 0.98、多段HDRブルーム強度 0.32（閾値 約0.85）、彩度 1.14、暗部ティント #12323E、フィルムグレイン 0.034。\n- 補助灯・天候：lampIntensity=0.096（#FFB662）、neon=0、rain=0、snow=0、moon=0、lightShafts=0.032。\n\n実装メモ：PCFShadowMap に bias=-0.00016 / normalBias=0.014 を設定し、Bloom＋ACES適用後に彩度・シャドウティント・グレインを掛けること。",
+        "ko": "기존 지오메트리·머티리얼·카메라 구도를 유지한 채 Three.js WebGL 씬에 \"여명(First Light)\" 라이팅 프리셋을 재현해 주세요.\n\n실측 파라미터 (LUMIO-Lighting JSON 기준):\n- DirectionalLight: 색상 #FFC179, 강도 4.25, 방위각 4° (-Z에서 +X 방향), 고도 13°. 방향 벡터 (sin(az)*cos(el), sin(el), -cos(az)*cos(el)), cloudCover=0.32에 비례해 그림자 반경 조절.\n- HemisphereLight: 하늘색 #91C6FF, 지면색 #BAB7B0, 강도 1.43.\n- 지수 안개: new THREE.FogExp2('#ABBFC6', 0.019).\n- 스카이 돔: 천정 #5A99C2, 수평선 #FFC381, 휘도 0.96, 구름량 0.32, 태양 디스크 1.24.\n- 렌더러 및 포스트프로세싱: THREE.ACESFilmicToneMapping, SRGBColorSpace, toneMappingExposure = 0.98, 다단 HDR 블룸 강도 0.32 (임계값 ~0.85), 채도 1.14, 암부 틴트 #12323E, 필름 그레인 0.034.\n- 실용 광원 및 날씨: lampIntensity=0.096 (#FFB662), neon=0, rain=0, snow=0, moon=0, lightShafts=0.032.\n\n구현 팁: PCFShadowMap에 bias=-0.00016, normalBias=0.014를 적용하고, HDR 블룸과 ACES 톤매핑 이후에 채도·암부 틴트·그레인 그레이딩을 적용하세요."
+      },
+      "lightingOnly": {
+        "en": "Early-morning golden raking sunlight from a very low front-facing elevation (13°), warm apricot highlights (#FFC179) balanced against crisp pastel sky-blue ambient shadows (#91C6FF) with cool slate-teal deep shadow tint (#12323E).\n\nDamp surfaces catching elongated golden specular reflections, light morning mist (#ABBFC6) softening distant depth, delicate light shafts filtering through canopy gaps, restrained warm bloom on bright sun glints, natural saturation, and subtle film grain.\n\nPreserve the original composition, geometry, camera position, and material identities. Modify only lighting, weather, and color grading.",
+        "zh": "低仰角（13°）正前方暖杏金色晨光（#FFC179）主照明，搭配清透浅天蓝环境补光（#91C6FF）与克制的青灰暗部偏色（#12323E）。\n\n湿润地面反射拉长的金色阳光，轻量晨雾（#ABBFC6）柔化远景层次，树隙间透出细腻体积光束，高光边缘带克制 Bloom 辉光与细微胶片颗粒。\n\n严格保留原有构图、几何模型、相机机位与材质本身特征。仅修改光照、天气与后期调色。",
+        "ja": "正面寄りの低い仰角（13°）から差す温かなアプリコット色の朝光（#FFC179）と、澄んだ水色の環境光（#91C6FF）、青緑寄りの引き締まったシャドウティント（#12323E）。\n\n濡れた路面に伸びる金色の反射、遠景を柔らかく溶かす薄い朝霧（#ABBFC6）、木漏れ日の微かなライトシャフト、控えめなハイライトのブルームと細かなフィルムグレイン。\n\n元の構図・ジオメトリ・カメラ位置・マテリアルの質感定義は一切維持し、ライティング・天候・カラーグレーディングのみを変更する。",
+        "ko": "정면 낮은 고도(13°)에서 비추는 따뜻한 살구빛 아침 직사광(#FFC179), 맑은 하늘빛 환경광(#91C6FF), 차분한 청록빛 암부 틴트(#12323E).\n\n젖은 바닥에 길게 맺히는 금빛 반사광, 원경을 부드럽게 분리하는 옅은 아침 안개(#ABBFC6), 나뭇가지 사이 은은한 빛줄기, 절제된 하이라이트 블룸과 미세한 필름 그레인.\n\n원본 구도, 지오메트리, 카메라 위치, 머티리얼 정체성은 그대로 유지하고 라이팅, 날씨, 컬러 그레이딩만 변경한다."
+      }
+    }
+  },
+  {
+    "index": 2,
+    "slug": "high-noon",
+    "nameEn": "High Noon",
+    "nameZh": "正午",
+    "disclaimer": "Original showcase frames are real-time procedural WebGL 2 / Three.js renders, not AI-generated images. These prompts are curated generative and coding references derived from the measured Three.js parameters.",
+    "measuredParams": {
+      "sunColor": "#FFF3D8",
+      "sunAzimuthDeg": 116,
+      "sunElevationDeg": 66,
+      "sunIntensity": 4.4,
+      "ambientColor": "#ACD8FF",
+      "groundColor": "#D8BB98",
+      "ambientIntensity": 1.62,
+      "fogColor": "#CCE4EF",
+      "fogDensity": 0.014,
+      "exposure": 0.87,
+      "bloomStrength": 0.12,
+      "skyZenith": "#3688BF",
+      "skyHorizon": "#D6EFFF",
+      "skyLuminance": 1.07,
+      "cloudCover": 0.46,
+      "discLight": 0,
+      "lampIntensity": 0,
+      "neon": 0,
+      "rain": 0,
+      "snow": 0,
+      "moon": 0,
+      "lightShafts": 0.01,
+      "saturation": 1.08,
+      "shadowTint": "#152332",
+      "lampColor": "#FFB662",
+      "filmGrain": 0.034
+    },
+    "prompts": {
+      "image": {
+        "en": "Crisp high-noon coastal daylight. Overhead 66-degree nearly neutral warm-white sun (#FFF3D8) casting tight, sharply defined shadows directly beneath eaves, railings, and planters. Bright azure sky ambient light (#ACD8FF) paired with warm sunlit stone ground bounce (#D8BB98), very clear atmosphere with light pale-cyan distant haze (#CCE4EF, minimal fog). Clean crisp puddles reflecting bright blue sky, controlled highlight exposure (no blown whites), minimal bloom, balanced natural saturation, subtle film texture.",
+        "zh": "通透明亮的海滨正午自然光。66 度高仰角中性微暖白光太阳（#FFF3D8）自侧上方直射，在屋檐、栏杆与花盆底部留下紧致清晰的短阴影；明亮天蓝环境光（#ACD8FF）配合暖石板地面反弹光（#D8BB98），空气极其通透，仅远方带极轻浅青蓝空气感（#CCE4EF）。曝光克制不过曝，极低 Bloom 辉光，色彩自然准确，轻度胶片质感。",
+        "ja": "澄み切った海辺の正午デイライト。仰角66度の高く中立なアイボリー太陽光（#FFF3D8）が軒先や鉢植えの真下に短くシャープな影を落とす。明るい青空の環境光（#ACD8FF）と日向の石畳からの暖色バウンス（#D8BB98）、極めて澄んだ大気に遠い水平線だけの薄い霞（#CCE4EF）。白飛びを抑えた露出、最小限のブルーム、自然で正確な発色と控えめなフィルムグレイン。",
+        "ko": "맑고 선명한 바닷가 정오 자연광. 66도 높은 고도의 중립 아이보리빛 태양(#FFF3D8)이 처마와 난간 바로 아래에 짧고 또렷한 그림자를 드리운다. 밝은 하늘빛 환경광(#ACD8FF)과 따뜻한 석재 바닥 반사광(#D8BB98), 극도로 맑은 대기와 먼 수평선에만 스치는 옅은 하늘빛 헤이즈(#CCE4EF). 하이라이트 클리핑을 억제한 노출, 최소한의 블룸, 자연스러운 색감과 미세한 필름 텍스처."
+      },
+      "coding": {
+        "en": "Reproduce the \"High Noon\" lighting preset in my Three.js WebGL scene without altering existing geometry, materials, or camera framing.\n\nExact Measured Parameters (from LUMIO-Lighting JSON):\n- Key DirectionalLight: color #FFF3D8, intensity 4.4, azimuth 116 deg (from -Z toward +X), elevation 66 deg; direction = (sin(az)*cos(el), sin(el), -cos(az)*cos(el)); shadow radius scaled by cloudCover 0.46.\n- HemisphereLight: skyColor #ACD8FF, groundColor #D8BB98, intensity 1.62.\n- Exponential Fog: new THREE.FogExp2('#CCE4EF', 0.014).\n- Sky Dome Gradient: zenith #3688BF, horizon #D6EFFF, skyLuminance 1.07, cloudCover 0.46, solar discLight 0.\n- Renderer & Post-Processing: THREE.ACESFilmicToneMapping, SRGBColorSpace, toneMappingExposure = 0.87; multi-mip HDR bloom strength = 0.12 (threshold ~0.85); color grading saturation = 1.08, shadowTint = #152332 applied to low-luminance shadows, subtle filmGrain = 0.034.\n- Practicals & Atmosphere: subtle screen-space/shadow-map volumetric light shafts (gain 0.01).\n\nImplementation Notes: Keep shadow bias around -0.00016 and normalBias around 0.014 with PCFShadowMap. Apply exposure and ACES tone mapping before final saturation/shadow-tint grading so highlights roll off smoothly.",
+        "zh": "请在我的 Three.js WebGL 场景中复现「正午（High Noon）」光照预设，不要改动现有模型、材质和相机构图。\n\n实测核心数值（来自 LUMIO-Lighting JSON）：\n- 主方向光 DirectionalLight：颜色 #FFF3D8，强度 4.4，方位角 116°（由 -Z 向 +X），仰角 66°；方向向量 (sin(az)*cos(el), sin(el), -cos(az)*cos(el))；阴影柔和半径按 cloudCover=0.46 放大。\n- 半球环境光 HemisphereLight：天光色 #ACD8FF，地反光色 #D8BB98，强度 1.62。\n- 指数雾：new THREE.FogExp2('#CCE4EF', 0.014)。\n- 天空渐变：天顶 #3688BF，地平线 #D6EFFF，天空亮度 1.07，云量 0.46，太阳圆盘光 0。\n- 渲染与后期：THREE.ACESFilmicToneMapping + SRGBColorSpace，toneMappingExposure = 0.87；多级 HDR Bloom 强度 = 0.12（高亮阈值约 0.85）；后处理饱和度 1.08，暗部偏色 shadowTint = #152332，胶片颗粒 0.034。\n- 实景光源与天气：lampIntensity=0（#FFB662），neon=0，rain=0，snow=0，moon=0，lightShafts=0.01。\n\n实现建议：PCFShadowMap 搭配 shadow.bias=-0.00016、normalBias=0.014；先做 HDR Bloom 与 ACES 色调映射，最后叠加饱和度、暗部偏色与颗粒。",
+        "ja": "既存のジオメトリ・マテリアル・カメラ構図を変更せず、Three.js WebGLシーンに「正午（High Noon）」プリセットを再現してください。\n\n実測パラメータ（LUMIO-Lighting JSON準拠）：\n- DirectionalLight：色 #FFF3D8、強度 4.4、方位角 116°（-Zから+X方向）、仰角 66°。方向ベクトル (sin(az)*cos(el), sin(el), -cos(az)*cos(el))、cloudCover=0.46 に応じて影の柔らかさを調整。\n- HemisphereLight：空色 #ACD8FF、地面色 #D8BB98、強度 1.62。\n- 指数フォグ：new THREE.FogExp2('#CCE4EF', 0.014)。\n- スカイグラデーション：天頂 #3688BF、地平線 #D6EFFF、輝度 1.07、雲量 0.46、太陽ディスク光 0。\n- トーンマッピング＆ポストプロセス：THREE.ACESFilmicToneMapping / SRGBColorSpace、toneMappingExposure = 0.87、多段HDRブルーム強度 0.12（閾値 約0.85）、彩度 1.08、暗部ティント #152332、フィルムグレイン 0.034。\n- 補助灯・天候：lampIntensity=0（#FFB662）、neon=0、rain=0、snow=0、moon=0、lightShafts=0.01。\n\n実装メモ：PCFShadowMap に bias=-0.00016 / normalBias=0.014 を設定し、Bloom＋ACES適用後に彩度・シャドウティント・グレインを掛けること。",
+        "ko": "기존 지오메트리·머티리얼·카메라 구도를 유지한 채 Three.js WebGL 씬에 \"정오(High Noon)\" 라이팅 프리셋을 재현해 주세요.\n\n실측 파라미터 (LUMIO-Lighting JSON 기준):\n- DirectionalLight: 색상 #FFF3D8, 강도 4.4, 방위각 116° (-Z에서 +X 방향), 고도 66°. 방향 벡터 (sin(az)*cos(el), sin(el), -cos(az)*cos(el)), cloudCover=0.46에 비례해 그림자 반경 조절.\n- HemisphereLight: 하늘색 #ACD8FF, 지면색 #D8BB98, 강도 1.62.\n- 지수 안개: new THREE.FogExp2('#CCE4EF', 0.014).\n- 스카이 돔: 천정 #3688BF, 수평선 #D6EFFF, 휘도 1.07, 구름량 0.46, 태양 디스크 0.\n- 렌더러 및 포스트프로세싱: THREE.ACESFilmicToneMapping, SRGBColorSpace, toneMappingExposure = 0.87, 다단 HDR 블룸 강도 0.12 (임계값 ~0.85), 채도 1.08, 암부 틴트 #152332, 필름 그레인 0.034.\n- 실용 광원 및 날씨: lampIntensity=0 (#FFB662), neon=0, rain=0, snow=0, moon=0, lightShafts=0.01.\n\n구현 팁: PCFShadowMap에 bias=-0.00016, normalBias=0.014를 적용하고, HDR 블룸과 ACES 톤매핑 이후에 채도·암부 틴트·그레인 그레이딩을 적용하세요."
+      },
+      "lightingOnly": {
+        "en": "Clear overhead midday sunlight at a steep 66° elevation with clean ivory-white color temperature (#FFF3D8), casting compact, crisp shadows directly under overhangs and architectural trim.\n\nGenerous bright sky-blue ambient fill (#ACD8FF) with warm limestone ground bounce (#D8BB98), high atmospheric clarity with only minimal pale distant haze (#CCE4EF), controlled exposure preventing highlight clipping, minimal bloom, natural balanced colors, and very light film grain.\n\nPreserve the original composition, geometry, camera position, and material identities. Modify only lighting, weather, and color grading.",
+        "zh": "66° 高仰角中性微暖白昼直射太阳光（#FFF3D8），在屋檐与建筑边缘投下紧致清晰的短投影。\n\n充足的天蓝环境补光（#ACD8FF）结合暖石地面反光（#D8BB98），极高大气通透度仅在极远处保留轻微浅青薄雾（#CCE4EF），克制曝光防止亮部死白，极低 Bloom 辉光，自然准确的色彩还原与极细微胶片颗粒。\n\n严格保留原有构图、几何模型、相机机位与材质本身特征。仅修改光照、天气与后期调色。",
+        "ja": "高い仰角（66°）から注ぐ澄んだアイボリーホワイトの正午太陽光（#FFF3D8）と、軒下に短く締まったシャープな影。\n\n十分な空色環境光（#ACD8FF）と暖色系の地面バウンス（#D8BB98）、遠くの水平線のみに薄く掛かるクリアな大気（#CCE4EF）、ハイライトの白飛びを防ぐ抑制された露出、最小限のブルーム、自然な彩度と微細なフィルムグレイン。\n\n元の構図・ジオメトリ・カメラ位置・マテリアルの質感定義は一切維持し、ライティング・天候・カラーグレーディングのみを変更する。",
+        "ko": "높은 66° 고도에서 내리쬐는 맑은 아이보리 화이트 정오 태양광(#FFF3D8)과 처마 아래로 짧게 모인 선명한 그림자.\n\n충분한 하늘색 환경광(#ACD8FF)과 따뜻한 석재 바닥 바운스(#D8BB98), 원경에만 미세하게 감도는 맑은 대기(#CCE4EF), 하이라이트 날림을 막는 절제된 노출, 최소한의 블룸, 균형 잡힌 자연 채도와 옅은 필름 그레인.\n\n원본 구도, 지오메트리, 카메라 위치, 머티리얼 정체성은 그대로 유지하고 라이팅, 날씨, 컬러 그레이딩만 변경한다."
+      }
+    }
+  },
+  {
+    "index": 3,
+    "slug": "golden-dusk",
+    "nameEn": "Golden Dusk",
+    "nameZh": "黄昏",
+    "disclaimer": "Original showcase frames are real-time procedural WebGL 2 / Three.js renders, not AI-generated images. These prompts are curated generative and coding references derived from the measured Three.js parameters.",
+    "measuredParams": {
+      "sunColor": "#FF6F3D",
+      "sunAzimuthDeg": 2,
+      "sunElevationDeg": 6.5,
+      "sunIntensity": 4.5,
+      "ambientColor": "#9F8DB9",
+      "groundColor": "#C09587",
+      "ambientIntensity": 1,
+      "fogColor": "#D27F72",
+      "fogDensity": 0.023,
+      "exposure": 0.95,
+      "bloomStrength": 0.4,
+      "skyZenith": "#5E57A2",
+      "skyHorizon": "#FF9062",
+      "skyLuminance": 0.92,
+      "cloudCover": 0.47,
+      "discLight": 1.63,
+      "lampIntensity": 0.392,
+      "neon": 0,
+      "rain": 0,
+      "snow": 0,
+      "moon": 0,
+      "lightShafts": 0.039,
+      "saturation": 1.11,
+      "shadowTint": "#261537",
+      "lampColor": "#FFB662",
+      "filmGrain": 0.034
+    },
+    "prompts": {
+      "image": {
+        "en": "Dramatic golden-hour sunset lighting over a wet coastal street. Blazing low 6.5-degree vermilion-orange sun (#FF6F3D) hanging right above the distant bay horizon, pouring blazing copper specular reflections straight down wet flagstones. Muted violet-lavender sky ambient light (#9F8DB9), warm terracotta ground bounce (#C09587), and deep plum shadow grading (#261537). Coral-rose atmospheric sunset haze (#D27F72) softening distant mountains, warm tungsten paper lanterns beginning to glow softly, subtle golden light shafts, rich cinematic bloom (0.40), ACES filmic tone mapping.",
+        "zh": "极具戏剧张力的海滨黄昏逆光。6.5 度极低仰角橘红色落日（#FF6F3D）悬在海湾尽头正前方，湿润石板路被拉出炽热熔金反光带；紫灰色暮空环境光（#9F8DB9）与陶土暖地反光（#C09587）交织，暗部压入克制的深梅紫电影偏色（#261537）。珊瑚粉橘色暮雾（#D27F72）温柔化开远山轮廓，街边暖黄灯笼开始点亮，细微落日光柱与 0.40 级柔和 Bloom 辉光，ACES 电影级色调映射。",
+        "ja": "劇的なゴールデンアワーの夕暮れ逆光。水平線すれすれの仰角6.5度に沈む朱オレンジ色の夕日（#FF6F3D）が正面から濡れた石畳を燃える金色に照らす。くすんだバイオレットの空環境光（#9F8DB9）と深いプラム色の暗部ティント（#261537）、遠山を包むコーラルピンクの夕霞（#D27F72）。提灯が温かく灯り始め、繊細な光の筋と豊かなシネマティックブルーム（0.40）、ACESフィルミックトーンマッピング。",
+        "ko": "극적인 골든아워 석양 역광 라이팅. 바다 수평선 바로 위 6.5도 극저고도에 걸린 주홍빛 태양(#FF6F3D)이 젖은 판석 위로 뜨거운 황금빛 반사를 길게 쏟아낸다. 차분한 바이올렛 하늘 환경광(#9F8DB9)과 짙은 플럼 톤 그림자 그레이딩(#261537), 먼 산을 부드럽게 감싸는 산호빛 노을 안개(#D27F72). 따뜻한 종이 등불이 은은히 켜지기 시작하고, 섬세한 석양 빛줄기와 풍부한 시네마틱 블룸(0.40), ACES 필르믹 톤매핑."
+      },
+      "coding": {
+        "en": "Reproduce the \"Golden Dusk\" lighting preset in my Three.js WebGL scene without altering existing geometry, materials, or camera framing.\n\nExact Measured Parameters (from LUMIO-Lighting JSON):\n- Key DirectionalLight: color #FF6F3D, intensity 4.5, azimuth 2 deg (from -Z toward +X), elevation 6.5 deg; direction = (sin(az)*cos(el), sin(el), -cos(az)*cos(el)); shadow radius scaled by cloudCover 0.47.\n- HemisphereLight: skyColor #9F8DB9, groundColor #C09587, intensity 1.\n- Exponential Fog: new THREE.FogExp2('#D27F72', 0.023).\n- Sky Dome Gradient: zenith #5E57A2, horizon #FF9062, skyLuminance 0.92, cloudCover 0.47, solar discLight 1.63.\n- Renderer & Post-Processing: THREE.ACESFilmicToneMapping, SRGBColorSpace, toneMappingExposure = 0.95; multi-mip HDR bloom strength = 0.4 (threshold ~0.85); color grading saturation = 1.11, shadowTint = #261537 applied to low-luminance shadows, subtle filmGrain = 0.034.\n- Practicals & Atmosphere: warm practical point lights (#FFB662) at intensity scale 0.392; subtle screen-space/shadow-map volumetric light shafts (gain 0.039).\n\nImplementation Notes: Keep shadow bias around -0.00016 and normalBias around 0.014 with PCFShadowMap. Apply exposure and ACES tone mapping before final saturation/shadow-tint grading so highlights roll off smoothly.",
+        "zh": "请在我的 Three.js WebGL 场景中复现「黄昏（Golden Dusk）」光照预设，不要改动现有模型、材质和相机构图。\n\n实测核心数值（来自 LUMIO-Lighting JSON）：\n- 主方向光 DirectionalLight：颜色 #FF6F3D，强度 4.5，方位角 2°（由 -Z 向 +X），仰角 6.5°；方向向量 (sin(az)*cos(el), sin(el), -cos(az)*cos(el))；阴影柔和半径按 cloudCover=0.47 放大。\n- 半球环境光 HemisphereLight：天光色 #9F8DB9，地反光色 #C09587，强度 1。\n- 指数雾：new THREE.FogExp2('#D27F72', 0.023)。\n- 天空渐变：天顶 #5E57A2，地平线 #FF9062，天空亮度 0.92，云量 0.47，太阳圆盘光 1.63。\n- 渲染与后期：THREE.ACESFilmicToneMapping + SRGBColorSpace，toneMappingExposure = 0.95；多级 HDR Bloom 强度 = 0.4（高亮阈值约 0.85）；后处理饱和度 1.11，暗部偏色 shadowTint = #261537，胶片颗粒 0.034。\n- 实景光源与天气：lampIntensity=0.392（#FFB662），neon=0，rain=0，snow=0，moon=0，lightShafts=0.039。\n\n实现建议：PCFShadowMap 搭配 shadow.bias=-0.00016、normalBias=0.014；先做 HDR Bloom 与 ACES 色调映射，最后叠加饱和度、暗部偏色与颗粒。",
+        "ja": "既存のジオメトリ・マテリアル・カメラ構図を変更せず、Three.js WebGLシーンに「黄金の夕暮れ（Golden Dusk）」プリセットを再現してください。\n\n実測パラメータ（LUMIO-Lighting JSON準拠）：\n- DirectionalLight：色 #FF6F3D、強度 4.5、方位角 2°（-Zから+X方向）、仰角 6.5°。方向ベクトル (sin(az)*cos(el), sin(el), -cos(az)*cos(el))、cloudCover=0.47 に応じて影の柔らかさを調整。\n- HemisphereLight：空色 #9F8DB9、地面色 #C09587、強度 1。\n- 指数フォグ：new THREE.FogExp2('#D27F72', 0.023)。\n- スカイグラデーション：天頂 #5E57A2、地平線 #FF9062、輝度 0.92、雲量 0.47、太陽ディスク光 1.63。\n- トーンマッピング＆ポストプロセス：THREE.ACESFilmicToneMapping / SRGBColorSpace、toneMappingExposure = 0.95、多段HDRブルーム強度 0.4（閾値 約0.85）、彩度 1.11、暗部ティント #261537、フィルムグレイン 0.034。\n- 補助灯・天候：lampIntensity=0.392（#FFB662）、neon=0、rain=0、snow=0、moon=0、lightShafts=0.039。\n\n実装メモ：PCFShadowMap に bias=-0.00016 / normalBias=0.014 を設定し、Bloom＋ACES適用後に彩度・シャドウティント・グレインを掛けること。",
+        "ko": "기존 지오메트리·머티리얼·카메라 구도를 유지한 채 Three.js WebGL 씬에 \"황금빛 황혼(Golden Dusk)\" 라이팅 프리셋을 재현해 주세요.\n\n실측 파라미터 (LUMIO-Lighting JSON 기준):\n- DirectionalLight: 색상 #FF6F3D, 강도 4.5, 방위각 2° (-Z에서 +X 방향), 고도 6.5°. 방향 벡터 (sin(az)*cos(el), sin(el), -cos(az)*cos(el)), cloudCover=0.47에 비례해 그림자 반경 조절.\n- HemisphereLight: 하늘색 #9F8DB9, 지면색 #C09587, 강도 1.\n- 지수 안개: new THREE.FogExp2('#D27F72', 0.023).\n- 스카이 돔: 천정 #5E57A2, 수평선 #FF9062, 휘도 0.92, 구름량 0.47, 태양 디스크 1.63.\n- 렌더러 및 포스트프로세싱: THREE.ACESFilmicToneMapping, SRGBColorSpace, toneMappingExposure = 0.95, 다단 HDR 블룸 강도 0.4 (임계값 ~0.85), 채도 1.11, 암부 틴트 #261537, 필름 그레인 0.034.\n- 실용 광원 및 날씨: lampIntensity=0.392 (#FFB662), neon=0, rain=0, snow=0, moon=0, lightShafts=0.039.\n\n구현 팁: PCFShadowMap에 bias=-0.00016, normalBias=0.014를 적용하고, HDR 블룸과 ACES 톤매핑 이후에 채도·암부 틴트·그레인 그레이딩을 적용하세요."
+      },
+      "lightingOnly": {
+        "en": "Dramatic sunset backlighting with a low 6.5° blazing tangerine-orange sun (#FF6F3D) positioned directly ahead over the horizon, paired with dusty violet ambient sky illumination (#9F8DB9) and deep plum-tinted shadows (#261537).\n\nWet surfaces blazing with long molten-gold specular reflections, warm coral-peach atmospheric sunset haze (#D27F72) veiling distant silhouettes, warm amber practical lanterns softly switching on, delicate sunbeams, glowing bloom around the solar disc and reflections, and subtle film grain.\n\nPreserve the original composition, geometry, camera position, and material identities. Modify only lighting, weather, and color grading.",
+        "zh": "正前方 6.5° 极低仰角橘红落日逆光（#FF6F3D），搭配紫灰暮空环境补光（#9F8DB9）与深梅紫色电影暗部偏色（#261537）。\n\n湿润表面映出炽热熔金高光反射，珊瑚橘暮色雾气（#D27F72）轻笼远景剪影，暖琥珀色街灯开始柔亮，柔和的逆光光束与克制的太阳/高光 Bloom 辉光，细微胶片颗粒。\n\n严格保留原有构图、几何模型、相机机位与材质本身特征。仅修改光照、天气与后期调色。",
+        "ja": "地平線直上6.5°の極低仰角から差す強烈な朱オレンジの夕陽逆光（#FF6F3D）と、くすんだ紫の環境光（#9F8DB9）、深いプラム寄りのシャドウティント（#261537）。\n\n濡れた路面に伸びる溶けた金色のような鏡面反射、遠景を包むコーラルピンクの夕霞（#D27F72）、灯り始めた暖色ランタン、柔らかなライトシャフトと太陽周辺のブルーム、微細なフィルムグレイン。\n\n元の構図・ジオメトリ・カメラ位置・マテリアルの質感定義は一切維持し、ライティング・天候・カラーグレーディングのみを変更する。",
+        "ko": "정면 수평선 바로 위 6.5° 극저고도에서 강렬하게 비추는 주홍빛 석양 역광(#FF6F3D), 차분한 바이올렛 하늘 환경광(#9F8DB9), 짙은 플럼빛 암부 틴트(#261537).\n\n젖은 표면에 길게 타오르는 황금빛 반사광, 원경 실루엣을 감싸는 산호빛 석양 안개(#D27F72), 은은하게 켜지기 시작하는 따뜻한 실용 등불, 섬세한 빛줄기와 부드러운 블룸, 미세한 필름 그레인.\n\n원본 구도, 지오메트리, 카메라 위치, 머티리얼 정체성은 그대로 유지하고 라이팅, 날씨, 컬러 그레이딩만 변경한다."
+      }
+    }
+  },
+  {
+    "index": 4,
+    "slug": "blue-hour",
+    "nameEn": "Blue Hour",
+    "nameZh": "蓝调时刻",
+    "disclaimer": "Original showcase frames are real-time procedural WebGL 2 / Three.js renders, not AI-generated images. These prompts are curated generative and coding references derived from the measured Three.js parameters.",
+    "measuredParams": {
+      "sunColor": "#988EEB",
+      "sunAzimuthDeg": -36,
+      "sunElevationDeg": 9,
+      "sunIntensity": 0.54,
+      "ambientColor": "#839DFF",
+      "groundColor": "#AC83B3",
+      "ambientIntensity": 1.13,
+      "fogColor": "#7F93D1",
+      "fogDensity": 0.034,
+      "exposure": 0.9,
+      "bloomStrength": 0.43,
+      "skyZenith": "#203B91",
+      "skyHorizon": "#F09293",
+      "skyLuminance": 0.69,
+      "cloudCover": 0.29,
+      "discLight": 0,
+      "lampIntensity": 0.84,
+      "neon": 0.12,
+      "rain": 0,
+      "snow": 0,
+      "moon": 0,
+      "lightShafts": 0,
+      "saturation": 1.11,
+      "shadowTint": "#171F47",
+      "lampColor": "#FFB662",
+      "filmGrain": 0.034
+    },
+    "prompts": {
+      "image": {
+        "en": "Poetic blue-hour twilight street lighting. Deep cobalt-blue upper sky (#203B91) melting into a muted dusty-rose horizon (#F09293), with very soft lavender residual directional light (#988EEB) and dominant periwinkle-blue ambient illumination (#839DFF). Warm amber streetlamps and glowing shop windows (#FFB662) cutting cozy pools of warm light across cool twilight puddles, subtle hints of neon awakening, soft blue-violet atmospheric fog (#7F93D1), velvety midnight-indigo shadows (#171F47), smooth 0.43 bloom.",
+        "zh": "诗意沉静的蓝调时刻街景光照。天顶深钴蓝（#203B91）向地平线渐变出淡淡玫瑰粉余晖（#F09293），极弱的薰衣草紫残余直射光（#988EEB）配合主导画面的长春花蓝环境光（#839DFF），暗部沉入丝绒靛蓝（#171F47）。街边暖琥珀路灯与室内橱窗灯光（#FFB662）亮起，在冷蓝水洼里拉出温暖对比倒影，招牌微泛初亮霓虹，0.034 暮蓝薄雾与柔和 0.43 辉光。",
+        "ja": "情緒あふれるブルーアワーの街並みライティング。深いコバルトブルーの天頂（#203B91）からくすんだローズピンクの地平線（#F09293）へ移ろう空、ごく弱いラベンダーの残光（#988EEB）と全体を包む青紫の環境光（#839DFF）。温かな琥珀色の街灯と店内の明かり（#FFB662）が青い水たまりに映え、わずかにネオンが灯り始める。滑らかな青紫の夕霧（#7F93D1）とインディゴの暗部（#171F47）、柔らかな0.43ブルーム。",
+        "ko": "서정적인 블루 아워 황혼 거리 라이팅. 짙은 코발트블루 하늘 천정(#203B91)이 차분한 로즈핑크 수평선(#F09293)으로 녹아들고, 아주 약한 라벤더 잔광(#988EEB)과 전체를 지배하는 푸른빛 환경광(#839DFF)이 감돈다. 따뜻한 호박색 가로등과 상점 창문 불빛(#FFB662)이 푸른 물웅덩이에 대비를 이루며, 살짝 깨어나는 네온, 부드러운 청보라 안개(#7F93D1), 짙은 인디고 그림자(#171F47), 매끄러운 0.43 블룸."
+      },
+      "coding": {
+        "en": "Reproduce the \"Blue Hour\" lighting preset in my Three.js WebGL scene without altering existing geometry, materials, or camera framing.\n\nExact Measured Parameters (from LUMIO-Lighting JSON):\n- Key DirectionalLight: color #988EEB, intensity 0.54, azimuth -36 deg (from -Z toward +X), elevation 9 deg; direction = (sin(az)*cos(el), sin(el), -cos(az)*cos(el)); shadow radius scaled by cloudCover 0.29.\n- HemisphereLight: skyColor #839DFF, groundColor #AC83B3, intensity 1.13.\n- Exponential Fog: new THREE.FogExp2('#7F93D1', 0.034).\n- Sky Dome Gradient: zenith #203B91, horizon #F09293, skyLuminance 0.69, cloudCover 0.29, solar discLight 0.\n- Renderer & Post-Processing: THREE.ACESFilmicToneMapping, SRGBColorSpace, toneMappingExposure = 0.9; multi-mip HDR bloom strength = 0.43 (threshold ~0.85); color grading saturation = 1.11, shadowTint = #171F47 applied to low-luminance shadows, subtle filmGrain = 0.034.\n- Practicals & Atmosphere: neon emissive accents at weight 0.12 (cyan #5EFFF9 / magenta #FF3675); warm practical point lights (#FFB662) at intensity scale 0.84.\n\nImplementation Notes: Keep shadow bias around -0.00016 and normalBias around 0.014 with PCFShadowMap. Apply exposure and ACES tone mapping before final saturation/shadow-tint grading so highlights roll off smoothly.",
+        "zh": "请在我的 Three.js WebGL 场景中复现「蓝调时刻（Blue Hour）」光照预设，不要改动现有模型、材质和相机构图。\n\n实测核心数值（来自 LUMIO-Lighting JSON）：\n- 主方向光 DirectionalLight：颜色 #988EEB，强度 0.54，方位角 -36°（由 -Z 向 +X），仰角 9°；方向向量 (sin(az)*cos(el), sin(el), -cos(az)*cos(el))；阴影柔和半径按 cloudCover=0.29 放大。\n- 半球环境光 HemisphereLight：天光色 #839DFF，地反光色 #AC83B3，强度 1.13。\n- 指数雾：new THREE.FogExp2('#7F93D1', 0.034)。\n- 天空渐变：天顶 #203B91，地平线 #F09293，天空亮度 0.69，云量 0.29，太阳圆盘光 0。\n- 渲染与后期：THREE.ACESFilmicToneMapping + SRGBColorSpace，toneMappingExposure = 0.9；多级 HDR Bloom 强度 = 0.43（高亮阈值约 0.85）；后处理饱和度 1.11，暗部偏色 shadowTint = #171F47，胶片颗粒 0.034。\n- 实景光源与天气：lampIntensity=0.84（#FFB662），neon=0.12，rain=0，snow=0，moon=0，lightShafts=0。\n\n实现建议：PCFShadowMap 搭配 shadow.bias=-0.00016、normalBias=0.014；先做 HDR Bloom 与 ACES 色调映射，最后叠加饱和度、暗部偏色与颗粒。",
+        "ja": "既存のジオメトリ・マテリアル・カメラ構図を変更せず、Three.js WebGLシーンに「ブルーアワー（Blue Hour）」プリセットを再現してください。\n\n実測パラメータ（LUMIO-Lighting JSON準拠）：\n- DirectionalLight：色 #988EEB、強度 0.54、方位角 -36°（-Zから+X方向）、仰角 9°。方向ベクトル (sin(az)*cos(el), sin(el), -cos(az)*cos(el))、cloudCover=0.29 に応じて影の柔らかさを調整。\n- HemisphereLight：空色 #839DFF、地面色 #AC83B3、強度 1.13。\n- 指数フォグ：new THREE.FogExp2('#7F93D1', 0.034)。\n- スカイグラデーション：天頂 #203B91、地平線 #F09293、輝度 0.69、雲量 0.29、太陽ディスク光 0。\n- トーンマッピング＆ポストプロセス：THREE.ACESFilmicToneMapping / SRGBColorSpace、toneMappingExposure = 0.9、多段HDRブルーム強度 0.43（閾値 約0.85）、彩度 1.11、暗部ティント #171F47、フィルムグレイン 0.034。\n- 補助灯・天候：lampIntensity=0.84（#FFB662）、neon=0.12、rain=0、snow=0、moon=0、lightShafts=0。\n\n実装メモ：PCFShadowMap に bias=-0.00016 / normalBias=0.014 を設定し、Bloom＋ACES適用後に彩度・シャドウティント・グレインを掛けること。",
+        "ko": "기존 지오메트리·머티리얼·카메라 구도를 유지한 채 Three.js WebGL 씬에 \"블루 아워(Blue Hour)\" 라이팅 프리셋을 재현해 주세요.\n\n실측 파라미터 (LUMIO-Lighting JSON 기준):\n- DirectionalLight: 색상 #988EEB, 강도 0.54, 방위각 -36° (-Z에서 +X 방향), 고도 9°. 방향 벡터 (sin(az)*cos(el), sin(el), -cos(az)*cos(el)), cloudCover=0.29에 비례해 그림자 반경 조절.\n- HemisphereLight: 하늘색 #839DFF, 지면색 #AC83B3, 강도 1.13.\n- 지수 안개: new THREE.FogExp2('#7F93D1', 0.034).\n- 스카이 돔: 천정 #203B91, 수평선 #F09293, 휘도 0.69, 구름량 0.29, 태양 디스크 0.\n- 렌더러 및 포스트프로세싱: THREE.ACESFilmicToneMapping, SRGBColorSpace, toneMappingExposure = 0.9, 다단 HDR 블룸 강도 0.43 (임계값 ~0.85), 채도 1.11, 암부 틴트 #171F47, 필름 그레인 0.034.\n- 실용 광원 및 날씨: lampIntensity=0.84 (#FFB662), neon=0.12, rain=0, snow=0, moon=0, lightShafts=0.\n\n구현 팁: PCFShadowMap에 bias=-0.00016, normalBias=0.014를 적용하고, HDR 블룸과 ACES 톤매핑 이후에 채도·암부 틴트·그레인 그레이딩을 적용하세요."
+      },
+      "lightingOnly": {
+        "en": "Post-sunset blue-hour illumination with a deep cobalt upper sky (#203B91) fading into a subtle dusty-rose horizon (#F09293), cool periwinkle-blue ambient skylight (#839DFF), and soft indigo-navy shadow tint (#171F47).\n\nVery faint residual directional skylight paired with warm amber practical streetlamps and glowing interior windows (#FFB662) creating inviting warm-vs-cool contrast on damp surfaces, velvety twilight haze (#7F93D1), gentle bloom around practical lights, and restrained film grain.\n\nPreserve the original composition, geometry, camera position, and material identities. Modify only lighting, weather, and color grading.",
+        "zh": "日落后的蓝调时刻照明：深钴蓝天顶（#203B91）过渡到地平线淡淡玫瑰粉余晖（#F09293），以清冷蓝紫环境天光（#839DFF）和靛蓝暗部偏色（#171F47）为主基调。\n\n微弱残余天光配合点亮的暖琥珀街灯与橱窗灯光（#FFB662），在湿润地面形成克制的冷暖反差，丝绒感暮蓝雾气（#7F93D1）包裹远景，光源边缘柔和泛光与细微胶片颗粒。\n\n严格保留原有构图、几何模型、相机机位与材质本身特征。仅修改光照、天气与后期调色。",
+        "ja": "日没後のブルーアワー照明。深いコバルトの天頂（#203B91）から淡いローズの地平線（#F09293）へ繋がる空、冷たい青紫の環境光（#839DFF）とインディゴの暗部ティント（#171F47）。\n\nわずかな残光と温かな琥珀色の街灯・窓明かり（#FFB662）が濡れた路面に心地よい寒暖コントラストを生み、ベルベットのような夕霧（#7F93D1）、光源周りの柔らかなブルームと控えめなフィルムグレイン。\n\n元の構図・ジオメトリ・カメラ位置・マテリアルの質感定義は一切維持し、ライティング・天候・カラーグレーディングのみを変更する。",
+        "ko": "해 질 녘 직후의 블루 아워 조명. 짙은 코발트블루 천정(#203B91)에서 은은한 로즈빛 수평선(#F09293)으로 이어지는 하늘, 차가운 청보라 환경광(#839DFF), 짙은 인디고 암부 틴트(#171F47).\n\n희미한 잔광과 따뜻하게 켜진 호박색 가로등·실내 창문 불빛(#FFB662)이 젖은 표면에 선명한 한난 대비를 만들고, 부드러운 황혼 안개(#7F93D1), 광원 주변의 은은한 블룸과 절제된 필름 그레인.\n\n원본 구도, 지오메트리, 카메라 위치, 머티리얼 정체성은 그대로 유지하고 라이팅, 날씨, 컬러 그레이딩만 변경한다."
+      }
+    }
+  },
+  {
+    "index": 5,
+    "slug": "neon-rain",
+    "nameEn": "Neon Rain",
+    "nameZh": "雨夜霓虹",
+    "disclaimer": "Original showcase frames are real-time procedural WebGL 2 / Three.js renders, not AI-generated images. These prompts are curated generative and coding references derived from the measured Three.js parameters.",
+    "measuredParams": {
+      "sunColor": "#78CBFF",
+      "sunAzimuthDeg": -48,
+      "sunElevationDeg": 38,
+      "sunIntensity": 0.84,
+      "ambientColor": "#4278B5",
+      "groundColor": "#685BA4",
+      "ambientIntensity": 0.72,
+      "fogColor": "#28567B",
+      "fogDensity": 0.049,
+      "exposure": 0.94,
+      "bloomStrength": 0.69,
+      "skyZenith": "#06102C",
+      "skyHorizon": "#22537A",
+      "skyLuminance": 0.44,
+      "cloudCover": 0.72,
+      "discLight": 0,
+      "lampIntensity": 0.64,
+      "neon": 1,
+      "rain": 1,
+      "snow": 0,
+      "moon": 0,
+      "lightShafts": 0.013,
+      "saturation": 1.21,
+      "shadowTint": "#071631",
+      "lampColor": "#FFB662",
+      "filmGrain": 0.034
+    },
+    "prompts": {
+      "image": {
+        "en": "Cinematic cyberpunk rainy-night street lighting. Deep midnight-navy overcast sky (#06102C to #22537A), cool cyan-blue directional moon/skylight (#78CBFF) at 38 degrees, and dark steel-blue ambient fill (#4278B5) with deep indigo shadow tint (#071631). Vivid glowing magenta-pink and electric-cyan neon signs blazing through falling rain streaks, rich wet cobblestone puddles mirroring colorful neon ripples, dense teal-blue rainy night fog (#28567B, density 0.049), lush controlled HDR bloom (0.69) around emissive fixtures, heightened color saturation, fine 35mm grain.",
+        "zh": "电影感雨夜霓虹街景光照。深海军蓝厚云夜空（#06102C 至 #22537A），38 度冷青蓝高空微光（#78CBFF）配合深钢蓝环境漫反射（#4278B5），暗部沉入深邃但仍有细节的夜靛蓝（#071631）。高饱和玫红与电光青霓虹灯牌穿透斜雨丝点亮街道，湿石板积水倒映破碎的彩色霓虹波纹，浓重青蓝雨夜雾气（#28567B，密度 0.049），自发光边缘强烈的 0.69 级受控 Bloom 辉光与细微胶片颗粒。",
+        "ja": "シネマティックな雨夜のネオンライティング。深いネイビーブルーの雨雲の夜空（#06102C〜#22537A）、冷たいシアンの方向光（#78CBFF）と深い青の環境光（#4278B5）、潰れずに読める濃紺の暗部（#071631）。降りしきる雨粒の中に鮮やかなマゼンタとシアンのネオン看板が輝き、濡れた石畳の水たまりに色光が揺らめく。濃い青緑の雨霧（#28567B、密度0.049）、発光部周りの豊かなブルーム（0.69）、高めの彩度と控えめなフィルムグレイン。",
+        "ko": "시네마틱한 비 내리는 밤의 네온 라이팅. 짙은 네이비블루 구름 밤하늘(#06102C~#22537A), 38도 각도의 차가운 시안 방향광(#78CBFF), 어두운 강철빛 블루 환경광(#4278B5)과 디테일이 살아 있는 짙은 남색 그림자(#071631). 빗줄기 사이로 강렬한 마젠타와 시안 네온 사인이 빛나고 젖은 돌바닥 물웅덩이에 화려한 색광이 반사된다. 짙은 청록 밤안개(#28567B, 밀도 0.049), 발광체 주변의 제어된 0.69 블룸, 높은 채도와 미세한 필름 그레인."
+      },
+      "coding": {
+        "en": "Reproduce the \"Neon Rain\" lighting preset in my Three.js WebGL scene without altering existing geometry, materials, or camera framing.\n\nExact Measured Parameters (from LUMIO-Lighting JSON):\n- Key DirectionalLight: color #78CBFF, intensity 0.84, azimuth -48 deg (from -Z toward +X), elevation 38 deg; direction = (sin(az)*cos(el), sin(el), -cos(az)*cos(el)); shadow radius scaled by cloudCover 0.72.\n- HemisphereLight: skyColor #4278B5, groundColor #685BA4, intensity 0.72.\n- Exponential Fog: new THREE.FogExp2('#28567B', 0.049).\n- Sky Dome Gradient: zenith #06102C, horizon #22537A, skyLuminance 0.44, cloudCover 0.72, solar discLight 0.\n- Renderer & Post-Processing: THREE.ACESFilmicToneMapping, SRGBColorSpace, toneMappingExposure = 0.94; multi-mip HDR bloom strength = 0.69 (threshold ~0.85); color grading saturation = 1.21, shadowTint = #071631 applied to low-luminance shadows, subtle filmGrain = 0.034.\n- Practicals & Atmosphere: falling rain streaks + glossy wet surface reflections; neon emissive accents at weight 1 (cyan #5EFFF9 / magenta #FF3675); warm practical point lights (#FFB662) at intensity scale 0.64; subtle screen-space/shadow-map volumetric light shafts (gain 0.013).\n\nImplementation Notes: Keep shadow bias around -0.00016 and normalBias around 0.014 with PCFShadowMap. Apply exposure and ACES tone mapping before final saturation/shadow-tint grading so highlights roll off smoothly.",
+        "zh": "请在我的 Three.js WebGL 场景中复现「雨夜霓虹（Neon Rain）」光照预设，不要改动现有模型、材质和相机构图。\n\n实测核心数值（来自 LUMIO-Lighting JSON）：\n- 主方向光 DirectionalLight：颜色 #78CBFF，强度 0.84，方位角 -48°（由 -Z 向 +X），仰角 38°；方向向量 (sin(az)*cos(el), sin(el), -cos(az)*cos(el))；阴影柔和半径按 cloudCover=0.72 放大。\n- 半球环境光 HemisphereLight：天光色 #4278B5，地反光色 #685BA4，强度 0.72。\n- 指数雾：new THREE.FogExp2('#28567B', 0.049)。\n- 天空渐变：天顶 #06102C，地平线 #22537A，天空亮度 0.44，云量 0.72，太阳圆盘光 0。\n- 渲染与后期：THREE.ACESFilmicToneMapping + SRGBColorSpace，toneMappingExposure = 0.94；多级 HDR Bloom 强度 = 0.69（高亮阈值约 0.85）；后处理饱和度 1.21，暗部偏色 shadowTint = #071631，胶片颗粒 0.034。\n- 实景光源与天气：lampIntensity=0.64（#FFB662），neon=1，rain=1，snow=0，moon=0，lightShafts=0.013。\n\n实现建议：PCFShadowMap 搭配 shadow.bias=-0.00016、normalBias=0.014；先做 HDR Bloom 与 ACES 色调映射，最后叠加饱和度、暗部偏色与颗粒。",
+        "ja": "既存のジオメトリ・マテリアル・カメラ構図を変更せず、Three.js WebGLシーンに「雨夜のネオン（Neon Rain）」プリセットを再現してください。\n\n実測パラメータ（LUMIO-Lighting JSON準拠）：\n- DirectionalLight：色 #78CBFF、強度 0.84、方位角 -48°（-Zから+X方向）、仰角 38°。方向ベクトル (sin(az)*cos(el), sin(el), -cos(az)*cos(el))、cloudCover=0.72 に応じて影の柔らかさを調整。\n- HemisphereLight：空色 #4278B5、地面色 #685BA4、強度 0.72。\n- 指数フォグ：new THREE.FogExp2('#28567B', 0.049)。\n- スカイグラデーション：天頂 #06102C、地平線 #22537A、輝度 0.44、雲量 0.72、太陽ディスク光 0。\n- トーンマッピング＆ポストプロセス：THREE.ACESFilmicToneMapping / SRGBColorSpace、toneMappingExposure = 0.94、多段HDRブルーム強度 0.69（閾値 約0.85）、彩度 1.21、暗部ティント #071631、フィルムグレイン 0.034。\n- 補助灯・天候：lampIntensity=0.64（#FFB662）、neon=1、rain=1、snow=0、moon=0、lightShafts=0.013。\n\n実装メモ：PCFShadowMap に bias=-0.00016 / normalBias=0.014 を設定し、Bloom＋ACES適用後に彩度・シャドウティント・グレインを掛けること。",
+        "ko": "기존 지오메트리·머티리얼·카메라 구도를 유지한 채 Three.js WebGL 씬에 \"비 내리는 네온(Neon Rain)\" 라이팅 프리셋을 재현해 주세요.\n\n실측 파라미터 (LUMIO-Lighting JSON 기준):\n- DirectionalLight: 색상 #78CBFF, 강도 0.84, 방위각 -48° (-Z에서 +X 방향), 고도 38°. 방향 벡터 (sin(az)*cos(el), sin(el), -cos(az)*cos(el)), cloudCover=0.72에 비례해 그림자 반경 조절.\n- HemisphereLight: 하늘색 #4278B5, 지면색 #685BA4, 강도 0.72.\n- 지수 안개: new THREE.FogExp2('#28567B', 0.049).\n- 스카이 돔: 천정 #06102C, 수평선 #22537A, 휘도 0.44, 구름량 0.72, 태양 디스크 0.\n- 렌더러 및 포스트프로세싱: THREE.ACESFilmicToneMapping, SRGBColorSpace, toneMappingExposure = 0.94, 다단 HDR 블룸 강도 0.69 (임계값 ~0.85), 채도 1.21, 암부 틴트 #071631, 필름 그레인 0.034.\n- 실용 광원 및 날씨: lampIntensity=0.64 (#FFB662), neon=1, rain=1, snow=0, moon=0, lightShafts=0.013.\n\n구현 팁: PCFShadowMap에 bias=-0.00016, normalBias=0.014를 적용하고, HDR 블룸과 ACES 톤매핑 이후에 채도·암부 틴트·그레인 그레이딩을 적용하세요."
+      },
+      "lightingOnly": {
+        "en": "Cinematic rainy-night lighting with deep navy-blue ambient illumination, cool cyan directional light, and contrasting magenta neon accents.\n\nWet surfaces reflecting nearby practical lights, soft atmospheric fog, subtle volumetric scattering, controlled bloom around emissive elements, deep yet readable shadows, and restrained film grain.\n\nPreserve the original composition, geometry, camera position, and material identities. Modify only lighting, weather, and color grading.",
+        "zh": "电影感雨夜照明：深海军蓝环境光（#4278B5）、冷青色方向光（#78CBFF），搭配对比鲜明的玫红与青色霓虹点缀。\n\n湿润表面清晰倒映邻近实景光源，浓润大气雨雾（#28567B）与细腻体积散射，自发光物体周围带克制的 0.69 级 Bloom 辉光，深沉但可辨识细节的暗部与轻微胶片颗粒。\n\n严格保留原有构图、几何模型、相机机位与材质本身特征。仅修改光照、天气与后期调色。",
+        "ja": "深いネイビーブルーの環境光（#4278B5）、冷たいシアンの方向光（#78CBFF）、対比的なマゼンタ＆シアンのネオンアクセントによるシネマティックな雨夜ライティング。\n\n近接光源を映す濡れた路面反射、柔らかい雨夜の大気フォグ（#28567B）と繊細なボリュメトリック散乱、発光要素の周囲に広がる制御されたブルーム、深くも視認性のある影、控えめなフィルムグレイン。\n\n元の構図・ジオメトリ・カメラ位置・マテリアルの質感定義は一切維持し、ライティング・天候・カラーグレーディングのみを変更する。",
+        "ko": "깊은 네이비블루 환경광(#4278B5), 차가운 시안 방향광(#78CBFF), 대비되는 마젠타·시안 네온 포인트가 어우러진 시네마틱 우천 야간 라이팅.\n\n주변 실용 광원을 비추는 젖은 표면 반사, 부드러운 대기 안개(#28567B)와 은은한 볼류메트릭 산란, 발광체 주변의 제어된 블룸, 깊지만 식별 가능한 그림자, 절제된 필름 그레인.\n\n원본 구도, 지오메트리, 카메라 위치, 머티리얼 정체성은 그대로 유지하고 라이팅, 날씨, 컬러 그레이딩만 변경한다."
+      }
+    }
+  },
+  {
+    "index": 6,
+    "slug": "winter-overcast",
+    "nameEn": "Winter Overcast",
+    "nameZh": "雪天阴天",
+    "disclaimer": "Original showcase frames are real-time procedural WebGL 2 / Three.js renders, not AI-generated images. These prompts are curated generative and coding references derived from the measured Three.js parameters.",
+    "measuredParams": {
+      "sunColor": "#E2EAFF",
+      "sunAzimuthDeg": 58,
+      "sunElevationDeg": 32,
+      "sunIntensity": 0.66,
+      "ambientColor": "#D3E1F2",
+      "groundColor": "#D0D5DB",
+      "ambientIntensity": 2.22,
+      "fogColor": "#C6D4E0",
+      "fogDensity": 0.037,
+      "exposure": 0.98,
+      "bloomStrength": 0.19,
+      "skyZenith": "#99AFC5",
+      "skyHorizon": "#E3E9EE",
+      "skyLuminance": 0.91,
+      "cloudCover": 0.96,
+      "discLight": 0,
+      "lampIntensity": 0.37,
+      "neon": 0,
+      "rain": 0,
+      "snow": 1,
+      "moon": 0,
+      "lightShafts": 0.008,
+      "saturation": 0.69,
+      "shadowTint": "#263340",
+      "lampColor": "#FFB662",
+      "filmGrain": 0.034
+    },
+    "prompts": {
+      "image": {
+        "en": "Soft overcast winter snowfall lighting. Heavy pale slate-grey cloud cover diffusing weak cool directional skylight (#E2EAFF) into ultra-soft shadowless ambient illumination (#D3E1F2 sky with bright snow-grey ground bounce #D0D5DB). Muted low-saturation cold palette (0.69 saturation), drifting fine snowflakes, pale cool silver-blue winter fog (#C6D4E0) softening distant roofs and bay, gentle warm amber shop lamps (#FFB662) offering subtle cozy contrast, low bloom (0.19), soft slate shadows (#263340).",
+        "zh": "柔和清冷的冬日阴天落雪光照。厚重浅灰云层（0.96 云量）将冷白方向光（#E2EAFF）打散为极柔漫射光，高强度全向冷灰蓝环境光（#D3E1F2）与雪地漫反射（#D0D5DB）让阴影极浅极柔。整体克制低饱和冷色调（饱和度 0.69），空中飘落细雪，浅银灰冬雾（#C6D4E0）柔化远景，微弱暖黄橱窗灯火提供点睛暖意，低 Bloom（0.19），柔和石板灰暗部（#263340）。",
+        "ja": "柔らかく冷たい雪の曇天ライティング。厚い灰色の雲が冷白の方向光（#E2EAFF）を完全に拡散させ、強い全方向環境光（#D3E1F2）と雪面の地面バウンス（#D0D5DB）で影の輪郭をほぼ溶かす。低彩度（0.69）の冷たい色調、舞い落ちる細雪、淡い銀灰の冬霧（#C6D4E0）、控えめに灯る温かな室内灯（#FFB662）、低いブルーム（0.19）とスレートグレーの暗部（#263340）。",
+        "ko": "부드럽고 서늘한 겨울 흐린 날 눈 내리는 라이팅. 두꺼운 회색 구름이 차가운 직사광(#E2EAFF)을 완전히 확산시켜 강한 전방위 환경광(#D3E1F2)과 눈바닥 반사광(#D0D5DB)으로 그림자를 극도로 부드럽게 만든다. 저채도(0.69) 차가운 팔레트, 흩날리는 가랑눈, 옅은 은회색 겨울 안개(#C6D4E0), 은은한 온기를 더하는 실내 조명(#FFB662), 낮은 블룸(0.19), 슬레이트 톤 암부(#263340)."
+      },
+      "coding": {
+        "en": "Reproduce the \"Winter Overcast\" lighting preset in my Three.js WebGL scene without altering existing geometry, materials, or camera framing.\n\nExact Measured Parameters (from LUMIO-Lighting JSON):\n- Key DirectionalLight: color #E2EAFF, intensity 0.66, azimuth 58 deg (from -Z toward +X), elevation 32 deg; direction = (sin(az)*cos(el), sin(el), -cos(az)*cos(el)); shadow radius scaled by cloudCover 0.96.\n- HemisphereLight: skyColor #D3E1F2, groundColor #D0D5DB, intensity 2.22.\n- Exponential Fog: new THREE.FogExp2('#C6D4E0', 0.037).\n- Sky Dome Gradient: zenith #99AFC5, horizon #E3E9EE, skyLuminance 0.91, cloudCover 0.96, solar discLight 0.\n- Renderer & Post-Processing: THREE.ACESFilmicToneMapping, SRGBColorSpace, toneMappingExposure = 0.98; multi-mip HDR bloom strength = 0.19 (threshold ~0.85); color grading saturation = 0.69, shadowTint = #263340 applied to low-luminance shadows, subtle filmGrain = 0.034.\n- Practicals & Atmosphere: drifting snowfall particles; warm practical point lights (#FFB662) at intensity scale 0.37; subtle screen-space/shadow-map volumetric light shafts (gain 0.008).\n\nImplementation Notes: Keep shadow bias around -0.00016 and normalBias around 0.014 with PCFShadowMap. Apply exposure and ACES tone mapping before final saturation/shadow-tint grading so highlights roll off smoothly.",
+        "zh": "请在我的 Three.js WebGL 场景中复现「雪天阴天（Winter Overcast）」光照预设，不要改动现有模型、材质和相机构图。\n\n实测核心数值（来自 LUMIO-Lighting JSON）：\n- 主方向光 DirectionalLight：颜色 #E2EAFF，强度 0.66，方位角 58°（由 -Z 向 +X），仰角 32°；方向向量 (sin(az)*cos(el), sin(el), -cos(az)*cos(el))；阴影柔和半径按 cloudCover=0.96 放大。\n- 半球环境光 HemisphereLight：天光色 #D3E1F2，地反光色 #D0D5DB，强度 2.22。\n- 指数雾：new THREE.FogExp2('#C6D4E0', 0.037)。\n- 天空渐变：天顶 #99AFC5，地平线 #E3E9EE，天空亮度 0.91，云量 0.96，太阳圆盘光 0。\n- 渲染与后期：THREE.ACESFilmicToneMapping + SRGBColorSpace，toneMappingExposure = 0.98；多级 HDR Bloom 强度 = 0.19（高亮阈值约 0.85）；后处理饱和度 0.69，暗部偏色 shadowTint = #263340，胶片颗粒 0.034。\n- 实景光源与天气：lampIntensity=0.37（#FFB662），neon=0，rain=0，snow=1，moon=0，lightShafts=0.008。\n\n实现建议：PCFShadowMap 搭配 shadow.bias=-0.00016、normalBias=0.014；先做 HDR Bloom 与 ACES 色调映射，最后叠加饱和度、暗部偏色与颗粒。",
+        "ja": "既存のジオメトリ・マテリアル・カメラ構図を変更せず、Three.js WebGLシーンに「雪の曇天（Winter Overcast）」プリセットを再現してください。\n\n実測パラメータ（LUMIO-Lighting JSON準拠）：\n- DirectionalLight：色 #E2EAFF、強度 0.66、方位角 58°（-Zから+X方向）、仰角 32°。方向ベクトル (sin(az)*cos(el), sin(el), -cos(az)*cos(el))、cloudCover=0.96 に応じて影の柔らかさを調整。\n- HemisphereLight：空色 #D3E1F2、地面色 #D0D5DB、強度 2.22。\n- 指数フォグ：new THREE.FogExp2('#C6D4E0', 0.037)。\n- スカイグラデーション：天頂 #99AFC5、地平線 #E3E9EE、輝度 0.91、雲量 0.96、太陽ディスク光 0。\n- トーンマッピング＆ポストプロセス：THREE.ACESFilmicToneMapping / SRGBColorSpace、toneMappingExposure = 0.98、多段HDRブルーム強度 0.19（閾値 約0.85）、彩度 0.69、暗部ティント #263340、フィルムグレイン 0.034。\n- 補助灯・天候：lampIntensity=0.37（#FFB662）、neon=0、rain=0、snow=1、moon=0、lightShafts=0.008。\n\n実装メモ：PCFShadowMap に bias=-0.00016 / normalBias=0.014 を設定し、Bloom＋ACES適用後に彩度・シャドウティント・グレインを掛けること。",
+        "ko": "기존 지오메트리·머티리얼·카메라 구도를 유지한 채 Three.js WebGL 씬에 \"눈 내리는 흐린 날(Winter Overcast)\" 라이팅 프리셋을 재현해 주세요.\n\n실측 파라미터 (LUMIO-Lighting JSON 기준):\n- DirectionalLight: 색상 #E2EAFF, 강도 0.66, 방위각 58° (-Z에서 +X 방향), 고도 32°. 방향 벡터 (sin(az)*cos(el), sin(el), -cos(az)*cos(el)), cloudCover=0.96에 비례해 그림자 반경 조절.\n- HemisphereLight: 하늘색 #D3E1F2, 지면색 #D0D5DB, 강도 2.22.\n- 지수 안개: new THREE.FogExp2('#C6D4E0', 0.037).\n- 스카이 돔: 천정 #99AFC5, 수평선 #E3E9EE, 휘도 0.91, 구름량 0.96, 태양 디스크 0.\n- 렌더러 및 포스트프로세싱: THREE.ACESFilmicToneMapping, SRGBColorSpace, toneMappingExposure = 0.98, 다단 HDR 블룸 강도 0.19 (임계값 ~0.85), 채도 0.69, 암부 틴트 #263340, 필름 그레인 0.034.\n- 실용 광원 및 날씨: lampIntensity=0.37 (#FFB662), neon=0, rain=0, snow=1, moon=0, lightShafts=0.008.\n\n구현 팁: PCFShadowMap에 bias=-0.00016, normalBias=0.014를 적용하고, HDR 블룸과 ACES 톤매핑 이후에 채도·암부 틴트·그레인 그레이딩을 적용하세요."
+      },
+      "lightingOnly": {
+        "en": "Heavily overcast winter daylight with dense pale grey-blue cloud diffusion, minimal direct shadows, and bright soft omnidirectional ambient light (#D3E1F2) bounced upward by cool snow-toned ground fill (#D0D5DB).\n\nFalling light snow, desaturated wintry color grading (low saturation), cool silver-grey atmospheric mist (#C6D4E0), soft muted warm interior lights creating subtle focal warmth, low bloom, soft slate shadow tint (#263340), and subtle film grain.\n\nPreserve the original composition, geometry, camera position, and material identities. Modify only lighting, weather, and color grading.",
+        "zh": "厚云覆盖的阴天冬日漫射照明：极弱直射光与几乎消融的柔和阴影，配合高亮度冷灰蓝环境天光（#D3E1F2）与雪面漫反射地光（#D0D5DB）。\n\n细雪飘落，低饱和冷冽冬日调色，浅银灰雾气（#C6D4E0）柔化远景，屋檐与室内保留克制微弱的暖光点缀，低 Bloom、石板灰暗部偏色（#263340）与细微胶片颗粒。\n\n严格保留原有构图、几何模型、相机机位与材质本身特征。仅修改光照、天气与后期调色。",
+        "ja": "厚い雲に覆われた冬の拡散光ライティング。直射影をほとんど消す柔らかく明るい冷灰ブルーの環境光（#D3E1F2）と雪の地面反射（#D0D5DB）。\n\n静かに降る細雪、彩度を抑えた寒冷トーン、淡い銀灰の冬霧（#C6D4E0）、わずかな温もりを添える控えめな室内灯、低いブルーム、スレート系の暗部ティント（#263340）と微細なフィルムグレイン。\n\n元の構図・ジオメトリ・カメラ位置・マテリアルの質感定義は一切維持し、ライティング・天候・カラーグレーディングのみを変更する。",
+        "ko": "두꺼운 구름이 드리운 겨울 흐린 날 확산 조명. 직접 그림자를 최소화하고 밝고 부드러운 냉회색 환경광(#D3E1F2)과 눈 반사 지면광(#D0D5DB)이 장면을 채운다.\n\n가볍게 내리는 눈, 채도를 낮춘 차가운 겨울 컬러 그레이딩, 옅은 은회색 안개(#C6D4E0), 은은한 온기를 주는 소량의 실내등, 낮은 블룸, 슬레이트 암부 틴트(#263340)와 미세한 필름 그레인.\n\n원본 구도, 지오메트리, 카메라 위치, 머티리얼 정체성은 그대로 유지하고 라이팅, 날씨, 컬러 그레이딩만 변경한다."
+      }
+    }
+  },
+  {
+    "index": 7,
+    "slug": "desert-sun",
+    "nameEn": "Desert Sun",
+    "nameZh": "沙漠烈日",
+    "disclaimer": "Original showcase frames are real-time procedural WebGL 2 / Three.js renders, not AI-generated images. These prompts are curated generative and coding references derived from the measured Three.js parameters.",
+    "measuredParams": {
+      "sunColor": "#FFE996",
+      "sunAzimuthDeg": 109,
+      "sunElevationDeg": 53,
+      "sunIntensity": 8.6,
+      "ambientColor": "#FFE1AD",
+      "groundColor": "#EFA354",
+      "ambientIntensity": 1.71,
+      "fogColor": "#FFC576",
+      "fogDensity": 0.029,
+      "exposure": 1.04,
+      "bloomStrength": 0.26,
+      "skyZenith": "#308FBA",
+      "skyHorizon": "#FFE4AA",
+      "skyLuminance": 1.32,
+      "cloudCover": 0.1,
+      "discLight": 0,
+      "lampIntensity": 0,
+      "neon": 0,
+      "rain": 0,
+      "snow": 0,
+      "moon": 0,
+      "lightShafts": 0.018,
+      "saturation": 1.09,
+      "shadowTint": "#492815",
+      "lampColor": "#FFB662",
+      "filmGrain": 0.034
+    },
+    "prompts": {
+      "image": {
+        "en": "Blistering high-key desert sunlight over sun-baked stone walls. Intense 53-degree white-gold directional sun (#FFE996, high power) casting sharp high-contrast shadows, paired with luminous warm cream sky ambient (#FFE1AD) and strong roasted-ochre ground bounce (#EFA354). Warm golden sand-dust atmospheric haze (#FFC576, density 0.029) veiling distant hills under a scorching clear sky (cloud cover 0.10), warm umber shadows (#492815), slightly lifted exposure (1.04) gracefully rolled off by ACES filmic tone mapping, crisp sun glint bloom (0.26).",
+        "zh": "炙热暴晒的沙漠烈日强光。53 度高仰角超高强度金白直射太阳（#FFE996）烤亮墙面并切出锐利投影，暖奶油色天空环境光（#FFE1AD）叠加浓郁赭黄地面反弹光（#EFA354），连暗部都透着焦褐暖意（#492815）。近乎无云的干热晴空下弥漫沙金色浮尘雾气（#FFC576，密度 0.029）遮蔽远山，1.04 偏高曝光经 ACES 电影曲线柔顺滚落高光，适度烈日反光 Bloom。",
+        "ja": "石壁を焼き付けるようなハイキーな砂漠の烈日ライティング。仰角53度の強烈な白金色の太陽光（#FFE996）がシャープな影を刻み、明るいクリーム色の空環境光（#FFE1AD）と強い黄土色の地面バウンス（#EFA354）が跳ね返る。雲の少ない晴天に砂金色の塵霞（#FFC576、密度0.029）が遠山を覆い、暗部にも焦げ茶の熱気（#492815）。高めの露出（1.04）をACESトーンマッピングで上品にロールオフ、控えめなブルーム（0.26）。",
+        "ko": "돌벽을 달구는 강렬한 하이키 사막 직사광 라이팅. 53도 고도의 극도로 강한 백금빛 태양(#FFE996)이 날카로운 그림자를 만들고, 따뜻한 크림색 하늘 환경광(#FFE1AD)과 강한 황토색 지면 반사광(#EFA354)이 솟아오른다. 구름 거의 없는 하늘 아래 모래빛 먼지 안개(#FFC576, 밀도 0.029)가 먼 산을 가리고, 그늘에도 따뜻한 번트 엄버 틴트(#492815)가 감돈다. 살짝 높인 노출(1.04)을 ACES 필르믹 톤매핑으로 부드럽게 제어, 절제된 블룸(0.26)."
+      },
+      "coding": {
+        "en": "Reproduce the \"Desert Sun\" lighting preset in my Three.js WebGL scene without altering existing geometry, materials, or camera framing.\n\nExact Measured Parameters (from LUMIO-Lighting JSON):\n- Key DirectionalLight: color #FFE996, intensity 8.6, azimuth 109 deg (from -Z toward +X), elevation 53 deg; direction = (sin(az)*cos(el), sin(el), -cos(az)*cos(el)); shadow radius scaled by cloudCover 0.1.\n- HemisphereLight: skyColor #FFE1AD, groundColor #EFA354, intensity 1.71.\n- Exponential Fog: new THREE.FogExp2('#FFC576', 0.029).\n- Sky Dome Gradient: zenith #308FBA, horizon #FFE4AA, skyLuminance 1.32, cloudCover 0.1, solar discLight 0.\n- Renderer & Post-Processing: THREE.ACESFilmicToneMapping, SRGBColorSpace, toneMappingExposure = 1.04; multi-mip HDR bloom strength = 0.26 (threshold ~0.85); color grading saturation = 1.09, shadowTint = #492815 applied to low-luminance shadows, subtle filmGrain = 0.034.\n- Practicals & Atmosphere: subtle screen-space/shadow-map volumetric light shafts (gain 0.018).\n\nImplementation Notes: Keep shadow bias around -0.00016 and normalBias around 0.014 with PCFShadowMap. Apply exposure and ACES tone mapping before final saturation/shadow-tint grading so highlights roll off smoothly.",
+        "zh": "请在我的 Three.js WebGL 场景中复现「沙漠烈日（Desert Sun）」光照预设，不要改动现有模型、材质和相机构图。\n\n实测核心数值（来自 LUMIO-Lighting JSON）：\n- 主方向光 DirectionalLight：颜色 #FFE996，强度 8.6，方位角 109°（由 -Z 向 +X），仰角 53°；方向向量 (sin(az)*cos(el), sin(el), -cos(az)*cos(el))；阴影柔和半径按 cloudCover=0.1 放大。\n- 半球环境光 HemisphereLight：天光色 #FFE1AD，地反光色 #EFA354，强度 1.71。\n- 指数雾：new THREE.FogExp2('#FFC576', 0.029)。\n- 天空渐变：天顶 #308FBA，地平线 #FFE4AA，天空亮度 1.32，云量 0.1，太阳圆盘光 0。\n- 渲染与后期：THREE.ACESFilmicToneMapping + SRGBColorSpace，toneMappingExposure = 1.04；多级 HDR Bloom 强度 = 0.26（高亮阈值约 0.85）；后处理饱和度 1.09，暗部偏色 shadowTint = #492815，胶片颗粒 0.034。\n- 实景光源与天气：lampIntensity=0（#FFB662），neon=0，rain=0，snow=0，moon=0，lightShafts=0.018。\n\n实现建议：PCFShadowMap 搭配 shadow.bias=-0.00016、normalBias=0.014；先做 HDR Bloom 与 ACES 色调映射，最后叠加饱和度、暗部偏色与颗粒。",
+        "ja": "既存のジオメトリ・マテリアル・カメラ構図を変更せず、Three.js WebGLシーンに「砂漠の烈日（Desert Sun）」プリセットを再現してください。\n\n実測パラメータ（LUMIO-Lighting JSON準拠）：\n- DirectionalLight：色 #FFE996、強度 8.6、方位角 109°（-Zから+X方向）、仰角 53°。方向ベクトル (sin(az)*cos(el), sin(el), -cos(az)*cos(el))、cloudCover=0.1 に応じて影の柔らかさを調整。\n- HemisphereLight：空色 #FFE1AD、地面色 #EFA354、強度 1.71。\n- 指数フォグ：new THREE.FogExp2('#FFC576', 0.029)。\n- スカイグラデーション：天頂 #308FBA、地平線 #FFE4AA、輝度 1.32、雲量 0.1、太陽ディスク光 0。\n- トーンマッピング＆ポストプロセス：THREE.ACESFilmicToneMapping / SRGBColorSpace、toneMappingExposure = 1.04、多段HDRブルーム強度 0.26（閾値 約0.85）、彩度 1.09、暗部ティント #492815、フィルムグレイン 0.034。\n- 補助灯・天候：lampIntensity=0（#FFB662）、neon=0、rain=0、snow=0、moon=0、lightShafts=0.018。\n\n実装メモ：PCFShadowMap に bias=-0.00016 / normalBias=0.014 を設定し、Bloom＋ACES適用後に彩度・シャドウティント・グレインを掛けること。",
+        "ko": "기존 지오메트리·머티리얼·카메라 구도를 유지한 채 Three.js WebGL 씬에 \"사막의 작열(Desert Sun)\" 라이팅 프리셋을 재현해 주세요.\n\n실측 파라미터 (LUMIO-Lighting JSON 기준):\n- DirectionalLight: 색상 #FFE996, 강도 8.6, 방위각 109° (-Z에서 +X 방향), 고도 53°. 방향 벡터 (sin(az)*cos(el), sin(el), -cos(az)*cos(el)), cloudCover=0.1에 비례해 그림자 반경 조절.\n- HemisphereLight: 하늘색 #FFE1AD, 지면색 #EFA354, 강도 1.71.\n- 지수 안개: new THREE.FogExp2('#FFC576', 0.029).\n- 스카이 돔: 천정 #308FBA, 수평선 #FFE4AA, 휘도 1.32, 구름량 0.1, 태양 디스크 0.\n- 렌더러 및 포스트프로세싱: THREE.ACESFilmicToneMapping, SRGBColorSpace, toneMappingExposure = 1.04, 다단 HDR 블룸 강도 0.26 (임계값 ~0.85), 채도 1.09, 암부 틴트 #492815, 필름 그레인 0.034.\n- 실용 광원 및 날씨: lampIntensity=0 (#FFB662), neon=0, rain=0, snow=0, moon=0, lightShafts=0.018.\n\n구현 팁: PCFShadowMap에 bias=-0.00016, normalBias=0.014를 적용하고, HDR 블룸과 ACES 톤매핑 이후에 채도·암부 틴트·그레인 그레이딩을 적용하세요."
+      },
+      "lightingOnly": {
+        "en": "Scorching high-key arid sunlight at a steep 53° angle with intense white-gold directional light (#FFE996), warm parchment-cream ambient skylight (#FFE1AD), and strong sunlit ochre ground bounce (#EFA354).\n\nDry golden dust haze (#FFC576) softening distant ridges under a nearly cloudless bright sky, warm roasted-umber shadow tint (#492815) so even shade feels sun-baked, slightly lifted filmic exposure with smooth ACES highlight roll-off, modest sun-glare bloom, and fine film grain.\n\nPreserve the original composition, geometry, camera position, and material identities. Modify only lighting, weather, and color grading.",
+        "zh": "53° 高仰角超高强度金白烈日直射光（#FFE996），搭配暖浅黄天光环境照明（#FFE1AD）与强烈赭金地面热反光（#EFA354）。\n\n晴朗少云天色下弥漫干燥沙金浮尘雾（#FFC576）遮淡远景，阴影压入温热焦褐偏色（#492815）营造无处不在的燥热感，偏高曝光配合 ACES 柔和滚落高光、克制烈日辉光与细微胶片颗粒。\n\n严格保留原有构图、几何模型、相机机位与材质本身特征。仅修改光照、天气与后期调色。",
+        "ja": "仰角53°から照り付ける強烈な白金色の直射日光（#FFE996）、明るい暖色クリームの環境光（#FFE1AD）、強い黄土色の地面バウンス（#EFA354）。\n\n雲の少ない空の下で遠景を霞ませる砂金色の乾燥ダストフォグ（#FFC576）、影の中まで熱を感じさせる暖かなアンバー系シャドウティント（#492815）、ACESで滑らかにハイライトを抑えた高めの露出、控えめな太陽ブルームと微細なフィルムグレイン。\n\n元の構図・ジオメトリ・カメラ位置・マテリアルの質感定義は一切維持し、ライティング・天候・カラーグレーディングのみを変更する。",
+        "ko": "53° 고도에서 내리쬐는 극도로 강한 백금빛 직사 태양광(#FFE996), 따뜻한 크림색 하늘 환경광(#FFE1AD), 강한 황토색 지면 반사광(#EFA354).\n\n구름 적은 맑은 하늘 아래 원경을 흐리는 건조한 모래빛 먼지 안개(#FFC576), 그림자 속에도 열기가 남는 따뜻한 갈색 암부 틴트(#492815), ACES로 부드럽게 롤오프된 하이키 노출, 절제된 태양 글레어 블룸과 미세한 필름 그레인.\n\n원본 구도, 지오메트리, 카메라 위치, 머티리얼 정체성은 그대로 유지하고 라이팅, 날씨, 컬러 그레이딩만 변경한다."
+      }
+    }
+  },
+  {
+    "index": 8,
+    "slug": "sea-mist",
+    "nameEn": "Sea Mist",
+    "nameZh": "海边雾",
+    "disclaimer": "Original showcase frames are real-time procedural WebGL 2 / Three.js renders, not AI-generated images. These prompts are curated generative and coding references derived from the measured Three.js parameters.",
+    "measuredParams": {
+      "sunColor": "#D1FFFA",
+      "sunAzimuthDeg": -12,
+      "sunElevationDeg": 18,
+      "sunIntensity": 1.03,
+      "ambientColor": "#BDE5DE",
+      "groundColor": "#9BACAA",
+      "ambientIntensity": 1.66,
+      "fogColor": "#B7D6D2",
+      "fogDensity": 0.061,
+      "exposure": 0.94,
+      "bloomStrength": 0.28,
+      "skyZenith": "#6DAFAF",
+      "skyHorizon": "#C5DBD4",
+      "skyLuminance": 0.84,
+      "cloudCover": 0.86,
+      "discLight": 0.16,
+      "lampIntensity": 0.19,
+      "neon": 0,
+      "rain": 0,
+      "snow": 0,
+      "moon": 0,
+      "lightShafts": 0.025,
+      "saturation": 0.71,
+      "shadowTint": "#1A353A",
+      "lampColor": "#FFB662",
+      "filmGrain": 0.034
+    },
+    "prompts": {
+      "image": {
+        "en": "Atmospheric misty harbor morning lighting. Thick pale seafoam-jade coastal fog (#B7D6D2, heavy exponential density 0.061) enveloping distant sailboats and shoreline hills into milky teal air. Soft veiled 18-degree pale cyan-white sun (#D1FFFA) filtering faintly through high marine overcast (cloud cover 0.86), gentle mint-grey ambient fill (#BDE5DE) and cool slate ground bounce (#9BACAA). Restrained low saturation (0.71), deep sea-teal shadow tint (#1A353A), delicate mist glow (bloom 0.28), poetic muted cinema tones.",
+        "zh": "诗意潮湿的海港晨雾光照。浓厚淡青灰色海雾（#B7D6D2，高指数雾密度 0.061）将远处帆船与山影几乎彻底融进乳青空气，前景建筑轮廓柔和清晰。86% 厚云层后透出 18 度微弱淡青白日光（#D1FFFA），柔和薄荷灰天光（#BDE5DE）与冷灰石板反光（#9BACAA）均匀包裹画面，低饱和青灰调色（饱和度 0.71），深海青暗部偏色（#1A353A），轻盈雾气光晕（Bloom 0.28）与细腻胶片颗粒。",
+        "ja": "しっとりとした港町の海霧ライティング。濃密な青磁グレーの海霧（#B7D6D2、高い指数フォグ密度0.061）が遠くの帆船や山影を乳白色の空気へ溶かし、手前の街並みだけが柔らかく浮かび上がる。厚い海雲越しに仰角18度から差す淡いシアンホワイトの太陽光（#D1FFFA）、優しいミントグレーの環境光（#BDE5DE）。抑えた低彩度（0.71）、深いシーティールの暗部（#1A353A）、柔らかな霧のハレーション（ブルーム0.28）と繊細なフィルムグレイン。",
+        "ko": "서정적이고 습기 어린 바닷가 해무 라이팅. 짙은 청자회색 해안 안개(#B7D6D2, 높은 지수 밀도 0.061)가 원경의 돛단배와 산을 뽀얀 청록 공기 속으로 녹여 버리고 전경 거리만 부드럽게 남긴다. 두꺼운 구름층 너머 18도 각도로 스며드는 옅은 시안 화이트 태양광(#D1FFFA), 부드러운 민트그레이 환경광(#BDE5DE). 절제된 저채도(0.71), 깊은 씨틸 암부 틴트(#1A353A), 은은한 안개 빛번짐(블룸 0.28)과 세밀한 필름 그레인."
+      },
+      "coding": {
+        "en": "Reproduce the \"Sea Mist\" lighting preset in my Three.js WebGL scene without altering existing geometry, materials, or camera framing.\n\nExact Measured Parameters (from LUMIO-Lighting JSON):\n- Key DirectionalLight: color #D1FFFA, intensity 1.03, azimuth -12 deg (from -Z toward +X), elevation 18 deg; direction = (sin(az)*cos(el), sin(el), -cos(az)*cos(el)); shadow radius scaled by cloudCover 0.86.\n- HemisphereLight: skyColor #BDE5DE, groundColor #9BACAA, intensity 1.66.\n- Exponential Fog: new THREE.FogExp2('#B7D6D2', 0.061).\n- Sky Dome Gradient: zenith #6DAFAF, horizon #C5DBD4, skyLuminance 0.84, cloudCover 0.86, solar discLight 0.16.\n- Renderer & Post-Processing: THREE.ACESFilmicToneMapping, SRGBColorSpace, toneMappingExposure = 0.94; multi-mip HDR bloom strength = 0.28 (threshold ~0.85); color grading saturation = 0.71, shadowTint = #1A353A applied to low-luminance shadows, subtle filmGrain = 0.034.\n- Practicals & Atmosphere: warm practical point lights (#FFB662) at intensity scale 0.19; subtle screen-space/shadow-map volumetric light shafts (gain 0.025).\n\nImplementation Notes: Keep shadow bias around -0.00016 and normalBias around 0.014 with PCFShadowMap. Apply exposure and ACES tone mapping before final saturation/shadow-tint grading so highlights roll off smoothly.",
+        "zh": "请在我的 Three.js WebGL 场景中复现「海边雾（Sea Mist）」光照预设，不要改动现有模型、材质和相机构图。\n\n实测核心数值（来自 LUMIO-Lighting JSON）：\n- 主方向光 DirectionalLight：颜色 #D1FFFA，强度 1.03，方位角 -12°（由 -Z 向 +X），仰角 18°；方向向量 (sin(az)*cos(el), sin(el), -cos(az)*cos(el))；阴影柔和半径按 cloudCover=0.86 放大。\n- 半球环境光 HemisphereLight：天光色 #BDE5DE，地反光色 #9BACAA，强度 1.66。\n- 指数雾：new THREE.FogExp2('#B7D6D2', 0.061)。\n- 天空渐变：天顶 #6DAFAF，地平线 #C5DBD4，天空亮度 0.84，云量 0.86，太阳圆盘光 0.16。\n- 渲染与后期：THREE.ACESFilmicToneMapping + SRGBColorSpace，toneMappingExposure = 0.94；多级 HDR Bloom 强度 = 0.28（高亮阈值约 0.85）；后处理饱和度 0.71，暗部偏色 shadowTint = #1A353A，胶片颗粒 0.034。\n- 实景光源与天气：lampIntensity=0.19（#FFB662），neon=0，rain=0，snow=0，moon=0，lightShafts=0.025。\n\n实现建议：PCFShadowMap 搭配 shadow.bias=-0.00016、normalBias=0.014；先做 HDR Bloom 与 ACES 色调映射，最后叠加饱和度、暗部偏色与颗粒。",
+        "ja": "既存のジオメトリ・マテリアル・カメラ構図を変更せず、Three.js WebGLシーンに「海霧（Sea Mist）」プリセットを再現してください。\n\n実測パラメータ（LUMIO-Lighting JSON準拠）：\n- DirectionalLight：色 #D1FFFA、強度 1.03、方位角 -12°（-Zから+X方向）、仰角 18°。方向ベクトル (sin(az)*cos(el), sin(el), -cos(az)*cos(el))、cloudCover=0.86 に応じて影の柔らかさを調整。\n- HemisphereLight：空色 #BDE5DE、地面色 #9BACAA、強度 1.66。\n- 指数フォグ：new THREE.FogExp2('#B7D6D2', 0.061)。\n- スカイグラデーション：天頂 #6DAFAF、地平線 #C5DBD4、輝度 0.84、雲量 0.86、太陽ディスク光 0.16。\n- トーンマッピング＆ポストプロセス：THREE.ACESFilmicToneMapping / SRGBColorSpace、toneMappingExposure = 0.94、多段HDRブルーム強度 0.28（閾値 約0.85）、彩度 0.71、暗部ティント #1A353A、フィルムグレイン 0.034。\n- 補助灯・天候：lampIntensity=0.19（#FFB662）、neon=0、rain=0、snow=0、moon=0、lightShafts=0.025。\n\n実装メモ：PCFShadowMap に bias=-0.00016 / normalBias=0.014 を設定し、Bloom＋ACES適用後に彩度・シャドウティント・グレインを掛けること。",
+        "ko": "기존 지오메트리·머티리얼·카메라 구도를 유지한 채 Three.js WebGL 씬에 \"바닷안개(Sea Mist)\" 라이팅 프리셋을 재현해 주세요.\n\n실측 파라미터 (LUMIO-Lighting JSON 기준):\n- DirectionalLight: 색상 #D1FFFA, 강도 1.03, 방위각 -12° (-Z에서 +X 방향), 고도 18°. 방향 벡터 (sin(az)*cos(el), sin(el), -cos(az)*cos(el)), cloudCover=0.86에 비례해 그림자 반경 조절.\n- HemisphereLight: 하늘색 #BDE5DE, 지면색 #9BACAA, 강도 1.66.\n- 지수 안개: new THREE.FogExp2('#B7D6D2', 0.061).\n- 스카이 돔: 천정 #6DAFAF, 수평선 #C5DBD4, 휘도 0.84, 구름량 0.86, 태양 디스크 0.16.\n- 렌더러 및 포스트프로세싱: THREE.ACESFilmicToneMapping, SRGBColorSpace, toneMappingExposure = 0.94, 다단 HDR 블룸 강도 0.28 (임계값 ~0.85), 채도 0.71, 암부 틴트 #1A353A, 필름 그레인 0.034.\n- 실용 광원 및 날씨: lampIntensity=0.19 (#FFB662), neon=0, rain=0, snow=0, moon=0, lightShafts=0.025.\n\n구현 팁: PCFShadowMap에 bias=-0.00016, normalBias=0.014를 적용하고, HDR 블룸과 ACES 톤매핑 이후에 채도·암부 틴트·그레인 그레이딩을 적용하세요."
+      },
+      "lightingOnly": {
+        "en": "Dense coastal sea-mist lighting with heavy pale celadon-teal exponential fog (#B7D6D2) dissolving background depth while foreground geometry remains softly defined.\n\nVeiled low 18° pale cyan-white directional sunlight (#D1FFFA) diffusing through heavy marine cloud cover, generous soft seafoam-grey ambient fill (#BDE5DE), muted low-saturation palette, subtle deep teal shadow tint (#1A353A), gentle misty halation bloom, and fine film grain.\n\nPreserve the original composition, geometry, camera position, and material identities. Modify only lighting, weather, and color grading.",
+        "zh": "浓重海滨雾气照明：高密度淡青灰指数雾（#B7D6D2）迅速溶化中远景深度，仅保留前景清晰柔和的轮廓层次。\n\n透过厚海云洒下的微弱 18° 淡青白日光（#D1FFFA），充足柔淡的薄荷灰环境光（#BDE5DE），克制低饱和青灰调色，深海青暗部偏色（#1A353A），轻柔雾气散射光晕与细微胶片颗粒。\n\n严格保留原有构图、几何模型、相机机位与材质本身特征。仅修改光照、天气与后期调色。",
+        "ja": "濃密な青磁グレーの指数フォグ（#B7D6D2）が遠景の奥行きを溶かし、前景のみを柔らかく際立たせる海霧ライティング。\n\n厚い海雲を透かす低い18°の淡いシアン光（#D1FFFA）、穏やかなミントグレー環境光（#BDE5DE）、彩度を抑えた静謐な色調、深いティール系のシャドウティント（#1A353A）、柔らかな霧のブルームと微細なフィルムグレイン。\n\n元の構図・ジオメトリ・カメラ位置・マテリアルの質感定義は一切維持し、ライティング・天候・カラーグレーディングのみを変更する。",
+        "ko": "짙은 청자회색 지수 안개(#B7D6D2)가 배경 깊이를 부드럽게 지우고 전경만 또렷하게 남기는 해안 안개 라이팅.\n\n두꺼운 구름 너머로 스며드는 낮은 18° 연시안 직사광(#D1FFFA), 넉넉하고 부드러운 민트그레이 환경광(#BDE5DE), 절제된 저채도 팔레트, 깊은 청록 암부 틴트(#1A353A), 은은한 안개 블룸과 미세한 필름 그레인.\n\n원본 구도, 지오메트리, 카메라 위치, 머티리얼 정체성은 그대로 유지하고 라이팅, 날씨, 컬러 그레이딩만 변경한다."
+      }
+    }
+  },
+  {
+    "index": 9,
+    "slug": "hong-kong-gold",
+    "nameEn": "Hong Kong Gold",
+    "nameZh": "老港片暖黄",
+    "disclaimer": "Original showcase frames are real-time procedural WebGL 2 / Three.js renders, not AI-generated images. These prompts are curated generative and coding references derived from the measured Three.js parameters.",
+    "measuredParams": {
+      "sunColor": "#FFB642",
+      "sunAzimuthDeg": 101,
+      "sunElevationDeg": 14,
+      "sunIntensity": 2.72,
+      "ambientColor": "#4CA496",
+      "groundColor": "#B77A2A",
+      "ambientIntensity": 0.87,
+      "fogColor": "#70734C",
+      "fogDensity": 0.038,
+      "exposure": 0.94,
+      "bloomStrength": 0.52,
+      "skyZenith": "#0B383C",
+      "skyHorizon": "#AD8D34",
+      "skyLuminance": 0.54,
+      "cloudCover": 0.51,
+      "discLight": 0,
+      "lampIntensity": 1.35,
+      "neon": 0.19,
+      "rain": 0,
+      "snow": 0,
+      "moon": 0,
+      "lightShafts": 0.012,
+      "saturation": 1.23,
+      "shadowTint": "#0D322C",
+      "lampColor": "#FFAD3B",
+      "filmGrain": 0.064
+    },
+    "prompts": {
+      "image": {
+        "en": "1990s Hong Kong cinema warm-amber and emerald-green nightfall lighting, Wong Kar-wai mood. Heavy warm tungsten practical streetlamps and glowing shop signs (#FFAD3B, high lamp intensity 1.35) bathing wooden storefronts in humid golden-amber light alongside a low 14-degree golden side-light (#FFB642). Distinctive emerald-teal ambient fill (#4CA496) and deep bottle-green shadow color grading (#0D322C), olive-gold humid mist (#70734C), subtle glowing vintage signage, lush 0.52 halation bloom, rich saturation (1.23), pronounced nostalgic 35mm film grain (0.064).",
+        "zh": "90 年代老港片风格暖黄配暗绿胶片光照。高强度暖钨丝路灯与旧店招牌（#FFAD3B，灯光强度 1.35）叠加 14 度低角度琥珀侧光（#FFB642），把木质骑楼与街面染满闷热金黄；环境光刻意切向祖母绿青色（#4CA496），暗部沉入浓郁深墨绿偏色（#0D322C）。湿热橄榄黄雾气（#70734C，密度 0.038），招牌与灯泡周围浓郁的 0.52 级胶片光晕，1.23 高饱和复古色彩与加倍的 0.064 35mm 胶片颗粒。",
+        "ja": "90年代香港映画風の暖色アンバーと深緑のノスタルジックな夕闇ライティング。強いタングステン街灯と古い看板の光（#FFAD3B、強度1.35）に低い仰角14度の琥珀サイド光（#FFB642）が重なり、湿気のある黄金色に街を染める。対照的なエメラルドグリーンの環境光（#4CA496）と深いボトルグリーンのシャドウ（#0D322C）、オリーブゴールドの湿った霧（#70734C）。豊かなハレーションブルーム（0.52）、高彩度（1.23）、粒立ちのある35mmフィルムグレイン（0.064）。",
+        "ko": "1990년대 홍콩 영화 감성의 따뜻한 텅스텐 골드와 에메랄드 그린 야경 라이팅. 강한 텅스텐 가로등과 낡은 간판 불빛(#FFAD3B, 강도 1.35)에 14도 낮은 호박빛 측면광(#FFB642)이 더해져 습하고 노란 열기를 만든다. 선명하게 대비되는 에메랄드 틸 환경광(#4CA496)과 짙은 병녹색 그림자(#0D322C), 올리브 골드 습기 안개(#70734C), 풍부한 0.52 할레이션 블룸, 짙은 채도(1.23), 두드러진 빈티지 35mm 필름 그레인(0.064)."
+      },
+      "coding": {
+        "en": "Reproduce the \"Hong Kong Gold\" lighting preset in my Three.js WebGL scene without altering existing geometry, materials, or camera framing.\n\nExact Measured Parameters (from LUMIO-Lighting JSON):\n- Key DirectionalLight: color #FFB642, intensity 2.72, azimuth 101 deg (from -Z toward +X), elevation 14 deg; direction = (sin(az)*cos(el), sin(el), -cos(az)*cos(el)); shadow radius scaled by cloudCover 0.51.\n- HemisphereLight: skyColor #4CA496, groundColor #B77A2A, intensity 0.87.\n- Exponential Fog: new THREE.FogExp2('#70734C', 0.038).\n- Sky Dome Gradient: zenith #0B383C, horizon #AD8D34, skyLuminance 0.54, cloudCover 0.51, solar discLight 0.\n- Renderer & Post-Processing: THREE.ACESFilmicToneMapping, SRGBColorSpace, toneMappingExposure = 0.94; multi-mip HDR bloom strength = 0.52 (threshold ~0.85); color grading saturation = 1.23, shadowTint = #0D322C applied to low-luminance shadows, subtle filmGrain = 0.064.\n- Practicals & Atmosphere: neon emissive accents at weight 0.19 (cyan #5EFFF9 / magenta #FF3675); warm practical point lights (#FFAD3B) at intensity scale 1.35; subtle screen-space/shadow-map volumetric light shafts (gain 0.012).\n\nImplementation Notes: Keep shadow bias around -0.00016 and normalBias around 0.014 with PCFShadowMap. Apply exposure and ACES tone mapping before final saturation/shadow-tint grading so highlights roll off smoothly.",
+        "zh": "请在我的 Three.js WebGL 场景中复现「老港片暖黄（Hong Kong Gold）」光照预设，不要改动现有模型、材质和相机构图。\n\n实测核心数值（来自 LUMIO-Lighting JSON）：\n- 主方向光 DirectionalLight：颜色 #FFB642，强度 2.72，方位角 101°（由 -Z 向 +X），仰角 14°；方向向量 (sin(az)*cos(el), sin(el), -cos(az)*cos(el))；阴影柔和半径按 cloudCover=0.51 放大。\n- 半球环境光 HemisphereLight：天光色 #4CA496，地反光色 #B77A2A，强度 0.87。\n- 指数雾：new THREE.FogExp2('#70734C', 0.038)。\n- 天空渐变：天顶 #0B383C，地平线 #AD8D34，天空亮度 0.54，云量 0.51，太阳圆盘光 0。\n- 渲染与后期：THREE.ACESFilmicToneMapping + SRGBColorSpace，toneMappingExposure = 0.94；多级 HDR Bloom 强度 = 0.52（高亮阈值约 0.85）；后处理饱和度 1.23，暗部偏色 shadowTint = #0D322C，胶片颗粒 0.064。\n- 实景光源与天气：lampIntensity=1.35（#FFAD3B），neon=0.19，rain=0，snow=0，moon=0，lightShafts=0.012。\n\n实现建议：PCFShadowMap 搭配 shadow.bias=-0.00016、normalBias=0.014；先做 HDR Bloom 与 ACES 色调映射，最后叠加饱和度、暗部偏色与颗粒。",
+        "ja": "既存のジオメトリ・マテリアル・カメラ構図を変更せず、Three.js WebGLシーンに「オールド香港ゴールド（Hong Kong Gold）」プリセットを再現してください。\n\n実測パラメータ（LUMIO-Lighting JSON準拠）：\n- DirectionalLight：色 #FFB642、強度 2.72、方位角 101°（-Zから+X方向）、仰角 14°。方向ベクトル (sin(az)*cos(el), sin(el), -cos(az)*cos(el))、cloudCover=0.51 に応じて影の柔らかさを調整。\n- HemisphereLight：空色 #4CA496、地面色 #B77A2A、強度 0.87。\n- 指数フォグ：new THREE.FogExp2('#70734C', 0.038)。\n- スカイグラデーション：天頂 #0B383C、地平線 #AD8D34、輝度 0.54、雲量 0.51、太陽ディスク光 0。\n- トーンマッピング＆ポストプロセス：THREE.ACESFilmicToneMapping / SRGBColorSpace、toneMappingExposure = 0.94、多段HDRブルーム強度 0.52（閾値 約0.85）、彩度 1.23、暗部ティント #0D322C、フィルムグレイン 0.064。\n- 補助灯・天候：lampIntensity=1.35（#FFAD3B）、neon=0.19、rain=0、snow=0、moon=0、lightShafts=0.012。\n\n実装メモ：PCFShadowMap に bias=-0.00016 / normalBias=0.014 を設定し、Bloom＋ACES適用後に彩度・シャドウティント・グレインを掛けること。",
+        "ko": "기존 지오메트리·머티리얼·카메라 구도를 유지한 채 Three.js WebGL 씬에 \"홍콩 필름 골드(Hong Kong Gold)\" 라이팅 프리셋을 재현해 주세요.\n\n실측 파라미터 (LUMIO-Lighting JSON 기준):\n- DirectionalLight: 색상 #FFB642, 강도 2.72, 방위각 101° (-Z에서 +X 방향), 고도 14°. 방향 벡터 (sin(az)*cos(el), sin(el), -cos(az)*cos(el)), cloudCover=0.51에 비례해 그림자 반경 조절.\n- HemisphereLight: 하늘색 #4CA496, 지면색 #B77A2A, 강도 0.87.\n- 지수 안개: new THREE.FogExp2('#70734C', 0.038).\n- 스카이 돔: 천정 #0B383C, 수평선 #AD8D34, 휘도 0.54, 구름량 0.51, 태양 디스크 0.\n- 렌더러 및 포스트프로세싱: THREE.ACESFilmicToneMapping, SRGBColorSpace, toneMappingExposure = 0.94, 다단 HDR 블룸 강도 0.52 (임계값 ~0.85), 채도 1.23, 암부 틴트 #0D322C, 필름 그레인 0.064.\n- 실용 광원 및 날씨: lampIntensity=1.35 (#FFAD3B), neon=0.19, rain=0, snow=0, moon=0, lightShafts=0.012.\n\n구현 팁: PCFShadowMap에 bias=-0.00016, normalBias=0.014를 적용하고, HDR 블룸과 ACES 톤매핑 이후에 채도·암부 틴트·그레인 그레이딩을 적용하세요."
+      },
+      "lightingOnly": {
+        "en": "Nostalgic 1990s Hong Kong cinema lighting with humid warm tungsten-amber highlights (#FFB642 / #FFAD3B) contrasting sharply against jade-emerald ambient fill (#4CA496) and deep bottle-green shadow color grading (#0D322C).\n\nStrong practical tungsten lamps creating rich golden pools of light, humid olive-gold atmospheric haze (#70734C), lush soft halation bloom around warm signs and bulbs, rich filmic saturation, and pronounced vintage 35mm film grain.\n\nPreserve the original composition, geometry, camera position, and material identities. Modify only lighting, weather, and color grading.",
+        "zh": "90 年代港片风格分裂色调照明：闷热浓郁的钨丝暖金琥珀高光（#FFB642 / #FFAD3B），与翠青绿环境补光（#4CA496）及深墨绿胶片暗部偏色（#0D322C）强烈对撞。\n\n强实景暖灯洒出成片金黄光斑，湿热橄榄黄大气雾气（#70734C），灯具与招牌边缘柔和浓润的 0.52 级光晕，高饱和电影发色与明显复古 35mm 胶片颗粒。\n\n严格保留原有构图、几何模型、相机机位与材质本身特征。仅修改光照、天气与后期调色。",
+        "ja": "90年代香港映画を思わせるスプリットトーン照明。湿気ある暖かなタングステン・アンバーのハイライト（#FFB642 / #FFAD3B）と、エメラルドグリーンの環境光（#4CA496）、深いボトルグリーンのシャドウグレーディング（#0D322C）の対比。\n\n存在感のある実景タングステン光、オリーブゴールドの湿った大気霞（#70734C）、光源周りの豊かなハレーションブルーム、濃いフィルム彩度と粒立ちの良い35mmフィルムグレイン。\n\n元の構図・ジオメトリ・カメラ位置・マテリアルの質感定義は一切維持し、ライティング・天候・カラーグレーディングのみを変更する。",
+        "ko": "1990년대 홍콩 영화 특유의 스플릿 톤 조명. 후덥지근한 텅스텐 앰버 하이라이트(#FFB642 / #FFAD3B)와 대비되는 에메랄드 틸 환경광(#4CA496) 및 짙은 병녹색 암부 그레이딩(#0D322C).\n\n강렬한 실용 텅스텐 램프 불빛, 습한 올리브 골드 대기 안개(#70734C), 간판과 전구 주변의 풍성한 할레이션 블룸, 높은 필름 채도와 뚜렷한 빈티지 35mm 필름 그레인.\n\n원본 구도, 지오메트리, 카메라 위치, 머티리얼 정체성은 그대로 유지하고 라이팅, 날씨, 컬러 그레이딩만 변경한다."
+      }
+    }
+  },
+  {
+    "index": 10,
+    "slug": "moonlit-blue",
+    "nameEn": "Moonlit Blue",
+    "nameZh": "月夜冷光",
+    "disclaimer": "Original showcase frames are real-time procedural WebGL 2 / Three.js renders, not AI-generated images. These prompts are curated generative and coding references derived from the measured Three.js parameters.",
+    "measuredParams": {
+      "sunColor": "#A4CEFF",
+      "sunAzimuthDeg": 4,
+      "sunElevationDeg": 19,
+      "sunIntensity": 1.49,
+      "ambientColor": "#6B90D5",
+      "groundColor": "#52698B",
+      "ambientIntensity": 0.54,
+      "fogColor": "#314E7B",
+      "fogDensity": 0.024,
+      "exposure": 0.82,
+      "bloomStrength": 0.37,
+      "skyZenith": "#06143C",
+      "skyHorizon": "#4175AD",
+      "skyLuminance": 0.54,
+      "cloudCover": 0.23,
+      "discLight": 0.62,
+      "lampIntensity": 0.14,
+      "neon": 0,
+      "rain": 0,
+      "snow": 0,
+      "moon": 1,
+      "lightShafts": 0.022,
+      "saturation": 0.91,
+      "shadowTint": "#0D1638",
+      "lampColor": "#FFB662",
+      "filmGrain": 0.034
+    },
+    "prompts": {
+      "image": {
+        "en": "Quiet cinematic moonlit-night lighting. Luminous cool silver-blue full moon hanging at 19 degrees ahead over the dark bay, casting crisp pale ice-blue directional moonlight (#A4CEFF) across wet flagstones and calm water ripples. Minimal deep sapphire ambient fill (#6B90D5, low 0.54 intensity) and deep nocturnal indigo shadows (#0D1638) with readable silhouettes, cool slate-blue night mist (#314E7B, density 0.024), only a tiny whisper of warm amber window light (0.14), controlled low exposure (0.82), silvery moonlit bloom (0.37), slightly cooled saturation (0.91), fine film grain.",
+        "zh": "清冷沉静的电影感月夜光照。一轮冷银蓝色明月悬于海湾正前方 19 度低空（#A4CEFF），在湿青石板与海潮上洒下锐利银白反光；极低强度深蓝环境光（#6B90D5，0.54）与深邃可辨轮廓的午夜靛蓝暗部（#0D1638），轻薄冷蓝夜雾（#314E7B，密度 0.024）分离远景层次，橱窗仅留极微弱暖光余温（0.14），克制夜戏曝光（0.82），月晕柔和 Bloom（0.37），微降饱和度（0.91）。",
+        "ja": "静寂で冷ややかな月夜のシネマティックライティング。暗い湾の正面仰角19度に銀青色の月が浮かび、冷たい氷青の月光（#A4CEFF）が濡れた石畳と潮面に銀色の反射を描く。極力抑えた深いサファイア環境光（#6B90D5、強度0.54）とシルエットを保つ濃紺の影（#0D1638）、冷たい夜の青霧（#314E7B、密度0.024）、わずかに残る暖色の窓灯り（0.14）、抑制された露出（0.82）と月暈のブルーム（0.37）。",
+        "ko": "고요하고 차가운 달밤의 시네마틱 라이팅. 어두운 만 정면 19도 고도에 뜬 차가운 은청색 보름달(#A4CEFF)이 젖은 판석과 파도 위로 은빛 반사를 드리운다. 최소화된 짙은 사파이어 환경광(#6B90D5, 강도 0.54)과 윤곽이 살아 있는 심야 인디고 그림자(#0D1638), 서늘한 청남색 밤안개(#314E7B, 밀도 0.024), 아주 희미하게 남은 따뜻한 창문 불빛(0.14), 절제된 야간 노출(0.82), 은빛 달무리 블룸(0.37)."
+      },
+      "coding": {
+        "en": "Reproduce the \"Moonlit Blue\" lighting preset in my Three.js WebGL scene without altering existing geometry, materials, or camera framing.\n\nExact Measured Parameters (from LUMIO-Lighting JSON):\n- Key DirectionalLight: color #A4CEFF, intensity 1.49, azimuth 4 deg (from -Z toward +X), elevation 19 deg; direction = (sin(az)*cos(el), sin(el), -cos(az)*cos(el)); shadow radius scaled by cloudCover 0.23.\n- HemisphereLight: skyColor #6B90D5, groundColor #52698B, intensity 0.54.\n- Exponential Fog: new THREE.FogExp2('#314E7B', 0.024).\n- Sky Dome Gradient: zenith #06143C, horizon #4175AD, skyLuminance 0.54, cloudCover 0.23, solar discLight 0.62.\n- Renderer & Post-Processing: THREE.ACESFilmicToneMapping, SRGBColorSpace, toneMappingExposure = 0.82; multi-mip HDR bloom strength = 0.37 (threshold ~0.85); color grading saturation = 0.91, shadowTint = #0D1638 applied to low-luminance shadows, subtle filmGrain = 0.034.\n- Practicals & Atmosphere: visible silver moon disc aligned with key light direction; warm practical point lights (#FFB662) at intensity scale 0.14; subtle screen-space/shadow-map volumetric light shafts (gain 0.022).\n\nImplementation Notes: Keep shadow bias around -0.00016 and normalBias around 0.014 with PCFShadowMap. Apply exposure and ACES tone mapping before final saturation/shadow-tint grading so highlights roll off smoothly.",
+        "zh": "请在我的 Three.js WebGL 场景中复现「月夜冷光（Moonlit Blue）」光照预设，不要改动现有模型、材质和相机构图。\n\n实测核心数值（来自 LUMIO-Lighting JSON）：\n- 主方向光 DirectionalLight：颜色 #A4CEFF，强度 1.49，方位角 4°（由 -Z 向 +X），仰角 19°；方向向量 (sin(az)*cos(el), sin(el), -cos(az)*cos(el))；阴影柔和半径按 cloudCover=0.23 放大。\n- 半球环境光 HemisphereLight：天光色 #6B90D5，地反光色 #52698B，强度 0.54。\n- 指数雾：new THREE.FogExp2('#314E7B', 0.024)。\n- 天空渐变：天顶 #06143C，地平线 #4175AD，天空亮度 0.54，云量 0.23，太阳圆盘光 0.62。\n- 渲染与后期：THREE.ACESFilmicToneMapping + SRGBColorSpace，toneMappingExposure = 0.82；多级 HDR Bloom 强度 = 0.37（高亮阈值约 0.85）；后处理饱和度 0.91，暗部偏色 shadowTint = #0D1638，胶片颗粒 0.034。\n- 实景光源与天气：lampIntensity=0.14（#FFB662），neon=0，rain=0，snow=0，moon=1，lightShafts=0.022。\n\n实现建议：PCFShadowMap 搭配 shadow.bias=-0.00016、normalBias=0.014；先做 HDR Bloom 与 ACES 色调映射，最后叠加饱和度、暗部偏色与颗粒。",
+        "ja": "既存のジオメトリ・マテリアル・カメラ構図を変更せず、Three.js WebGLシーンに「冷たい月夜（Moonlit Blue）」プリセットを再現してください。\n\n実測パラメータ（LUMIO-Lighting JSON準拠）：\n- DirectionalLight：色 #A4CEFF、強度 1.49、方位角 4°（-Zから+X方向）、仰角 19°。方向ベクトル (sin(az)*cos(el), sin(el), -cos(az)*cos(el))、cloudCover=0.23 に応じて影の柔らかさを調整。\n- HemisphereLight：空色 #6B90D5、地面色 #52698B、強度 0.54。\n- 指数フォグ：new THREE.FogExp2('#314E7B', 0.024)。\n- スカイグラデーション：天頂 #06143C、地平線 #4175AD、輝度 0.54、雲量 0.23、太陽ディスク光 0.62。\n- トーンマッピング＆ポストプロセス：THREE.ACESFilmicToneMapping / SRGBColorSpace、toneMappingExposure = 0.82、多段HDRブルーム強度 0.37（閾値 約0.85）、彩度 0.91、暗部ティント #0D1638、フィルムグレイン 0.034。\n- 補助灯・天候：lampIntensity=0.14（#FFB662）、neon=0、rain=0、snow=0、moon=1、lightShafts=0.022。\n\n実装メモ：PCFShadowMap に bias=-0.00016 / normalBias=0.014 を設定し、Bloom＋ACES適用後に彩度・シャドウティント・グレインを掛けること。",
+        "ko": "기존 지오메트리·머티리얼·카메라 구도를 유지한 채 Three.js WebGL 씬에 \"차가운 달빛(Moonlit Blue)\" 라이팅 프리셋을 재현해 주세요.\n\n실측 파라미터 (LUMIO-Lighting JSON 기준):\n- DirectionalLight: 색상 #A4CEFF, 강도 1.49, 방위각 4° (-Z에서 +X 방향), 고도 19°. 방향 벡터 (sin(az)*cos(el), sin(el), -cos(az)*cos(el)), cloudCover=0.23에 비례해 그림자 반경 조절.\n- HemisphereLight: 하늘색 #6B90D5, 지면색 #52698B, 강도 0.54.\n- 지수 안개: new THREE.FogExp2('#314E7B', 0.024).\n- 스카이 돔: 천정 #06143C, 수평선 #4175AD, 휘도 0.54, 구름량 0.23, 태양 디스크 0.62.\n- 렌더러 및 포스트프로세싱: THREE.ACESFilmicToneMapping, SRGBColorSpace, toneMappingExposure = 0.82, 다단 HDR 블룸 강도 0.37 (임계값 ~0.85), 채도 0.91, 암부 틴트 #0D1638, 필름 그레인 0.034.\n- 실용 광원 및 날씨: lampIntensity=0.14 (#FFB662), neon=0, rain=0, snow=0, moon=1, lightShafts=0.022.\n\n구현 팁: PCFShadowMap에 bias=-0.00016, normalBias=0.014를 적용하고, HDR 블룸과 ACES 톤매핑 이후에 채도·암부 틴트·그레인 그레이딩을 적용하세요."
+      },
+      "lightingOnly": {
+        "en": "Quiet nocturnal moonlight from a low 19° front-facing cool silver-blue lunar key light (#A4CEFF), minimal deep sapphire ambient skylight (#6B90D5), and deep midnight-indigo shadow tint (#0D1638).\n\nCrisp silvery specular glints across wet stone and water, subtle cool navy atmospheric mist (#314E7B) preserving depth without obscuring silhouettes, only faint residual amber practical warmth, restrained nocturnal exposure, soft silver moon halo bloom, and fine film grain.\n\nPreserve the original composition, geometry, camera position, and material identities. Modify only lighting, weather, and color grading.",
+        "zh": "清冷静谧的月夜照明：正前方 19° 低空银蓝月光主照明（#A4CEFF），极低强度深宝蓝环境天光（#6B90D5）与深午夜靛蓝暗部偏色（#0D1638）。\n\n湿润石面与水面映出克制的银白冷反光，轻薄冷蓝夜雾（#314E7B）托出剪影景深，仅保留极微弱暖灯余晖，克制夜戏曝光、柔和月晕 Bloom 与细微胶片颗粒。\n\n严格保留原有构图、几何模型、相机机位与材质本身特征。仅修改光照、天气与后期调色。",
+        "ja": "正面仰角19°の冷たい銀青色の月光キーライト（#A4CEFF）、最小限の深いサファイア環境光（#6B90D5）、濃紺インディゴのシャドウティント（#0D1638）による静謐な夜間ライティング。\n\n濡れた石と水面に走る銀色の鏡面ハイライト、シルエットを潰さず奥行きを保つ冷たい夜霧（#314E7B）、ほんのわずかな暖色灯火、抑制された夜間露出、柔らかな月暈ブルームと微細なフィルムグレイン。\n\n元の構図・ジオメトリ・カメラ位置・マテリアルの質感定義は一切維持し、ライティング・天候・カラーグレーディングのみを変更する。",
+        "ko": "정면 19° 고도의 차가운 은청색 달빛 키라이트(#A4CEFF), 최소한의 짙은 사파이어 환경광(#6B90D5), 심야 인디고 암부 틴트(#0D1638)로 구성된 고요한 야간 라이팅.\n\n젖은 돌바닥과 수면 위 날카로운 은빛 반사, 실루엣을 해치지 않으면서 깊이감을 살리는 서늘한 밤안개(#314E7B), 아주 미세한 잔여 실내 온기, 절제된 야간 노출, 부드러운 달무리 블룸과 미세한 필름 그레인.\n\n원본 구도, 지오메트리, 카메라 위치, 머티리얼 정체성은 그대로 유지하고 라이팅, 날씨, 컬러 그레이딩만 변경한다."
+      }
+    }
+  }
+]
