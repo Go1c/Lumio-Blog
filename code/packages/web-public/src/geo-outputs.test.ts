@@ -387,8 +387,9 @@ describe('renderSitemap', () => {
 
     expect(xml.startsWith('<?xml version="1.0" encoding="UTF-8"?>')).toBe(true);
     expect(urlCount).toBe((xml.match(/<\/url>/g) ?? []).length);
-    // 8 个固定页(含 /docs/index.html) + 2 篇文章 + 1 个达标标签（SinglePostTag 已过滤）
-    expect(urlCount).toBe(11);
+    // 9 个固定页(含 /docs/index.html 与 /lighting/) + 2 篇文章 + 1 个达标标签（SinglePostTag 已过滤）
+    expect(xml).toContain('<loc>https://blog.lumio.games/lighting/</loc>');
+    expect(urlCount).toBe(12);
   });
 
   it('emits /docs/index.html and /docs/<slug>.html and never emits /posts/<doc-slug>.html', () => {

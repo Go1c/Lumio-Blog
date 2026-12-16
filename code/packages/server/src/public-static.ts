@@ -16,6 +16,9 @@ const ARCHIVE_PREFIXES = ['/tags/', '/folders/'] as const;
  * 或小写百分号编码(如 `/tags/rendering%2frealtime.html`),在此统一对齐到落盘文件名。
  */
 export function rewritePublicRequestPath(path: string): string {
+  if (path === '/lighting' || path === '/lighting/') {
+    return '/lighting/index.html';
+  }
   const doc = /^\/(?:wiki|docs)(?:\/(.*?))?\/?$/.exec(path);
   if (doc) {
     const slug = doc[1] || 'index';

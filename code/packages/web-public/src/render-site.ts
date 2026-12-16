@@ -1,4 +1,4 @@
-import { mkdir, writeFile, copyFile, readFile, readdir, rename, unlink } from 'node:fs/promises';
+import { mkdir, writeFile, copyFile, cp, readFile, readdir, rename, unlink } from 'node:fs/promises';
 import { join, dirname, posix } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
@@ -41,6 +41,7 @@ import { renderCliDocs } from './templates/cli-docs.js';
 import { renderSearch } from './templates/search.js';
 import { renderGraph } from './templates/graph.js';
 import { renderNewsletter } from './templates/newsletter.js';
+import { renderLighting } from './templates/lighting.js';
 import {
   hasSeparateWikiOrigin,
   isMarkdownNote,
@@ -147,7 +148,7 @@ async function retireLocales(out: string, prefixes: string[]): Promise<void> {
       await removeStaleHtmlFiles(join(dir, section), new Set(), ['.html', '.md']);
     }
     for (const file of ['index.html', 'about.html', '404.html', 'feed.xml', 'rss.xml', 'docs/feed.xml', 'llms.txt', 'llms-full.txt', 'wiki-llms.txt', 'wiki-llms-full.txt',
-      ...['about', 'articles', 'columns', 'cli', 'search', 'newsletter', 'graph', 'feed'].map((s) => s + '/index.html')]) {
+      ...['about', 'articles', 'columns', 'cli', 'search', 'newsletter', 'graph', 'feed', 'lighting'].map((s) => s + '/index.html')]) {
       await unlinkIfPresent(join(dir, file));
     }
   }
@@ -447,6 +448,14 @@ async function renderLocale(
     'utf-8',
   );
 
+  // LUMIO · LIGHTING 互动光照参考专题(/lighting/index.html)
+  await mkdir(join(opts.out, 'lighting'), { recursive: true });
+  await writeFile(
+    join(opts.out, 'lighting', 'index.html'),
+    await renderLighting(opts.config),
+    'utf-8',
+  );
+
   // 静态产物 — RSS 仅包含博客文章(rss_includable=1);sitemap / llms 区分 blogSeoNotes 与 docSeoNotes。
   const rssNotes = blogNotes.filter((n) => (n.rss_includable ?? 1) === 1);
   const blogSeoNotes = blogNotes.filter((n) => (n.seo_indexable ?? 1) === 1);
@@ -647,6 +656,7 @@ async function computeScriptsVersion(): Promise<string> {
 async function copyStaticAssets(out: string): Promise<void> {
   const directory = fileURLToPath(new URL('../public/', import.meta.url));
   for (const name of STATIC_ASSETS) await copyFile(join(directory, name), join(out, name));
+  await cp(join(directory, 'lighting', 'assets'), join(out, 'lighting', 'assets'), { recursive: true });
 }
 
 function primaryTagOf(byTag: Map<string, NoteRow[]>, slug: string): string | null {

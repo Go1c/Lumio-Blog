@@ -162,6 +162,7 @@ export function renderLlmsTxt(
 
   lines.push('## ' + t('optional'));
   lines.push('');
+  lines.push(`- [LUMIO · LIGHTING](${abs(config, '/lighting/')}): Interactive Three.js lighting reference (10 moods, A/B comparison, live tuning, JSON presets & AI prompts)`);
   lines.push(`- [${t('fullText')}](${abs(config, '/llms-full.txt')}): ${t('fullDescription')}`);
   lines.push(`- [RSS](${abs(config, '/feed.xml')}): ${t('feedUpdates')}`);
   lines.push(`- [Sitemap](${siteBase(config) + '/sitemap.xml'}): ${t('indexableUrls')}`);
@@ -410,6 +411,7 @@ export function sitemapItems(
     { path: '/', lastmod: siteLastmod },
     { path: '/articles/index.html', lastmod: siteLastmod },
     { path: '/columns/index.html', lastmod: siteLastmod },
+    { path: '/lighting/', lastmod: siteLastmod },
     { path: '/about.html', lastmod: siteLastmod },
     { path: '/tags/index.html', lastmod: siteLastmod },
     { path: '/folders/index.html', lastmod: siteLastmod },

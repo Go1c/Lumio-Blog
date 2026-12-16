@@ -18,6 +18,8 @@ describe('rewritePublicRequestPath', () => {
     expect(rewritePublicRequestPath('/folders/游戏开发.html')).toBe('/folders/游戏开发.html');
     expect(rewritePublicRequestPath('/folders/index.html')).toBe('/folders/index.html');
     expect(rewritePublicRequestPath('/posts/devlog-2611.html')).toBe('/posts/devlog-2611.html');
+    expect(rewritePublicRequestPath('/lighting')).toBe('/lighting/index.html');
+    expect(rewritePublicRequestPath('/lighting/')).toBe('/lighting/index.html');
   });
 
   it('normalizes bare reserved characters and lowercase reserved percent-encodings', () => {
