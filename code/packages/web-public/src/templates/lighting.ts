@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -700,6 +701,18 @@ const UI_STRINGS: Record<LightingLang, UiDict> = {
 };
 
 let cachedCatalog: LightingCatalog | null = null;
+let cachedAssetVersion: string | null = null;
+
+async function getLightingAssetVersion(): Promise<string> {
+  if (cachedAssetVersion) return cachedAssetVersion;
+  const hash = createHash('sha256');
+  for (const name of ['lighting.css', 'lighting-audio.js', 'lighting-app.js']) {
+    const file = fileURLToPath(new URL(`../../public/lighting/assets/${name}`, import.meta.url));
+    if (existsSync(file)) hash.update(await readFile(file));
+  }
+  cachedAssetVersion = hash.digest('hex').slice(0, 10);
+  return cachedAssetVersion;
+}
 
 export async function loadLightingCatalog(): Promise<LightingCatalog> {
   if (cachedCatalog) return cachedCatalog;
@@ -738,6 +751,7 @@ function buildLocalLangRoutes(config: SiteConfig): Partial<Record<LightingLang, 
 
 export async function renderLighting(config: SiteConfig): Promise<string> {
   const catalog = await loadLightingCatalog();
+  const assetVer = await getLightingAssetVersion();
   const lang = resolveLang(config);
   const ui = UI_STRINGS[lang];
   const activeLocCfg = activeLocale(config);
@@ -891,11 +905,7 @@ export async function renderLighting(config: SiteConfig): Promise<string> {
     .map((p) => {
       const loc = p.locales[lang];
       const isActive = p.slug === active.slug;
-      const isLeft = p.slug === defaultLeft.slug;
-      const isRight = p.slug === defaultRight.slug;
-      const cls = ['thumb-btn', isActive ? 'is-active' : '', isLeft ? 'is-compare-left' : '', isRight ? 'is-compare-right' : '']
-        .filter(Boolean)
-        .join(' ');
+      const cls = ['thumb-btn', isActive ? 'is-active' : ''].filter(Boolean).join(' ');
       return `<button type="button" class="${cls}" data-slug="${p.slug}" aria-pressed="${isActive ? 'true' : 'false'}">
       <span class="thumb-btn__img-box">
         <img src="${assetBase}/thumbs/${p.fileSlug}.webp" alt="${esc(loc.name)} (${esc(p.nameEn)})" width="400" height="225" loading="eager" decoding="async">
@@ -974,7 +984,7 @@ ${hreflangs.map(([h, u]) => `<link rel="alternate" hreflang="${h}" href="${esc(u
 <meta name="twitter:description" content="${esc(ui.metaDesc!)}">
 <meta name="twitter:image" content="${esc(ogImage)}">
 <link rel="icon" href="/favicon.ico">
-<link rel="stylesheet" href="${assetBase}/lighting.css">
+<link rel="stylesheet" href="${assetBase}/lighting.css?v=${assetVer}">
 <script type="application/ld+json">${JSON.stringify(jsonLd)}</script>
 </head>
 <body>
@@ -1308,8 +1318,8 @@ ${hreflangs.map(([h, u]) => `<link rel="alternate" hreflang="${h}" href="${esc(u
 
 <div id="lighting-toast" class="toast" role="status" aria-live="polite"></div>
 <script id="lumio-lighting-data" type="application/json">${bootPayload}</script>
-<script defer src="${assetBase}/lighting-audio.js"></script>
-<script defer src="${assetBase}/lighting-app.js"></script>
+<script defer src="${assetBase}/lighting-audio.js?v=${assetVer}"></script>
+<script defer src="${assetBase}/lighting-app.js?v=${assetVer}"></script>
 </body>
 </html>
 `;
