@@ -72,11 +72,25 @@ const UI_STRINGS: Record<LightingLang, UiDict> = {
   en: {
     siteName: 'LUMIO · LIGHTING',
     navBlog: 'Blog',
+    navWiki: 'Wiki',
+    navLab: 'Lighting Lab',
     soundOff: 'Sound',
     soundOn: 'Sound On',
     navArticle: 'Technical Study',
     navLumio: 'Lumio Games',
     navStudio: 'Creator Studio',
+    modeVideo: '10-Mood Reel',
+    videoPause: '⏸ Pause',
+    videoPlay: '▶ Play',
+    hubTitle: 'Lumio Creator Studio',
+    hubTagline: 'Build & ship playable web games',
+    hubDesc: 'Built a Three.js or AI prototype with these presets? Host WebGL & H5 games free on Lumio Games with built-in cloud saves and leaderboards.',
+    hubChipArticle: '📖 Deep Dive',
+    hubChipWiki: '📘 Publishing Wiki',
+    hubChipCommunity: '💬 Discord',
+    hubChipSubscribe: '🔔 Updates',
+    hubEnterStudio: 'Open Creator Studio →',
+    promptAnchorBtn: 'AI Prompts ↓',
     navDownloads: 'Downloads',
     navGithub: 'GitHub',
     funnelStripCopy: 'Built by Lumio Games — free WebGL & H5 game hosting with cloud saves & leaderboard SDK.',
@@ -215,11 +229,25 @@ const UI_STRINGS: Record<LightingLang, UiDict> = {
   zh: {
     siteName: 'LUMIO · LIGHTING',
     navBlog: '技术博客',
+    navWiki: '知识库',
+    navLab: '光影实验',
     soundOff: '氛围音乐',
     soundOn: '音乐开',
-    navArticle: '深度技术文章',
+    navArticle: '原理解析',
     navLumio: 'Lumio 官网',
     navStudio: '创作中心',
+    modeVideo: '10 种光影连播',
+    videoPause: '⏸ 暂停连播',
+    videoPlay: '▶ 继续连播',
+    hubTitle: 'Lumio 创作中心',
+    hubTagline: '一起做出好玩的游戏',
+    hubDesc: '用这套 Three.js 光照做好了原型？直接来 Lumio Games 免费托管 WebGL / H5 游戏，内置云存档与排行榜 SDK。',
+    hubChipArticle: '📖 原理解析',
+    hubChipWiki: '📘 发行知识库',
+    hubChipCommunity: '💬 开发者社群',
+    hubChipSubscribe: '🔔 订阅更新',
+    hubEnterStudio: '进入创作中心 →',
+    promptAnchorBtn: 'AI 提示词 ↓',
     navDownloads: '下载资源',
     navGithub: 'GitHub',
     funnelStripCopy: 'Lumio Games 开源出品 · 免费托管你的 Three.js / WebGL 网页游戏（内置云存档与排行榜 SDK）',
@@ -358,11 +386,25 @@ const UI_STRINGS: Record<LightingLang, UiDict> = {
   ja: {
     siteName: 'LUMIO · LIGHTING',
     navBlog: '技術ブログ',
+    navWiki: 'ナレッジWiki',
+    navLab: 'ライティング実験',
     soundOff: 'BGM',
     soundOn: 'BGM オン',
     navArticle: '解説記事',
     navLumio: 'Lumio Games',
     navStudio: 'スタジオ',
+    modeVideo: '10種連続再生',
+    videoPause: '⏸ 一時停止',
+    videoPlay: '▶ 再生',
+    hubTitle: 'Lumio クリエイタースタジオ',
+    hubTagline: '面白い Web ゲームをすぐ公開',
+    hubDesc: 'この Three.js プリセットで作った WebGL / H5 ゲームをサーバー不要で無料配信。クラウドセーブ・ランキング SDK も標準搭載。',
+    hubChipArticle: '📖 技術解説',
+    hubChipWiki: '📘 20媒体Wiki',
+    hubChipCommunity: '💬 Discord',
+    hubChipSubscribe: '🔔 更新購読',
+    hubEnterStudio: 'スタジオを開く →',
+    promptAnchorBtn: 'AI プロンプト ↓',
     navDownloads: 'ダウンロード',
     navGithub: 'GitHub',
     funnelStripCopy: 'Lumio Games 制作 · WebGL / H5 ゲーム無料ホスティング＆クラウドセーブ・ランキング SDK',
@@ -501,11 +543,25 @@ const UI_STRINGS: Record<LightingLang, UiDict> = {
   ko: {
     siteName: 'LUMIO · LIGHTING',
     navBlog: '기술 블로그',
+    navWiki: '위키',
+    navLab: '라이팅 랩',
     soundOff: '사운드',
     soundOn: '사운드 켜짐',
-    navArticle: '기술 해설 글',
+    navArticle: '원리 해설',
     navLumio: 'Lumio Games',
     navStudio: '스튜디오',
+    modeVideo: '10종 연속 재생',
+    videoPause: '⏸ 일시정지',
+    videoPlay: '▶ 재생',
+    hubTitle: 'Lumio 크리에이터 스튜디오',
+    hubTagline: '재미있는 웹 게임을 바로 출시',
+    hubDesc: '이 Three.js 프리셋으로 만든 WebGL / H5 게임을 서버 없이 무료 호스팅하세요. 클라우드 세이브와 리더보드 SDK를 기본 제공합니다.',
+    hubChipArticle: '📖 기술 원리',
+    hubChipWiki: '📘 출시 위키',
+    hubChipCommunity: '💬 Discord',
+    hubChipSubscribe: '🔔 업데이트',
+    hubEnterStudio: '스튜디오 열기 →',
+    promptAnchorBtn: 'AI 프롬프트 ↓',
     navDownloads: '다운로드',
     navGithub: 'GitHub',
     funnelStripCopy: 'Lumio Games 제작 · WebGL / H5 게임 무료 호스팅 및 클라우드 세이브·리더보드 SDK',
@@ -695,6 +751,7 @@ export async function renderLighting(config: SiteConfig): Promise<string> {
   const trackPath = `${assetBase}/audio/sea-breeze-ambient.mp3`;
   const trackUrl = existsSync(new URL(`../../public${trackPath}`, import.meta.url)) ? trackPath : undefined;
   const downloadBase = (process.env.LUMIO_LIGHTING_DOWNLOAD_BASE?.trim() || 'https://s3.lumio.games/lumio-blog/lighting').replace(/\/+$/, '');
+  const videoUrl = process.env.LUMIO_LIGHTING_VIDEO_URL?.trim() || `${downloadBase}/lighting-hero-10-moods.mp4`;
   const ogImage = `${origin}${assetBase}/og/og-${lang}.jpg`;
   const blogHomeHref = localePath(config, '/');
   const articleHref = localePath(config, '/posts/lighting.html');
@@ -784,6 +841,7 @@ export async function renderLighting(config: SiteConfig): Promise<string> {
     initialLang: lang,
     assetBase,
     trackUrl,
+    videoUrl,
     downloadBase,
     langRoutes,
     ui: UI_STRINGS,
@@ -841,9 +899,11 @@ export async function renderLighting(config: SiteConfig): Promise<string> {
       return `<button type="button" class="${cls}" data-slug="${p.slug}" aria-pressed="${isActive ? 'true' : 'false'}">
       <span class="thumb-btn__img-box">
         <img src="${assetBase}/thumbs/${p.fileSlug}.webp" alt="${esc(loc.name)} (${esc(p.nameEn)})" width="400" height="225" loading="eager" decoding="async">
+        <span class="thumb-btn__dot" style="background:${p.params.sunColor}"></span>
         <span class="thumb-btn__key">${esc(p.key)}</span>
       </span>
       <span class="thumb-btn__label">${esc(loc.name)}</span>
+      <span class="thumb-btn__bar"><i></i></span>
     </button>`;
     })
     .join('\n');
@@ -895,7 +955,7 @@ export async function renderLighting(config: SiteConfig): Promise<string> {
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#F5F2EA">
+<meta name="theme-color" content="#F7FAFF">
 <title>${esc(ui.metaTitle!)}</title>
 <meta name="description" content="${esc(ui.metaDesc!)}">
 <link rel="canonical" href="${esc(canonicalUrl)}">
@@ -921,17 +981,20 @@ ${hreflangs.map(([h, u]) => `<link rel="alternate" hreflang="${h}" href="${esc(u
 <header class="folio-bar">
   <div class="wrap folio-bar__inner">
     <div class="folio-brand">
-      <a class="folio-brand__mark" href="${esc(canonicalPath)}">${lumioMark('lumio-hdr-mark', 18)}<span>LUMIO · LIGHTING</span></a>
-      <span class="folio-brand__sep" aria-hidden="true"></span>
-      <nav class="folio-brand__links" aria-label="Breadcrumb">
-        <a href="${esc(platformUrl)}" target="_blank" rel="noopener" data-i18n="navLumio">${esc(ui.navLumio!)}</a>
+      <a class="folio-brand__mark" href="${esc(platformUrl)}" target="_blank" rel="noopener">
+        ${lumioMark('lumio-hdr-mark', 30)}
+        <span class="folio-brand__word">Lumio<span class="folio-brand__sub">GAMES</span></span>
+      </a>
+      <nav class="folio-brand__links" aria-label="Primary navigation">
+        <a href="${esc(wikiUrl)}" target="_blank" rel="noopener" data-i18n="navWiki">${esc(ui.navWiki!)}</a>
         <a href="${esc(blogHomeHref)}" data-i18n="navBlog">${esc(ui.navBlog!)}</a>
+        <a href="${esc(canonicalPath)}" class="is-current" aria-current="page" data-i18n="navLab">${esc(ui.navLab!)}</a>
         <a href="${esc(articleHref)}" data-i18n="navArticle">${esc(ui.navArticle!)}</a>
       </nav>
     </div>
     <div class="folio-nav">
       <button type="button" id="btn-toggle-audio" class="folio-audio" aria-pressed="true" disabled>
-        <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
           <path d="M9 18V5l11-2v13M9 9l11-2" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
           <ellipse cx="6" cy="18" rx="4" ry="3"/><ellipse cx="17" cy="16" rx="4" ry="3"/>
         </svg>
@@ -939,188 +1002,176 @@ ${hreflangs.map(([h, u]) => `<link rel="alternate" hreflang="${h}" href="${esc(u
       </button>
       <div class="lang-switch" role="group" aria-label="Language switcher">${langButtonsHtml}</div>
       <a class="folio-studio-link" href="${esc(studioUrl)}" target="_blank" rel="noopener" data-i18n="navStudio">${esc(ui.navStudio!)}</a>
-      <a class="folio-repo-link" href="#downloads">
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-        <span data-i18n="navDownloads">${esc(ui.navDownloads!)}</span>
-      </a>
     </div>
   </div>
 </header>
 
 <main>
-  <section class="masthead">
-    <div class="wrap masthead__grid">
-      <div>
-        <p class="masthead__kicker" data-i18n="kicker">${esc(ui.kicker!)}</p>
-        <h1 class="masthead__title" data-i18n="h1">${esc(ui.h1!)}</h1>
-        <p class="masthead__sub" data-i18n="subtitle">${esc(ui.subtitle!)}</p>
-      </div>
-      <div class="mode-tabs" role="group" aria-label="Viewer mode">
-        <button type="button" class="mode-tab" data-mode="compare" aria-pressed="true" data-i18n="modeCompare">${esc(ui.modeCompare!)}</button>
-        <button type="button" class="mode-tab" data-mode="single" aria-pressed="false" data-i18n="modeSingle">${esc(ui.modeSingle!)}</button>
-        <button type="button" class="mode-tab" data-mode="live" aria-pressed="false" data-i18n="modeLive">${esc(ui.modeLive!)}</button>
-      </div>
-    </div>
-  </section>
-
-  <section class="stage-section">
-    <div class="wrap">
-      <div class="stage-frame">
-        <div id="stage-compare" class="stage-view compare-stage" style="--split:50%">
-          <div class="compare-layer compare-layer--right">
-            <img id="compare-img-right" src="${assetBase}/scenes/${defaultRight.fileSlug}.webp" alt="${esc(defaultRight.locales[lang].name)}" width="1440" height="810" fetchpriority="high">
+  <!-- Above-the-Fold V2 Bento Hero: Video-First Cinema + Live Inspector -->
+  <section class="bento-hero">
+    <div class="wrap bento-grid">
+      <div class="theater-shell">
+        <div class="theater-head">
+          <div class="theater-title-group">
+            <h1 class="theater-title" data-i18n="h1">${esc(ui.h1!)}</h1>
           </div>
-          <div class="compare-layer compare-layer--left">
-            <img id="compare-img-left" src="${assetBase}/scenes/${defaultLeft.fileSlug}.webp" alt="${esc(activeLoc.name)}" width="1440" height="810" fetchpriority="high">
-          </div>
-          <span id="compare-badge-left" class="plate-badge plate-badge--left"><span class="plate-badge__num">03</span>${esc(activeLoc.name)}</span>
-          <span id="compare-badge-right" class="plate-badge plate-badge--right"><span class="plate-badge__num">05</span>${esc(defaultRight.locales[lang].name)}</span>
-          <div class="compare-divider" aria-hidden="true"></div>
-          <button type="button" id="compare-handle" class="compare-handle" role="slider" aria-label="Comparison divider" aria-valuemin="2" aria-valuemax="98" aria-valuenow="50">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l-5 6 5 6M15 6l5 6-5 6"/></svg>
-          </button>
-        </div>
-
-        <div id="stage-single" class="stage-view single-stage" hidden>
-          <img id="single-img" src="${assetBase}/scenes/${active.fileSlug}.webp" alt="${esc(activeLoc.name)}" width="1440" height="810">
-          <span id="single-badge" class="plate-badge plate-badge--left"><span class="plate-badge__num">03/10</span>${esc(activeLoc.name)}</span>
-          <button type="button" id="btn-prev-preset" class="stage-nav-btn stage-nav-btn--prev" aria-label="Previous preset">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m15 6-6 6 6 6"/></svg>
-          </button>
-          <button type="button" id="btn-next-preset" class="stage-nav-btn stage-nav-btn--next" aria-label="Next preset">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m9 6 6 6-6 6"/></svg>
-          </button>
-        </div>
-
-        <div id="stage-live" class="stage-view live-stage" hidden>
-          <canvas id="live-canvas" width="1280" height="720"></canvas>
-          <div id="live-overlay" class="live-overlay">
-            <p id="live-overlay-title" class="live-overlay__title">${esc(ui.loadingEngineTitle!)}</p>
-            <p id="live-overlay-text" class="live-overlay__text">${esc(ui.loadingEngineDesc!)}</p>
+          <div class="mode-tabs" role="group" aria-label="Viewer mode">
+            <button type="button" class="mode-tab" data-mode="video" aria-pressed="true" data-i18n="modeVideo">${esc(ui.modeVideo!)}</button>
+            <button type="button" class="mode-tab" data-mode="compare" aria-pressed="false" data-i18n="modeCompare">${esc(ui.modeCompare!)}</button>
+            <button type="button" class="mode-tab" data-mode="live" aria-pressed="false" data-i18n="modeLive">${esc(ui.modeLive!)}</button>
           </div>
         </div>
-      </div>
 
-      <div class="stage-toolbar">
-        <div id="compare-controls" class="compare-controls">
-          <label class="slot-picker">
-            <button type="button" id="btn-target-left" class="slot-target-btn" aria-pressed="true">A</button>
-            <span data-i18n="leftSlot">${esc(ui.leftSlot!)}</span>
-            <select id="select-compare-left" aria-label="Left lighting preset">${selectOptions(defaultLeft.slug)}</select>
-          </label>
-          <button type="button" id="btn-swap-compare" class="btn btn--sm" data-i18n="swap">${esc(ui.swap!)}</button>
-          <label class="slot-picker">
-            <button type="button" id="btn-target-right" class="slot-target-btn" aria-pressed="false">B</button>
-            <span data-i18n="rightSlot">${esc(ui.rightSlot!)}</span>
-            <select id="select-compare-right" aria-label="Right lighting preset">${selectOptions(defaultRight.slug)}</select>
-          </label>
-        </div>
-        <div class="toolbar-actions">
-          <button type="button" id="btn-copy-share" class="btn btn--sm" data-i18n="copyShare">${esc(ui.copyShare!)}</button>
-          <button type="button" id="btn-dl-current-card" class="btn btn--sm btn--primary" data-i18n="downloadCardBtn">${esc(ui.downloadCardBtn!)}</button>
-        </div>
-      </div>
+        <div class="stage-frame">
+          <div id="stage-video" class="stage-view">
+            <video id="hero-video" src="${esc(videoUrl)}" poster="${assetBase}/scenes/${active.fileSlug}.webp" autoplay loop muted playsinline preload="auto"></video>
+            <button type="button" id="btn-video-play" class="video-hud-btn" data-i18n="videoPause">${esc(ui.videoPause!)}</button>
+          </div>
 
-      <div id="webgl-fallback-note" class="webgl-fallback-note" hidden data-i18n="webglFallbackBanner">${esc(ui.webglFallbackBanner!)}</div>
+          <div id="stage-compare" class="stage-view compare-stage" style="--split:50%" hidden>
+            <div class="compare-layer compare-layer--right">
+              <img id="compare-img-right" src="${assetBase}/scenes/${defaultRight.fileSlug}.webp" alt="${esc(defaultRight.locales[lang].name)}" width="1440" height="810">
+            </div>
+            <div class="compare-layer compare-layer--left">
+              <img id="compare-img-left" src="${assetBase}/scenes/${defaultLeft.fileSlug}.webp" alt="${esc(activeLoc.name)}" width="1440" height="810">
+            </div>
+            <span id="compare-badge-left" class="plate-badge plate-badge--left"><span class="plate-badge__num">03</span>${esc(activeLoc.name)}</span>
+            <span id="compare-badge-right" class="plate-badge plate-badge--right"><span class="plate-badge__num">05</span>${esc(defaultRight.locales[lang].name)}</span>
+            <div class="compare-divider" aria-hidden="true"></div>
+            <button type="button" id="compare-handle" class="compare-handle" role="slider" aria-label="Comparison divider" aria-valuemin="2" aria-valuemax="98" aria-valuenow="50">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l-5 6 5 6M15 6l5 6-5 6"/></svg>
+            </button>
+          </div>
 
-      <div class="stage-funnel-strip" role="note" aria-label="Lumio Games Creator Studio">
-        <div class="stage-funnel-strip__copy">
-          ${lumioMark('lumio-strip-mark', 18)}
-          <span data-i18n="funnelStripCopy">${esc(ui.funnelStripCopy!)}</span>
-        </div>
-        <div class="stage-funnel-strip__actions">
-          <a class="stage-funnel-strip__cta" href="${esc(studioUrl)}" target="_blank" rel="noopener" data-i18n="funnelStripStudio">${esc(ui.funnelStripStudio!)}</a>
-          <a class="stage-funnel-strip__link" href="${esc(wikiUrl)}" target="_blank" rel="noopener" data-i18n="funnelStripWiki">${esc(ui.funnelStripWiki!)}</a>
-          <a class="stage-funnel-strip__link" href="${esc(communityUrl)}" target="_blank" rel="noopener" data-i18n="funnelStripCommunity">${esc(ui.funnelStripCommunity!)}</a>
-        </div>
-      </div>
+          <div id="stage-single" class="stage-view single-stage" hidden>
+            <img id="single-img" src="${assetBase}/scenes/${active.fileSlug}.webp" alt="${esc(activeLoc.name)}" width="1440" height="810">
+            <span id="single-badge" class="plate-badge plate-badge--left"><span class="plate-badge__num">03/10</span>${esc(activeLoc.name)}</span>
+            <button type="button" id="btn-prev-preset" class="stage-nav-btn stage-nav-btn--prev" aria-label="Previous preset">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m15 6-6 6 6 6"/></svg>
+            </button>
+            <button type="button" id="btn-next-preset" class="stage-nav-btn stage-nav-btn--next" aria-label="Next preset">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m9 6 6 6-6 6"/></svg>
+            </button>
+          </div>
 
-      <section id="tuning-panel" class="tuning-panel" hidden aria-label="Live Three.js Tuning Controls">
-        <div class="tuning-panel__head">
-          <h2 class="tuning-panel__title" data-i18n="tuningTitle">${esc(ui.tuningTitle!)}</h2>
-          <div class="toolbar-actions">
-            <button type="button" id="btn-reset-tune" class="btn btn--sm" data-i18n="resetPreset">${esc(ui.resetPreset!)}</button>
-            <button type="button" id="btn-copy-tuned-json" class="btn btn--sm" data-i18n="copyTunedJson">${esc(ui.copyTunedJson!)}</button>
-            <button type="button" id="btn-export-tuned-card" class="btn btn--sm btn--accent" data-i18n="exportTunedCard">${esc(ui.exportTunedCard!)}</button>
+          <div id="stage-live" class="stage-view live-stage" hidden>
+            <canvas id="live-canvas" width="1280" height="720"></canvas>
+            <div id="live-overlay" class="live-overlay">
+              <p id="live-overlay-title" class="live-overlay__title">${esc(ui.loadingEngineTitle!)}</p>
+              <p id="live-overlay-text" class="live-overlay__text">${esc(ui.loadingEngineDesc!)}</p>
+            </div>
+          </div>
+
+          <div class="video-progress"><i id="video-global-progress"></i></div>
+        </div>
+
+        <div id="compare-controls" class="stage-toolbar compare-controls" hidden>
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+            <label class="slot-picker">
+              <button type="button" id="btn-target-left" class="slot-target-btn" aria-pressed="true">A</button>
+              <span data-i18n="leftSlot">${esc(ui.leftSlot!)}</span>
+              <select id="select-compare-left" aria-label="Left lighting preset">${selectOptions(defaultLeft.slug)}</select>
+            </label>
+            <button type="button" id="btn-swap-compare" class="btn btn--sm" data-i18n="swap">${esc(ui.swap!)}</button>
+            <label class="slot-picker">
+              <button type="button" id="btn-target-right" class="slot-target-btn" aria-pressed="false">B</button>
+              <span data-i18n="rightSlot">${esc(ui.rightSlot!)}</span>
+              <select id="select-compare-right" aria-label="Right lighting preset">${selectOptions(defaultRight.slug)}</select>
+            </label>
           </div>
         </div>
-        <div class="tuning-grid">
-          <label class="ctrl-field"><span class="ctrl-field__top"><span data-i18n="pSunColor">${esc(ui.pSunColor!)}</span><span class="ctrl-field__val" data-tune-val="sunColor">${ap.sunColor}</span></span><span class="ctrl-color-row"><input type="color" data-tune="sunColor" value="${ap.sunColor}"></span></label>
-          <label class="ctrl-field"><span class="ctrl-field__top"><span data-i18n="pSunAzimuth">${esc(ui.pSunAzimuth!)}</span><span class="ctrl-field__val" data-tune-val="sunAzimuthDeg">${ap.sunAzimuthDeg}°</span></span><input type="range" data-tune="sunAzimuthDeg" min="-180" max="180" step="1" value="${ap.sunAzimuthDeg}"></label>
-          <label class="ctrl-field"><span class="ctrl-field__top"><span data-i18n="pSunElevation">${esc(ui.pSunElevation!)}</span><span class="ctrl-field__val" data-tune-val="sunElevationDeg">${ap.sunElevationDeg}°</span></span><input type="range" data-tune="sunElevationDeg" min="1" max="85" step="0.5" value="${ap.sunElevationDeg}"></label>
-          <label class="ctrl-field"><span class="ctrl-field__top"><span data-i18n="pSunIntensity">${esc(ui.pSunIntensity!)}</span><span class="ctrl-field__val" data-tune-val="sunIntensity">${ap.sunIntensity}</span></span><input type="range" data-tune="sunIntensity" min="0" max="10" step="0.05" value="${ap.sunIntensity}"></label>
-          <label class="ctrl-field"><span class="ctrl-field__top"><span data-i18n="pAmbientColor">${esc(ui.pAmbientColor!)}</span><span class="ctrl-field__val" data-tune-val="ambientColor">${ap.ambientColor}</span></span><span class="ctrl-color-row"><input type="color" data-tune="ambientColor" value="${ap.ambientColor}"></span></label>
-          <label class="ctrl-field"><span class="ctrl-field__top"><span data-i18n="pGroundColor">${esc(ui.pGroundColor!)}</span><span class="ctrl-field__val" data-tune-val="groundColor">${ap.groundColor}</span></span><span class="ctrl-color-row"><input type="color" data-tune="groundColor" value="${ap.groundColor}"></span></label>
-          <label class="ctrl-field"><span class="ctrl-field__top"><span data-i18n="pAmbientIntensity">${esc(ui.pAmbientIntensity!)}</span><span class="ctrl-field__val" data-tune-val="ambientIntensity">${ap.ambientIntensity}</span></span><input type="range" data-tune="ambientIntensity" min="0.1" max="3" step="0.02" value="${ap.ambientIntensity}"></label>
-          <label class="ctrl-field"><span class="ctrl-field__top"><span data-i18n="pFogColor">${esc(ui.pFogColor!)}</span><span class="ctrl-field__val" data-tune-val="fogColor">${ap.fogColor}</span></span><span class="ctrl-color-row"><input type="color" data-tune="fogColor" value="${ap.fogColor}"></span></label>
-          <label class="ctrl-field"><span class="ctrl-field__top"><span data-i18n="pFogDensity">${esc(ui.pFogDensity!)}</span><span class="ctrl-field__val" data-tune-val="fogDensity">${ap.fogDensity}</span></span><input type="range" data-tune="fogDensity" min="0.002" max="0.09" step="0.001" value="${ap.fogDensity}"></label>
-          <label class="ctrl-field"><span class="ctrl-field__top"><span data-i18n="pExposure">${esc(ui.pExposure!)}</span><span class="ctrl-field__val" data-tune-val="exposure">${ap.exposure}</span></span><input type="range" data-tune="exposure" min="0.4" max="1.5" step="0.01" value="${ap.exposure}"></label>
-          <label class="ctrl-field"><span class="ctrl-field__top"><span data-i18n="pBloom">${esc(ui.pBloom!)}</span><span class="ctrl-field__val" data-tune-val="bloomStrength">${ap.bloomStrength}</span></span><input type="range" data-tune="bloomStrength" min="0" max="1.2" step="0.01" value="${ap.bloomStrength}"></label>
-          <label class="ctrl-field"><span class="ctrl-field__top"><span data-i18n="pLampIntensity">${esc(ui.pLampIntensity!)}</span><span class="ctrl-field__val" data-tune-val="lampIntensity">${ap.lampIntensity}</span></span><input type="range" data-tune="lampIntensity" min="0" max="2" step="0.02" value="${ap.lampIntensity}"></label>
-          <label class="ctrl-field"><span class="ctrl-field__top"><span>Neon</span><span class="ctrl-field__val" data-tune-val="neon">${ap.neon}</span></span><input type="range" data-tune="neon" min="0" max="1" step="0.02" value="${ap.neon}"></label>
-          <label class="ctrl-field"><span class="ctrl-field__top"><span data-i18n="pSaturation">${esc(ui.pSaturation!)}</span><span class="ctrl-field__val" data-tune-val="saturation">${ap.saturation}</span></span><input type="range" data-tune="saturation" min="0.3" max="1.6" step="0.01" value="${ap.saturation}"></label>
-          <label class="ctrl-field"><span class="ctrl-field__top"><span data-i18n="pShadowTint">${esc(ui.pShadowTint!)}</span><span class="ctrl-field__val" data-tune-val="shadowTint">${ap.shadowTint}</span></span><span class="ctrl-color-row"><input type="color" data-tune="shadowTint" value="${ap.shadowTint}"></span></label>
-          <label class="ctrl-field"><span class="ctrl-field__top"><span data-i18n="pFilmGrain">${esc(ui.pFilmGrain!)}</span><span class="ctrl-field__val" data-tune-val="filmGrain">${ap.filmGrain}</span></span><input type="range" data-tune="filmGrain" min="0" max="0.1" step="0.002" value="${ap.filmGrain}"></label>
-        </div>
-        <div class="ctrl-toggles">
-          <label class="ctrl-toggle"><input type="checkbox" data-tune="rain"> <span>Rain</span></label>
-          <label class="ctrl-toggle"><input type="checkbox" data-tune="snow"> <span>Snow</span></label>
-          <label class="ctrl-toggle"><input type="checkbox" data-tune="moon"> <span>Moon Disc</span></label>
-        </div>
-      </section>
 
-      <div class="thumb-strip-wrap">
-        <div class="thumb-strip-head"><span data-i18n="thumbHint">${esc(ui.thumbHint!)}</span></div>
+        <div id="webgl-fallback-note" class="webgl-fallback-note" hidden data-i18n="webglFallbackBanner">${esc(ui.webglFallbackBanner!)}</div>
+
+        <section id="tuning-panel" class="tuning-panel" hidden aria-label="Live Three.js Tuning Controls">
+          <div class="tuning-panel__head">
+            <h2 class="tuning-panel__title" data-i18n="tuningTitle">${esc(ui.tuningTitle!)}</h2>
+            <div class="toolbar-actions">
+              <button type="button" id="btn-reset-tune" class="btn btn--sm" data-i18n="resetPreset">${esc(ui.resetPreset!)}</button>
+              <button type="button" id="btn-copy-tuned-json" class="btn btn--sm" data-i18n="copyTunedJson">${esc(ui.copyTunedJson!)}</button>
+              <button type="button" id="btn-export-tuned-card" class="btn btn--sm btn--primary" data-i18n="exportTunedCard">${esc(ui.exportTunedCard!)}</button>
+            </div>
+          </div>
+          <div class="tuning-grid">
+            <label class="ctrl-field"><span class="ctrl-field__top"><span data-i18n="pSunColor">${esc(ui.pSunColor!)}</span><span class="ctrl-field__val" data-tune-val="sunColor">${ap.sunColor}</span></span><span class="ctrl-color-row"><input type="color" data-tune="sunColor" value="${ap.sunColor}"></span></label>
+            <label class="ctrl-field"><span class="ctrl-field__top"><span data-i18n="pSunAzimuth">${esc(ui.pSunAzimuth!)}</span><span class="ctrl-field__val" data-tune-val="sunAzimuthDeg">${ap.sunAzimuthDeg}°</span></span><input type="range" data-tune="sunAzimuthDeg" min="-180" max="180" step="1" value="${ap.sunAzimuthDeg}"></label>
+            <label class="ctrl-field"><span class="ctrl-field__top"><span data-i18n="pSunElevation">${esc(ui.pSunElevation!)}</span><span class="ctrl-field__val" data-tune-val="sunElevationDeg">${ap.sunElevationDeg}°</span></span><input type="range" data-tune="sunElevationDeg" min="1" max="85" step="0.5" value="${ap.sunElevationDeg}"></label>
+            <label class="ctrl-field"><span class="ctrl-field__top"><span data-i18n="pSunIntensity">${esc(ui.pSunIntensity!)}</span><span class="ctrl-field__val" data-tune-val="sunIntensity">${ap.sunIntensity}</span></span><input type="range" data-tune="sunIntensity" min="0" max="10" step="0.05" value="${ap.sunIntensity}"></label>
+            <label class="ctrl-field"><span class="ctrl-field__top"><span data-i18n="pAmbientColor">${esc(ui.pAmbientColor!)}</span><span class="ctrl-field__val" data-tune-val="ambientColor">${ap.ambientColor}</span></span><span class="ctrl-color-row"><input type="color" data-tune="ambientColor" value="${ap.ambientColor}"></span></label>
+            <label class="ctrl-field"><span class="ctrl-field__top"><span data-i18n="pGroundColor">${esc(ui.pGroundColor!)}</span><span class="ctrl-field__val" data-tune-val="groundColor">${ap.groundColor}</span></span><span class="ctrl-color-row"><input type="color" data-tune="groundColor" value="${ap.groundColor}"></span></label>
+            <label class="ctrl-field"><span class="ctrl-field__top"><span data-i18n="pAmbientIntensity">${esc(ui.pAmbientIntensity!)}</span><span class="ctrl-field__val" data-tune-val="ambientIntensity">${ap.ambientIntensity}</span></span><input type="range" data-tune="ambientIntensity" min="0.1" max="3" step="0.02" value="${ap.ambientIntensity}"></label>
+            <label class="ctrl-field"><span class="ctrl-field__top"><span data-i18n="pFogColor">${esc(ui.pFogColor!)}</span><span class="ctrl-field__val" data-tune-val="fogColor">${ap.fogColor}</span></span><span class="ctrl-color-row"><input type="color" data-tune="fogColor" value="${ap.fogColor}"></span></label>
+            <label class="ctrl-field"><span class="ctrl-field__top"><span data-i18n="pFogDensity">${esc(ui.pFogDensity!)}</span><span class="ctrl-field__val" data-tune-val="fogDensity">${ap.fogDensity}</span></span><input type="range" data-tune="fogDensity" min="0.002" max="0.09" step="0.001" value="${ap.fogDensity}"></label>
+            <label class="ctrl-field"><span class="ctrl-field__top"><span data-i18n="pExposure">${esc(ui.pExposure!)}</span><span class="ctrl-field__val" data-tune-val="exposure">${ap.exposure}</span></span><input type="range" data-tune="exposure" min="0.4" max="1.5" step="0.01" value="${ap.exposure}"></label>
+            <label class="ctrl-field"><span class="ctrl-field__top"><span data-i18n="pBloom">${esc(ui.pBloom!)}</span><span class="ctrl-field__val" data-tune-val="bloomStrength">${ap.bloomStrength}</span></span><input type="range" data-tune="bloomStrength" min="0" max="1.2" step="0.01" value="${ap.bloomStrength}"></label>
+            <label class="ctrl-field"><span class="ctrl-field__top"><span data-i18n="pLampIntensity">${esc(ui.pLampIntensity!)}</span><span class="ctrl-field__val" data-tune-val="lampIntensity">${ap.lampIntensity}</span></span><input type="range" data-tune="lampIntensity" min="0" max="2" step="0.02" value="${ap.lampIntensity}"></label>
+            <label class="ctrl-field"><span class="ctrl-field__top"><span>Neon</span><span class="ctrl-field__val" data-tune-val="neon">${ap.neon}</span></span><input type="range" data-tune="neon" min="0" max="1" step="0.02" value="${ap.neon}"></label>
+            <label class="ctrl-field"><span class="ctrl-field__top"><span data-i18n="pSaturation">${esc(ui.pSaturation!)}</span><span class="ctrl-field__val" data-tune-val="saturation">${ap.saturation}</span></span><input type="range" data-tune="saturation" min="0.3" max="1.6" step="0.01" value="${ap.saturation}"></label>
+            <label class="ctrl-field"><span class="ctrl-field__top"><span data-i18n="pShadowTint">${esc(ui.pShadowTint!)}</span><span class="ctrl-field__val" data-tune-val="shadowTint">${ap.shadowTint}</span></span><span class="ctrl-color-row"><input type="color" data-tune="shadowTint" value="${ap.shadowTint}"></span></label>
+            <label class="ctrl-field"><span class="ctrl-field__top"><span data-i18n="pFilmGrain">${esc(ui.pFilmGrain!)}</span><span class="ctrl-field__val" data-tune-val="filmGrain">${ap.filmGrain}</span></span><input type="range" data-tune="filmGrain" min="0" max="0.1" step="0.002" value="${ap.filmGrain}"></label>
+          </div>
+          <div class="ctrl-toggles">
+            <label class="ctrl-toggle"><input type="checkbox" data-tune="rain"> <span>Rain</span></label>
+            <label class="ctrl-toggle"><input type="checkbox" data-tune="snow"> <span>Snow</span></label>
+            <label class="ctrl-toggle"><input type="checkbox" data-tune="moon"> <span>Moon Disc</span></label>
+          </div>
+        </section>
+
         <nav id="thumb-strip" class="thumb-strip" aria-label="10 lighting presets">${thumbButtonsHtml}</nav>
       </div>
-    </div>
-  </section>
 
-  <section class="dossier-section">
-    <div class="wrap dossier-grid">
-      <div>
-        <div id="dossier-index" class="dossier-kicker">${esc(ui.plateLabel!)} 03 / 10</div>
-        <h2 id="dossier-title" class="dossier-title">${esc(activeLoc.name)}</h2>
-        <p id="dossier-subtitle" class="dossier-subtitle">${esc(lang === 'en' ? active.nameZh : active.nameEn)}</p>
-        <p id="dossier-tagline" class="dossier-tagline">${esc(activeLoc.tagline)}</p>
-        <div class="dossier-block">
-          <h3 class="dossier-block__label" data-i18n="useCasesHeading">${esc(ui.useCasesHeading!)}</h3>
-          <ul id="dossier-usecases" class="dossier-list">${activeLoc.useCases.map((u) => `<li>${esc(u)}</li>`).join('')}</ul>
-        </div>
-        <div class="dossier-block">
-          <h3 class="dossier-block__label" data-i18n="designHeading">${esc(ui.designHeading!)}</h3>
-          <p id="dossier-design" class="dossier-prose">${esc(activeLoc.designNotes)}</p>
-        </div>
-      </div>
-
-      <div class="spec-card">
-        <div class="spec-card__head">
-          <span class="spec-badge" data-i18n="measuredBadge">${esc(ui.measuredBadge!)}</span>
-          <div class="toolbar-actions">
-            <button type="button" id="btn-copy-preset-json" class="btn btn--sm" data-i18n="copyPresetJson">${esc(ui.copyPresetJson!)}</button>
-            <button type="button" id="btn-dl-preset-json" class="btn btn--sm" data-i18n="downloadPresetJson">${esc(ui.downloadPresetJson!)}</button>
+      <!-- Right Live Inspector Rail -->
+      <aside class="inspector-card" aria-label="Active lighting preset parameters">
+        <div>
+          <div class="inspector-head">
+            <h2 id="dossier-title" class="dossier-title">${esc(activeLoc.name)}</h2>
+            <span id="dossier-index" class="dossier-kicker">${esc(ui.plateLabel!)} 03 / 10</span>
           </div>
+          <p id="dossier-subtitle" class="dossier-subtitle">${esc(lang === 'en' ? active.nameZh : active.nameEn)}</p>
+          <p id="dossier-tagline" class="dossier-tagline">${esc(activeLoc.tagline)}</p>
         </div>
+
         <div id="swatch-grid" class="swatch-grid">
           ${swatchesInitial.map(([lbl, hex]) => `<button type="button" class="swatch-btn" data-copy-hex="${hex}"><span class="swatch-chip" style="background:${hex}"></span><span class="swatch-meta"><span class="swatch-name">${esc(lbl)}</span><span class="swatch-hex">${hex}</span></span></button>`).join('')}
         </div>
+
         <div id="param-table" class="param-table">
           ${paramRowsInitial.map(([k, v]) => `<div class="param-cell"><span class="param-cell__k">${esc(k)}</span><span class="param-cell__v">${esc(v)}</span></div>`).join('')}
         </div>
-      </div>
+
+        <div>
+          <div class="inspector-actions">
+            <button type="button" id="btn-copy-preset-json" class="btn btn--sm" data-i18n="copyPresetJson">${esc(ui.copyPresetJson!)}</button>
+            <a class="btn btn--sm btn--primary" href="#prompts" data-i18n="promptAnchorBtn">${esc(ui.promptAnchorBtn!)}</a>
+          </div>
+          <div class="inspector-sub-actions">
+            <button type="button" id="btn-dl-current-card" data-i18n="downloadCardBtn">${esc(ui.downloadCardBtn!)}</button>
+            <button type="button" id="btn-dl-preset-json" data-i18n="downloadPresetJson">${esc(ui.downloadPresetJson!)}</button>
+            <button type="button" id="btn-copy-share" data-i18n="copyShare">${esc(ui.copyShare!)}</button>
+          </div>
+        </div>
+      </aside>
     </div>
   </section>
 
-  <section class="prompt-section" id="prompts">
-    <div class="wrap">
-      <div class="section-head">
-        <div>
-          <h2 class="section-title" data-i18n="promptsTitle">${esc(ui.promptsTitle!)}</h2>
-          <p class="section-note" data-i18n="promptsSubtitle">${esc(ui.promptsSubtitle!)}</p>
+  <!-- Mid-Page: AI Prompt Studio + Native Lumio Creator Hub Card -->
+  <section class="lower-section" id="prompts">
+    <div class="wrap lower-grid">
+      <div class="studio-card">
+        <div class="studio-card__head">
+          <h2 class="studio-card__title" data-i18n="promptsTitle">${esc(ui.promptsTitle!)}</h2>
+          <div class="prompt-controls">
+            <div id="prompt-lang-toggle" class="prompt-lang-toggle" role="group" aria-label="Prompt language">
+              <button type="button" class="prompt-lang-btn" data-plang="en" aria-pressed="true">English</button>
+              <button type="button" class="prompt-lang-btn" data-plang="local" aria-pressed="false"${lang === 'en' ? ' hidden' : ''}>${esc(ui.currentLangLabel!)}</button>
+            </div>
+            <button type="button" id="btn-copy-prompt" class="btn btn--sm btn--primary" data-i18n="copyPrompt">${esc(ui.copyPrompt!)}</button>
+          </div>
         </div>
-      </div>
-      <div class="disclaimer-banner" data-i18n="disclaimerText">${esc(ui.disclaimerText!)}</div>
-      <div class="prompt-shell">
+
+        <ul id="dossier-usecases" class="dossier-list">${activeLoc.useCases.map((u) => `<li>${esc(u)}</li>`).join('')}</ul>
+        <p id="dossier-design" class="dossier-prose">${esc(activeLoc.designNotes)}</p>
+
         <div class="prompt-shell__bar">
           <div class="prompt-tabs" role="tablist">
             <button type="button" class="prompt-tab" role="tab" data-ptype="lightingOnly" aria-selected="true">
@@ -1130,51 +1181,45 @@ ${hreflangs.map(([h, u]) => `<link rel="alternate" hreflang="${h}" href="${esc(u
             <button type="button" class="prompt-tab" role="tab" data-ptype="image" aria-selected="false" data-i18n="tabImage">${esc(ui.tabImage!)}</button>
             <button type="button" class="prompt-tab" role="tab" data-ptype="coding" aria-selected="false" data-i18n="tabCoding">${esc(ui.tabCoding!)}</button>
           </div>
-          <div class="prompt-controls">
-            <div id="prompt-lang-toggle" class="prompt-lang-toggle" role="group" aria-label="Prompt language">
-              <button type="button" class="prompt-lang-btn" data-plang="en" aria-pressed="true">English</button>
-              <button type="button" class="prompt-lang-btn" data-plang="local" aria-pressed="false"${lang === 'en' ? ' hidden' : ''}>${esc(ui.currentLangLabel!)}</button>
-            </div>
-            <button type="button" id="btn-copy-prompt" class="btn btn--sm btn--primary" data-i18n="copyPrompt">${esc(ui.copyPrompt!)}</button>
-          </div>
         </div>
-        <div class="prompt-body">
-          <p id="prompt-meta-desc" class="prompt-meta-desc">${esc(ui.promptDescLightingOnly!)}</p>
-          <pre id="prompt-pre" class="prompt-pre">${esc(active.prompts.lightingOnly.en)}</pre>
+
+        <p id="prompt-meta-desc" class="prompt-meta-desc">${esc(ui.promptDescLightingOnly!)}</p>
+        <pre id="prompt-pre" class="prompt-pre">${esc(active.prompts.lightingOnly.en)}</pre>
+
+        <div class="prompt-foot">
+          <p class="fact-note" data-i18n="disclaimerText">${esc(ui.disclaimerText!)}</p>
         </div>
       </div>
 
-      <aside class="studio-cta" aria-label="Lumio Games Creator Studio">
-        <div class="studio-cta__copy">
-          <div class="studio-cta__kicker-row">
-            ${lumioMark('lumio-cta-mark', 20)}
-            <p class="studio-cta__kicker" data-i18n="ctaKicker">${esc(ui.ctaKicker!)}</p>
-          </div>
-          <h3 class="studio-cta__title" data-i18n="ctaTitle">${esc(ui.ctaTitle!)}</h3>
-          <p class="studio-cta__desc" data-i18n="ctaDesc">${esc(ui.ctaDesc!)}</p>
+      <!-- Native Lumio Creator Hub Card (Identical to blog.lumiogames.cn) -->
+      <aside class="hub-card" aria-label="Lumio Creator Studio">
+        <div class="hub-card__eyebrow">
+          ${lumioMark('lumio-hub-mark', 28)}
+          <span data-i18n="hubTitle">${esc(ui.hubTitle!)}</span>
         </div>
-        <div class="studio-cta__actions">
-          <a class="btn btn--primary" href="${esc(studioUrl)}" target="_blank" rel="noopener" data-i18n="ctaStudioBtn">${esc(ui.ctaStudioBtn!)}</a>
-          <a class="btn" href="${esc(articleHref)}" data-i18n="ctaArticleBtn">${esc(ui.ctaArticleBtn!)}</a>
-          <a class="btn" href="${esc(wikiUrl)}" target="_blank" rel="noopener" data-i18n="ctaWikiBtn">${esc(ui.ctaWikiBtn!)}</a>
-          <a class="btn" href="${esc(communityUrl)}" target="_blank" rel="noopener" data-i18n="ctaCommunityBtn">${esc(ui.ctaCommunityBtn!)}</a>
+        <h3 class="hub-card__title" data-i18n="hubTagline">${esc(ui.hubTagline!)}</h3>
+        <p class="hub-card__desc" data-i18n="hubDesc">${esc(ui.hubDesc!)}</p>
+        <div class="hub-card__chips">
+          <a class="hub-chip" href="${esc(articleHref)}" data-i18n="hubChipArticle">${esc(ui.hubChipArticle!)}</a>
+          <a class="hub-chip" href="${esc(wikiUrl)}" target="_blank" rel="noopener" data-i18n="hubChipWiki">${esc(ui.hubChipWiki!)}</a>
+          <a class="hub-chip" href="${esc(communityUrl)}" target="_blank" rel="noopener" data-i18n="hubChipCommunity">${esc(ui.hubChipCommunity!)}</a>
+          <a class="hub-chip" href="${esc(newsletterHref)}" data-i18n="hubChipSubscribe">${esc(ui.hubChipSubscribe!)}</a>
         </div>
+        <a class="btn btn--primary hub-card__cta" href="${esc(studioUrl)}" target="_blank" rel="noopener" data-i18n="hubEnterStudio">${esc(ui.hubEnterStudio!)}</a>
       </aside>
     </div>
   </section>
 
+  <!-- Clean Rounded Downloads Row -->
   <section class="download-section" id="downloads">
     <div class="wrap">
       <div class="section-head">
-        <div>
-          <h2 class="section-title" data-i18n="downloadsTitle">${esc(ui.downloadsTitle!)}</h2>
-          <p class="section-note" data-i18n="downloadsSubtitle">${esc(ui.downloadsSubtitle!)}</p>
-        </div>
+        <h2 class="section-title" data-i18n="downloadsTitle">${esc(ui.downloadsTitle!)}</h2>
+        <p class="section-note" data-i18n="downloadsSubtitle">${esc(ui.downloadsSubtitle!)}</p>
       </div>
       <div class="download-grid">
         <div class="download-item">
           <div>
-            <span class="download-item__kicker" data-i18n="dlCardKicker">${esc(ui.dlCardKicker!)}</span>
             <h3 class="download-item__title" data-i18n="dlCardTitle">${esc(ui.dlCardTitle!)}</h3>
             <p class="download-item__desc" data-i18n="dlCardDesc">${esc(ui.dlCardDesc!)}</p>
           </div>
@@ -1184,7 +1229,6 @@ ${hreflangs.map(([h, u]) => `<link rel="alternate" hreflang="${h}" href="${esc(u
         </div>
         <div class="download-item">
           <div>
-            <span class="download-item__kicker" data-i18n="dlZipKicker">${esc(ui.dlZipKicker!)}</span>
             <h3 class="download-item__title" data-i18n="dlZipTitle">${esc(ui.dlZipTitle!)}</h3>
             <p class="download-item__desc" data-i18n="dlZipDesc">${esc(ui.dlZipDesc!)}</p>
           </div>
@@ -1195,7 +1239,6 @@ ${hreflangs.map(([h, u]) => `<link rel="alternate" hreflang="${h}" href="${esc(u
         </div>
         <div class="download-item">
           <div>
-            <span class="download-item__kicker" data-i18n="dlJsonKicker">${esc(ui.dlJsonKicker!)}</span>
             <h3 class="download-item__title" data-i18n="dlJsonTitle">${esc(ui.dlJsonTitle!)}</h3>
             <p class="download-item__desc" data-i18n="dlJsonDesc">${esc(ui.dlJsonDesc!)}</p>
           </div>
@@ -1207,7 +1250,6 @@ ${hreflangs.map(([h, u]) => `<link rel="alternate" hreflang="${h}" href="${esc(u
         </div>
         <div class="download-item">
           <div>
-            <span class="download-item__kicker" data-i18n="dlHtmlKicker">${esc(ui.dlHtmlKicker!)}</span>
             <h3 class="download-item__title" data-i18n="dlHtmlTitle">${esc(ui.dlHtmlTitle!)}</h3>
             <p class="download-item__desc" data-i18n="dlHtmlDesc">${esc(ui.dlHtmlDesc!)}</p>
           </div>
@@ -1220,43 +1262,12 @@ ${hreflangs.map(([h, u]) => `<link rel="alternate" hreflang="${h}" href="${esc(u
     </div>
   </section>
 
-  <!-- Series Roadmap & Lumio Games Ecosystem -->
-  <section class="ecosystem-section" id="ecosystem">
-    <div class="wrap ecosystem-grid">
-      <div class="eco-card">
-        <div>
-          <span class="eco-card__kicker" data-i18n="ecoSeriesKicker">${esc(ui.ecoSeriesKicker!)}</span>
-          <h2 class="eco-card__title" data-i18n="ecoSeriesTitle">${esc(ui.ecoSeriesTitle!)}</h2>
-          <p class="eco-card__desc" data-i18n="ecoSeriesDesc">${esc(ui.ecoSeriesDesc!)}</p>
-        </div>
-        <div class="download-item__actions">
-          <a class="btn btn--sm btn--primary" href="${esc(newsletterHref)}" data-i18n="ecoSubscribeBtn">${esc(ui.ecoSubscribeBtn!)}</a>
-          <a class="btn btn--sm" href="${esc(blogHomeHref)}" data-i18n="ecoAllPostsBtn">${esc(ui.ecoAllPostsBtn!)}</a>
-        </div>
-      </div>
-
-      <div class="eco-card">
-        <div>
-          <span class="eco-card__kicker" data-i18n="ecoPlatformKicker">${esc(ui.ecoPlatformKicker!)}</span>
-          <h2 class="eco-card__title" data-i18n="ecoPlatformTitle">${esc(ui.ecoPlatformTitle!)}</h2>
-          <p class="eco-card__desc" data-i18n="ecoPlatformDesc">${esc(ui.ecoPlatformDesc!)}</p>
-          <ul class="eco-links">
-            <li><a href="${esc(studioUrl)}" target="_blank" rel="noopener"><strong data-i18n="ecoLink1Title">${esc(ui.ecoLink1Title!)}</strong><span data-i18n="ecoLink1Sub">${esc(ui.ecoLink1Sub!)}</span></a></li>
-            <li><a href="${esc(wikiUrl)}" target="_blank" rel="noopener"><strong data-i18n="ecoLink2Title">${esc(ui.ecoLink2Title!)}</strong><span data-i18n="ecoLink2Sub">${esc(ui.ecoLink2Sub!)}</span></a></li>
-            <li><a href="${esc(articleHref)}"><strong data-i18n="ecoLink3Title">${esc(ui.ecoLink3Title!)}</strong><span data-i18n="ecoLink3Sub">${esc(ui.ecoLink3Sub!)}</span></a></li>
-          </ul>
-        </div>
-      </div>
-    </div>
-  </section>
-
+  <!-- Full 10-Preset Reference Catalogue & Static SEO/GEO Archive -->
   <section class="catalogue-section" id="catalogue">
     <div class="wrap">
       <div class="section-head">
-        <div>
-          <h2 class="section-title" data-i18n="catalogueTitle">${esc(ui.catalogueTitle!)}</h2>
-          <p class="section-note" data-i18n="catalogueSubtitle">${esc(ui.catalogueSubtitle!)}</p>
-        </div>
+        <h2 class="section-title" data-i18n="catalogueTitle">${esc(ui.catalogueTitle!)}</h2>
+        <p class="section-note" data-i18n="catalogueSubtitle">${esc(ui.catalogueSubtitle!)}</p>
       </div>
       <div class="catalogue-table-wrap">
         <table class="catalogue-table">
@@ -1288,7 +1299,7 @@ ${hreflangs.map(([h, u]) => `<link rel="alternate" hreflang="${h}" href="${esc(u
     <div class="folio-footer__links">
       <a href="${esc(articleHref)}" data-i18n="navArticle">${esc(ui.navArticle!)}</a>
       <a href="${esc(studioUrl)}" target="_blank" rel="noopener" data-i18n="navStudio">${esc(ui.navStudio!)}</a>
-      <a href="${esc(wikiUrl)}" target="_blank" rel="noopener" data-i18n="funnelStripWiki">${esc(ui.funnelStripWiki!)}</a>
+      <a href="${esc(wikiUrl)}" target="_blank" rel="noopener" data-i18n="navWiki">${esc(ui.navWiki!)}</a>
       <a href="https://github.com/LumioGames" target="_blank" rel="noopener">GitHub</a>
       <a href="${esc(platformUrl)}" target="_blank" rel="noopener">${esc(platformLabel)}</a>
     </div>

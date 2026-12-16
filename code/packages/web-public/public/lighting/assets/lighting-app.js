@@ -12,14 +12,17 @@
   const I18N = BOOT.ui;
   const ASSET_BASE = BOOT.assetBase || '/lighting/assets';
   const DOWNLOAD_BASE = BOOT.downloadBase || BOOT.assetBase || '/lighting/assets';
+  const VIDEO_URL = BOOT.videoUrl || '';
   const LANG_ROUTES = BOOT.langRoutes || null;
+  const MOOD_DURATION = 1.2;
+  const TOTAL_DURATION = 12.0;
 
   const bySlug = new Map(PRESETS.map((p) => [p.slug, p]));
   const byKey = new Map(PRESETS.map((p) => [String(p.key), p]));
 
   const state = {
     lang: BOOT.initialLang || 'en',
-    mode: 'compare', // 'compare' | 'single' | 'live'
+    mode: VIDEO_URL ? 'video' : 'compare', // 'video' | 'compare' | 'single' | 'live'
     activeSlug: 'golden-dusk',
     leftSlug: 'golden-dusk',
     rightSlug: 'neon-rain',
@@ -40,6 +43,10 @@
 
   const els = {
     audioBtn: $('btn-toggle-audio'),
+    videoStage: $('stage-video'),
+    heroVideo: $('hero-video'),
+    videoPlayBtn: $('btn-video-play'),
+    videoProgress: $('video-global-progress'),
     compareStage: $('stage-compare'),
     singleStage: $('stage-single'),
     liveStage: $('stage-live'),
@@ -192,9 +199,11 @@
       if (state.rightSlug === qPreset) {
         state.rightSlug = qPreset === 'neon-rain' ? 'golden-dusk' : 'neon-rain';
       }
-      state.mode = qMode === 'compare' ? 'compare' : (qMode === 'live' ? 'live' : 'single');
+      state.mode = qMode === 'compare' ? 'compare' : (qMode === 'live' ? 'live' : (qMode === 'video' && els.videoStage ? 'video' : 'single'));
+    } else if (qMode === 'single' || qMode === 'live' || qMode === 'compare') {
+      state.mode = qMode;
     } else {
-      state.mode = qMode === 'single' ? 'single' : (qMode === 'live' ? 'live' : 'compare');
+      state.mode = (els.videoStage && VIDEO_URL) ? 'video' : 'compare';
     }
   }
 
@@ -240,6 +249,7 @@
   function applyI18n() {
     document.documentElement.lang = state.lang === 'zh' ? 'zh-CN' : state.lang;
     renderAudioButton();
+    renderVideoPlayButton();
     qsa('[data-i18n]').forEach((el) => {
       const key = el.getAttribute('data-i18n');
       if (key) el.textContent = t(key);
@@ -300,16 +310,34 @@
     }
   }
 
+  function renderVideoPlayButton() {
+    if (!els.videoPlayBtn || !els.heroVideo) return;
+    els.videoPlayBtn.textContent = els.heroVideo.paused ? t('videoPlay') : t('videoPause');
+  }
+
   function renderStage() {
     qsa('.mode-tab').forEach((btn) => {
       btn.setAttribute('aria-pressed', btn.getAttribute('data-mode') === state.mode ? 'true' : 'false');
     });
 
-    els.compareStage.hidden = state.mode !== 'compare';
-    els.singleStage.hidden = state.mode !== 'single';
-    els.liveStage.hidden = state.mode !== 'live';
+    if (els.videoStage) els.videoStage.hidden = state.mode !== 'video';
+    if (els.compareStage) els.compareStage.hidden = state.mode !== 'compare';
+    if (els.singleStage) els.singleStage.hidden = state.mode !== 'single';
+    if (els.liveStage) els.liveStage.hidden = state.mode !== 'live';
     if (els.compareControls) els.compareControls.hidden = state.mode !== 'compare';
     if (els.tuningPanel) els.tuningPanel.hidden = state.mode !== 'live' || state.webglUnsupported;
+
+    if (els.heroVideo) {
+      if (state.mode === 'video') {
+        if (!els.heroVideo.getAttribute('src') && VIDEO_URL) {
+          els.heroVideo.setAttribute('src', VIDEO_URL);
+        }
+        els.heroVideo.play().catch(() => {});
+      } else {
+        els.heroVideo.pause();
+      }
+      renderVideoPlayButton();
+    }
 
     const leftP = getPreset(state.leftSlug);
     const rightP = getPreset(state.rightSlug);
@@ -754,11 +782,18 @@
     if (!bySlug.has(slug)) return;
     if (audio && slug !== state.activeSlug) {
       audio.setMood(slug);
-      if (audio.isEnabled()) audio.playSwitchCue(slug);
+      if (!opts.fromVideo && audio.isEnabled()) audio.playSwitchCue(slug);
     }
     state.activeSlug = slug;
     state.tunedParams = Object.assign({}, getPreset(slug).params);
     state.isTuned = false;
+
+    if (state.mode === 'video' && !opts.fromVideo && els.heroVideo) {
+      const p = getPreset(slug);
+      if (p && Number.isFinite(els.heroVideo.duration) && els.heroVideo.duration > 0) {
+        els.heroVideo.currentTime = (p.index - 1) * MOOD_DURATION + 0.15;
+      }
+    }
 
     if (state.mode === 'compare' && !opts.keepCompare) {
       if (state.compareTarget === 'left') {
@@ -769,13 +804,23 @@
         state.rightSlug = slug;
       }
     }
-    renderStage();
+    if (!opts.fromVideo) renderStage();
+    else {
+      qsa('.thumb-btn').forEach((btn) => {
+        const s = btn.getAttribute('data-slug');
+        btn.classList.toggle('is-active', s === state.activeSlug);
+        btn.setAttribute('aria-pressed', s === state.activeSlug ? 'true' : 'false');
+      });
+      qsa('.catalogue-table tbody tr').forEach((tr) => {
+        tr.classList.toggle('is-active', tr.getAttribute('data-slug') === state.activeSlug);
+      });
+    }
     renderDossier();
     if (state.mode === 'live') {
       syncTuningInputs();
       renderLiveFrame();
     }
-    syncUrl();
+    if (!opts.fromVideo) syncUrl();
   }
 
   function stepPreset(delta) {
@@ -864,6 +909,49 @@
         switchLanguage(btn.getAttribute('data-lang'));
       });
     });
+
+    if (els.videoPlayBtn && els.heroVideo) {
+      els.videoPlayBtn.addEventListener('click', () => {
+        if (els.heroVideo.paused) {
+          els.heroVideo.play().catch(() => {});
+        } else {
+          els.heroVideo.pause();
+        }
+        renderVideoPlayButton();
+      });
+      els.heroVideo.addEventListener('play', renderVideoPlayButton);
+      els.heroVideo.addEventListener('pause', renderVideoPlayButton);
+    }
+
+    if (els.heroVideo && els.videoStage) {
+      let lastVideoIdx = -1;
+      const syncVideoTick = () => {
+        if (state.mode === 'video' && !els.heroVideo.paused && els.heroVideo.readyState >= 2 && els.heroVideo.duration > 0) {
+          const tNow = els.heroVideo.currentTime % TOTAL_DURATION;
+          // Offset +0.23s matches the midpoint flip of each 0.47s transition inside render_video.py
+          const idx = Math.floor(((tNow + 0.23) % TOTAL_DURATION) / MOOD_DURATION) % PRESETS.length;
+          const localPct = ((tNow % MOOD_DURATION) / MOOD_DURATION) * 100;
+          if (els.videoProgress) els.videoProgress.style.width = ((tNow / TOTAL_DURATION) * 100).toFixed(2) + '%';
+          qsa('.thumb-btn').forEach((btn, i) => {
+            const bar = btn.querySelector('.thumb-btn__bar i');
+            if (!bar) return;
+            if (i < idx) bar.style.width = '100%';
+            else if (i === idx) bar.style.width = localPct.toFixed(1) + '%';
+            else bar.style.width = '0%';
+          });
+          if (idx !== lastVideoIdx) {
+            lastVideoIdx = idx;
+            const p = PRESETS[idx];
+            if (p) {
+              document.documentElement.style.setProperty('--mood-sun', p.params.sunColor);
+              selectPreset(p.slug, { fromVideo: true });
+            }
+          }
+        }
+        window.requestAnimationFrame(syncVideoTick);
+      };
+      window.requestAnimationFrame(syncVideoTick);
+    }
 
     // Mode tabs
     qsa('.mode-tab').forEach((btn) => {
