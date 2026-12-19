@@ -3,6 +3,7 @@ import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { activeLocale, localePath, type SiteConfig } from '@opennote/core';
+import { UMAMI_SCRIPT } from '@opennote/ui/ssg';
 
 export type LightingLang = 'en' | 'zh' | 'ja' | 'ko';
 
@@ -758,17 +759,18 @@ export async function renderLighting(config: SiteConfig): Promise<string> {
   const htmlLang = activeLocCfg?.html_lang ?? config.site.language ?? (lang === 'zh' ? 'zh-CN' : lang);
   const ogLocale = activeLocCfg?.og_locale ?? { en: 'en_US', zh: 'zh_CN', ja: 'ja_JP', ko: 'ko_KR' }[lang];
   const origin = (config.site.url ?? 'https://blog.lumio.games').trim().replace(/\/+$/, '');
+  const external = activeLocCfg?.external_origin?.replace(/\/+$/, '') ?? '';
   const isCn = origin.includes('lumiogames.cn') || htmlLang === 'zh-CN';
   const canonicalPath = localePath(config, '/lighting/');
-  const canonicalUrl = `${origin}${canonicalPath}`;
+  const canonicalUrl = `${external || origin}${canonicalPath}`;
   const assetBase = '/lighting/assets';
   const trackPath = `${assetBase}/audio/sea-breeze-ambient.mp3`;
   const trackUrl = existsSync(new URL(`../../public${trackPath}`, import.meta.url)) ? trackPath : undefined;
   const downloadBase = (process.env.LUMIO_LIGHTING_DOWNLOAD_BASE?.trim() || 'https://s3.lumio.games/lumio-blog/lighting').replace(/\/+$/, '');
   const videoUrl = process.env.LUMIO_LIGHTING_VIDEO_URL?.trim() || `${downloadBase}/lighting-hero-10-moods.mp4`;
   const ogImage = `${origin}${assetBase}/og/og-${lang}.jpg`;
-  const blogHomeHref = localePath(config, '/');
-  const articleHref = localePath(config, '/posts/lighting.html');
+  const blogHomeHref = external + localePath(config, '/');
+  const articleHref = external + localePath(config, '/posts/lighting.html');
   const platformUrl = isCn ? 'https://lumiogames.cn/?entry=lighting' : 'https://lumio.games/?entry=lighting';
   const platformCanonical = isCn ? 'https://lumiogames.cn/' : 'https://lumio.games/';
   const studioUrl = isCn ? 'https://lumiogames.cn/studio/?entry=lighting' : 'https://lumio.games/studio/?entry=lighting';
@@ -778,7 +780,7 @@ export async function renderLighting(config: SiteConfig): Promise<string> {
   const communityUrl = isCn
     ? 'https://wiki.lumiogames.cn/docs/community-and-links.html'
     : 'https://lumio.games/discord';
-  const newsletterHref = localePath(config, '/newsletter/index.html');
+  const newsletterHref = external + localePath(config, '/newsletter/index.html');
   const platformLabel = isCn ? 'Lumio Games (lumiogames.cn)' : 'Lumio Games (lumio.games)';
   const lumioMark = (id: string, size: number) =>
     `<svg class="lumio-mark" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="${size}" height="${size}" aria-hidden="true" focusable="false"><defs><linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#6659db"/><stop offset="1" stop-color="#9aa6ff"/></linearGradient></defs><rect width="100" height="100" rx="29" fill="url(#${id})"/><rect x="25" y="22" width="16" height="16" rx="4" fill="#fff"/><rect x="25" y="42" width="16" height="16" rx="4" fill="#fff"/><rect x="25" y="62" width="16" height="16" rx="4" fill="#fff"/><rect x="45" y="62" width="16" height="16" rx="4" fill="#fff" fill-opacity=".6"/><rect x="65" y="62" width="16" height="16" rx="4" fill="#5de2c6"/><path d="M70 19C71.56 28.1 73.9 30.44 83 32C73.9 33.56 71.56 35.9 70 45C68.44 35.9 66.1 33.56 57 32C66.1 30.44 68.44 28.1 70 19Z" fill="#fff"/></svg>`;
@@ -845,7 +847,7 @@ export async function renderLighting(config: SiteConfig): Promise<string> {
       '@context': 'https://schema.org',
       '@type': 'BreadcrumbList',
       itemListElement: [
-        { '@type': 'ListItem', position: 1, name: ui.navBlog, item: `${origin}${blogHomeHref}` },
+        { '@type': 'ListItem', position: 1, name: ui.navBlog, item: new URL(blogHomeHref, origin).href },
         { '@type': 'ListItem', position: 2, name: ui.siteName, item: canonicalUrl },
       ],
     },
@@ -986,12 +988,13 @@ ${hreflangs.map(([h, u]) => `<link rel="alternate" hreflang="${h}" href="${esc(u
 <link rel="icon" href="/favicon.ico">
 <link rel="stylesheet" href="${assetBase}/lighting.css?v=${assetVer}">
 <script type="application/ld+json">${JSON.stringify(jsonLd)}</script>
+${UMAMI_SCRIPT}
 </head>
 <body>
 <header class="folio-bar">
   <div class="wrap folio-bar__inner">
     <div class="folio-brand">
-      <a class="folio-brand__mark" href="${esc(platformUrl)}" target="_blank" rel="noopener">
+      <a class="folio-brand__mark" href="${esc(platformUrl)}" data-dest="platform" target="_blank" rel="noopener">
         ${lumioMark('lumio-hdr-mark', 30)}
         <span class="folio-brand__word">Lumio<span class="folio-brand__sub">GAMES</span></span>
       </a>
@@ -1011,7 +1014,7 @@ ${hreflangs.map(([h, u]) => `<link rel="alternate" hreflang="${h}" href="${esc(u
         <span>${esc(ui.soundOn!)}</span>
       </button>
       <div class="lang-switch" role="group" aria-label="Language switcher">${langButtonsHtml}</div>
-      <a class="folio-studio-link" href="${esc(studioUrl)}" target="_blank" rel="noopener" data-i18n="navStudio">${esc(ui.navStudio!)}</a>
+      <a class="folio-studio-link" href="${esc(studioUrl)}" data-dest="studio" target="_blank" rel="noopener" data-i18n="navStudio">${esc(ui.navStudio!)}</a>
     </div>
   </div>
 </header>
@@ -1099,7 +1102,7 @@ ${hreflangs.map(([h, u]) => `<link rel="alternate" hreflang="${h}" href="${esc(u
             <div class="toolbar-actions">
               <button type="button" id="btn-reset-tune" class="btn btn--sm" data-i18n="resetPreset">${esc(ui.resetPreset!)}</button>
               <button type="button" id="btn-copy-tuned-json" class="btn btn--sm" data-i18n="copyTunedJson">${esc(ui.copyTunedJson!)}</button>
-              <button type="button" id="btn-export-tuned-card" class="btn btn--sm btn--primary" data-i18n="exportTunedCard">${esc(ui.exportTunedCard!)}</button>
+              <button type="button" id="btn-export-tuned-card" data-download="tuned_card" class="btn btn--sm btn--primary" data-i18n="exportTunedCard">${esc(ui.exportTunedCard!)}</button>
             </div>
           </div>
           <div class="tuning-grid">
@@ -1155,8 +1158,8 @@ ${hreflangs.map(([h, u]) => `<link rel="alternate" hreflang="${h}" href="${esc(u
             <a class="btn btn--sm btn--primary" href="#prompts" data-i18n="promptAnchorBtn">${esc(ui.promptAnchorBtn!)}</a>
           </div>
           <div class="inspector-sub-actions">
-            <button type="button" id="btn-dl-current-card" data-i18n="downloadCardBtn">${esc(ui.downloadCardBtn!)}</button>
-            <button type="button" id="btn-dl-preset-json" data-i18n="downloadPresetJson">${esc(ui.downloadPresetJson!)}</button>
+            <button type="button" id="btn-dl-current-card" data-download="card" data-i18n="downloadCardBtn">${esc(ui.downloadCardBtn!)}</button>
+            <button type="button" id="btn-dl-preset-json" data-download="preset_json" data-i18n="downloadPresetJson">${esc(ui.downloadPresetJson!)}</button>
             <button type="button" id="btn-copy-share" data-i18n="copyShare">${esc(ui.copyShare!)}</button>
           </div>
         </div>
@@ -1215,7 +1218,7 @@ ${hreflangs.map(([h, u]) => `<link rel="alternate" hreflang="${h}" href="${esc(u
           <a class="hub-chip" href="${esc(communityUrl)}" target="_blank" rel="noopener" data-i18n="hubChipCommunity">${esc(ui.hubChipCommunity!)}</a>
           <a class="hub-chip" href="${esc(newsletterHref)}" data-i18n="hubChipSubscribe">${esc(ui.hubChipSubscribe!)}</a>
         </div>
-        <a class="btn btn--primary hub-card__cta" href="${esc(studioUrl)}" target="_blank" rel="noopener" data-i18n="hubEnterStudio">${esc(ui.hubEnterStudio!)}</a>
+        <a class="btn btn--primary hub-card__cta" href="${esc(studioUrl)}" data-dest="studio" target="_blank" rel="noopener" data-i18n="hubEnterStudio">${esc(ui.hubEnterStudio!)}</a>
       </aside>
     </div>
   </section>
@@ -1234,7 +1237,7 @@ ${hreflangs.map(([h, u]) => `<link rel="alternate" hreflang="${h}" href="${esc(u
             <p class="download-item__desc" data-i18n="dlCardDesc">${esc(ui.dlCardDesc!)}</p>
           </div>
           <div class="download-item__actions">
-            <button type="button" id="btn-dl-current-card-2" class="btn btn--sm btn--primary" data-i18n="downloadCardBtn">${esc(ui.downloadCardBtn!)}</button>
+            <button type="button" id="btn-dl-current-card-2" data-download="card" class="btn btn--sm btn--primary" data-i18n="downloadCardBtn">${esc(ui.downloadCardBtn!)}</button>
           </div>
         </div>
         <div class="download-item">
@@ -1243,8 +1246,8 @@ ${hreflangs.map(([h, u]) => `<link rel="alternate" hreflang="${h}" href="${esc(u
             <p class="download-item__desc" data-i18n="dlZipDesc">${esc(ui.dlZipDesc!)}</p>
           </div>
           <div class="download-item__actions">
-            <a id="dl-all-cards-en" class="btn btn--sm" href="${esc(downloadBase)}/LUMIO-Lighting-EN-Cards.zip" download data-i18n="dlBtnEnZip">${esc(ui.dlBtnEnZip!)}</a>
-            <a id="dl-all-cards-zh" class="btn btn--sm" href="${esc(downloadBase)}/LUMIO-Lighting-Cards.zip" download data-i18n="dlBtnZhZip">${esc(ui.dlBtnZhZip!)}</a>
+            <a id="dl-all-cards-en" data-download="cards_zip_en" class="btn btn--sm" href="${esc(downloadBase)}/LUMIO-Lighting-EN-Cards.zip" download data-i18n="dlBtnEnZip">${esc(ui.dlBtnEnZip!)}</a>
+            <a id="dl-all-cards-zh" data-download="cards_zip_zh" class="btn btn--sm" href="${esc(downloadBase)}/LUMIO-Lighting-Cards.zip" download data-i18n="dlBtnZhZip">${esc(ui.dlBtnZhZip!)}</a>
           </div>
         </div>
         <div class="download-item">
@@ -1253,9 +1256,9 @@ ${hreflangs.map(([h, u]) => `<link rel="alternate" hreflang="${h}" href="${esc(u
             <p class="download-item__desc" data-i18n="dlJsonDesc">${esc(ui.dlJsonDesc!)}</p>
           </div>
           <div class="download-item__actions">
-            <a id="dl-full-json-en" class="btn btn--sm" href="${assetBase}/data/LUMIO-Lighting-EN.json" download data-i18n="dlBtnEnJson">${esc(ui.dlBtnEnJson!)}</a>
-            <a id="dl-full-json-zh" class="btn btn--sm" href="${assetBase}/data/LUMIO-Lighting-ZH.json" download data-i18n="dlBtnZhJson">${esc(ui.dlBtnZhJson!)}</a>
-            <a class="btn btn--sm" href="${assetBase}/data/prompts.json" download data-i18n="dlBtnPromptsJson">${esc(ui.dlBtnPromptsJson!)}</a>
+            <a id="dl-full-json-en" data-download="full_json_en" class="btn btn--sm" href="${assetBase}/data/LUMIO-Lighting-EN.json" download data-i18n="dlBtnEnJson">${esc(ui.dlBtnEnJson!)}</a>
+            <a id="dl-full-json-zh" data-download="full_json_zh" class="btn btn--sm" href="${assetBase}/data/LUMIO-Lighting-ZH.json" download data-i18n="dlBtnZhJson">${esc(ui.dlBtnZhJson!)}</a>
+            <a class="btn btn--sm" href="${assetBase}/data/prompts.json" data-download="prompts_json" download data-i18n="dlBtnPromptsJson">${esc(ui.dlBtnPromptsJson!)}</a>
           </div>
         </div>
         <div class="download-item">
@@ -1308,10 +1311,10 @@ ${hreflangs.map(([h, u]) => `<link rel="alternate" hreflang="${h}" href="${esc(u
     <span data-i18n="footerNote">${esc(ui.footerNote!)}</span>
     <div class="folio-footer__links">
       <a href="${esc(articleHref)}" data-i18n="navArticle">${esc(ui.navArticle!)}</a>
-      <a href="${esc(studioUrl)}" target="_blank" rel="noopener" data-i18n="navStudio">${esc(ui.navStudio!)}</a>
+      <a href="${esc(studioUrl)}" data-dest="studio" target="_blank" rel="noopener" data-i18n="navStudio">${esc(ui.navStudio!)}</a>
       <a href="${esc(wikiUrl)}" target="_blank" rel="noopener" data-i18n="navWiki">${esc(ui.navWiki!)}</a>
-      <a href="https://github.com/LumioGames/lumio-lighting" target="_blank" rel="noopener">GitHub (MIT)</a>
-      <a href="${esc(platformUrl)}" target="_blank" rel="noopener">${esc(platformLabel)}</a>
+      <a href="https://github.com/LumioGames/lumio-lighting" data-dest="github" target="_blank" rel="noopener">GitHub (MIT)</a>
+      <a href="${esc(platformUrl)}" data-dest="platform" target="_blank" rel="noopener">${esc(platformLabel)}</a>
     </div>
   </div>
 </footer>

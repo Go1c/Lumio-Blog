@@ -129,10 +129,10 @@ describe('publicLayout SEO metadata', () => {
       path: '/',
     });
 
-    const umami = '<script defer src="https://data.lumio.games/script.js" data-website-id="2643aa10-6823-4702-8c18-26c3b4a8b4d3"></script>';
+    const umami = '<script defer src="https://data.lumio.games/script.js" data-website-id="2643aa10-6823-4702-8c18-26c3b4a8b4d3" data-domains="blog.lumiogames.cn,blog.lumio.games,wiki.lumiogames.cn,wiki.lumio.games"></script>';
     const head = html.slice(0, html.indexOf('</head>'));
     expect(head).toContain(umami);
-    expect(html.indexOf(umami)).toBeLessThan(html.indexOf('</head>'));
+    expect(html.match(/data-website-id=/g)).toHaveLength(1);
   });
 
   it('emits the same dual-domain hreflang set on both blog mirrors when seo.hreflang is configured (PR-2b)', () => {

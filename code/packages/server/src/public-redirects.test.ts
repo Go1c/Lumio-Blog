@@ -46,6 +46,53 @@ function makeNote(overrides: Partial<NoteRow> = {}): NoteRow {
 }
 
 describe('registerPublicRedirects', () => {
+  it.each([
+    ['blog.lumiogames.cn', '/posts/last-elevator.html', '/zh'],
+    ['blog.lumiogames.cn', '/posts/last-elevator', '/zh'],
+    ['blog.lumio.games', '/posts/last-elevator.html', ''],
+    ['blog.lumio.games', '/zh/posts/last-elevator.html', '/zh'],
+    ['blog.lumio.games', '/ja/posts/last-elevator.html', '/ja'],
+    ['blog.lumio.games', '/ko/posts/last-elevator.html', '/ko'],
+  ])('permanently moves %s%s to its exact guide before other redirects', async (host, path, prefix) => {
+    const app = new Hono();
+    registerPublicRedirects(app, { isDocSlug: () => true });
+    for (const method of ['GET', 'HEAD']) {
+      const res = await app.request(`https://${host}${path}?utm_source=launch`, { method });
+      expect(res.status).toBe(301);
+      expect(res.headers.get('location')).toBe(`https://webplayguide.com${prefix}/guides/last-elevator.html`);
+    }
+  });
+
+  it('uses the proxy host and leaves design posts, other hosts and near matches alone', async () => {
+    const app = new Hono();
+    registerPublicRedirects(app);
+    app.all('*', c => c.text('served'));
+    const forwarded = await app.request('/posts/last-elevator.html', {
+      headers: { host: 'internal', 'x-forwarded-host': 'BLOG.LUMIOGAMES.CN:443, proxy' },
+    });
+    expect(forwarded.status).toBe(301);
+    expect(forwarded.headers.get('location')).toBe('https://webplayguide.com/zh/guides/last-elevator.html');
+    expect(forwarded.headers.get('vary')).toContain('X-Forwarded-Host');
+    for (const url of [
+      'https://blog.lumiogames.cn/posts/elevator-design.html',
+      ...['', '/zh', '/ko', '/ja'].map(prefix => `https://blog.lumio.games${prefix}/posts/elevator-design.html`),
+      'https://blog.lumiogames.cn/zh/posts/last-elevator.html',
+      'https://blog.lumio.games/posts/last-elevator',
+      'https://blog.lumio.games/posts/last-elevator.md',
+      'https://blog.lumio.games/posts/last-elevator.html/',
+      'https://blog.lumio.games/fr/posts/last-elevator.html',
+      'https://blog.lumio.games/docs/last-elevator.html',
+      'https://wiki.lumio.games/posts/last-elevator.html',
+      'https://blog.lumio.games.example/posts/last-elevator.html',
+      'http://localhost/posts/last-elevator.html',
+    ]) {
+      const res = await app.request(url);
+      expect(res.status, url).toBe(200);
+      expect(res.headers.get('location'), url).toBeNull();
+    }
+    expect((await app.request('https://blog.lumio.games/posts/last-elevator.html', { method: 'POST' })).status).toBe(200);
+  });
+
   it('sends /home to the homepage with 301', async () => {
     const app = new Hono();
     registerPublicRedirects(app);

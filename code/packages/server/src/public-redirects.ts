@@ -1,7 +1,8 @@
 import type { Hono } from 'hono';
 import type { Database } from 'better-sqlite3';
 import { NoteRepo } from '@opennote/db';
-import { activeLocale, docsFolderOf, isDocSourcePath, localeForPath, localeSourcePath, type SiteConfig } from '@opennote/core';
+import { activeLocale, blogPostRedirect, docsFolderOf, isDocSourcePath, localeForPath, localeSourcePath, type SiteConfig } from '@opennote/core';
+import { requestHostname } from './public-static.js';
 
 export interface PublicRedirectOptions {
   /** 可选 SQLite 数据库,动态反查 Doc/ 命名空间下的笔记 slug(零迁移) */
@@ -23,6 +24,11 @@ export function registerPublicRedirects(app: Hono, opts: PublicRedirectOptions =
   const repo = opts.db ? new NoteRepo(opts.db) : null;
   app.use('*', async (c, next) => {
     if (c.req.method !== 'GET' && c.req.method !== 'HEAD') return next();
+    const target = blogPostRedirect(requestHostname(c), c.req.path);
+    if (target) {
+      c.header('Vary', 'X-Forwarded-Host, Host', { append: true });
+      return c.redirect(target, 301);
+    }
     const config = opts.config && localeForPath(opts.config, c.req.path);
     const prefix = activeLocale(config)?.path_prefix ?? '';
     const path = c.req.path.slice(prefix.length);

@@ -117,6 +117,41 @@ describe('two deployments of one multilingual vault', { timeout: 30_000 }, () =>
   }, 60_000);
   afterAll(async () => { db?.close(); peer?.close(); if (work) await rm(work, { recursive: true, force: true }); });
 
+  it('serves guarded Lighting pages in all four paths on each deployment', async () => {
+    for (const origin of [mainland, overseas]) {
+      for (const { prefix, key } of locales) {
+        const path = prefix + '/lighting/';
+        const response = await apps.get(origin)!.request(origin + path);
+        expect(response.status, origin + path).toBe(200);
+        const html = await response.text();
+        const canonical = prefix ? overseas + path : origin + path;
+        expect(html).toContain(`<link rel="canonical" href="${canonical}">`);
+        expect(html).toContain(`<html lang="${origin === mainland && !prefix ? 'zh-CN' : key}">`);
+        expect(html.match(/data-website-id=/g)).toHaveLength(1);
+        expect(html.split('</head>')[0]).toContain('src="https://data.lumio.games/script.js" data-website-id="2643aa10-6823-4702-8c18-26c3b4a8b4d3" data-domains="blog.lumiogames.cn,blog.lumio.games,wiki.lumiogames.cn,wiki.lumio.games"');
+        expect(html).not.toContain('/engagement.js');
+      }
+    }
+  });
+
+  it('loads the versioned engagement script only on public articles and documents, with their public slugs', async () => {
+    for (const cfg of [us, cn]) {
+      const prefixes = cfg === us ? ['', '/zh', '/ja', '/ko'] : [''];
+      for (const prefix of prefixes) {
+        for (const [path, section, slug] of [['/posts/shared.html', 'blog', 'shared'], ['/docs/faq.html', 'wiki', 'faq']]) {
+          const html = await page(cfg, prefix + path);
+          expect(html).toContain('data-domains="blog.lumiogames.cn,blog.lumio.games,wiki.lumiogames.cn,wiki.lumio.games"');
+          expect(html).toMatch(/<script defer src="\/engagement\.js\?v=[a-f0-9]{12}"/);
+          expect(html).toContain(`data-section="${section}" data-slug="${slug}"`);
+        }
+      }
+      expect(await page(cfg, 'index.html')).not.toContain('/engagement.js');
+      expect(await page(cfg, 'docs/index.html')).not.toContain('/engagement.js');
+      expect(Buffer.byteLength(await page(cfg, 'engagement.js'))).toBeLessThan(2000);
+    }
+    expect(await page(us, 'ko/posts/preview.html')).not.toContain('/engagement.js');
+  });
+
   it.each(locales)('stores $lang identity and resolves ambiguous wikilinks within that language', async ({ lang, folder, prefix, tag }) => {
     const key = lang === 'zh-CN' ? '' : lang + '--';
     for (const handle of [db, peer]) {
@@ -501,7 +536,11 @@ describe('two deployments of one multilingual vault', { timeout: 30_000 }, () =>
     expect(usRoot).toContain('<title>Lumio Games Tech Blog — AI Game Dev Skills, Transparent Asset APIs &amp; WebGL</title>');
     const usWikiRoot = await page(us, 'docs/index.html');
     expect(usWikiRoot).toContain('Open 20-platform game publishing wiki for indie and vibe-coded web games: YouTube Playables, Poki, CrazyGames, TikTok Mini Games, Steam W-8BEN tax, Apple D-U-N-S, and WeChat Mini Games.');
-    expect(await readdir(cn.paths.out)).not.toContain('ja');
+    const cnSitemap = await page(cn, 'sitemap.xml');
+    for (const lang of ['ja', 'ko', 'zh']) {
+      expect(await readdir(join(cn.paths.out, lang))).toEqual(['lighting']);
+      expect(cnSitemap).not.toContain(`${mainland}/${lang}/`);
+    }
     const png = await readFile(join(us.paths.out, 'og-default.png'));
     expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([1200, 630]);
     expect(png.length).toBeLessThan(100_000);

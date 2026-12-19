@@ -74,7 +74,7 @@ export interface RenderOptions {
   platformGamesByLocale?: Record<string, PromoGame[]>;
 }
 
-export const STATIC_ASSETS = ['og-default.png', 'feed.xsl', 'search.js', 'graph.js', 'comments.js', 'workspace.js', 'wiki.js', 'favicon.ico', '0ec7c152-58f4-4e25-a2b7-491de367b64b.txt'] as const;
+export const STATIC_ASSETS = ['og-default.png', 'feed.xsl', 'search.js', 'graph.js', 'comments.js', 'workspace.js', 'wiki.js', 'engagement.js', 'favicon.ico', '0ec7c152-58f4-4e25-a2b7-491de367b64b.txt'] as const;
 export const HTML_ALIAS_FILES = [
   { source: 'about.html', alias: 'about/index.html' },
   { source: 'feed.xml', alias: 'rss.xml' },
@@ -111,6 +111,15 @@ export async function renderSite(opts: RenderOptions): Promise<void> {
   await writeFile(join(opts.out, 'i18n.js'), browserI18n());
   const prefixes = locales.map((key) => opts.config.i18n?.locales[key]?.path_prefix ?? '').filter(Boolean);
   await retireLocales(opts.out, prefixes);
+  // The showcase is self-contained. Mirror its three prefixed URLs on the
+  // mainland host without publishing those locales' articles or sitemap entries.
+  if (opts.config.i18n && new URL(opts.config.site.url).hostname === 'blog.lumiogames.cn') {
+    for (const [key, locale] of Object.entries(opts.config.i18n.locales)) {
+      const prefix = locale.path_prefix;
+      if (!locale.external_origin || !['/zh', '/ja', '/ko'].includes(prefix) || prefixes.includes(prefix)) continue;
+      await writeLighting(join(opts.out, prefix), forLocale(opts.config, key));
+    }
+  }
   const enabled = opts.config.seo?.sitemap !== false;
   if (enabled) {
     await writeFile(join(opts.out, 'sitemap.xml'), sitemapDocument(sitemap.join('')));
@@ -128,6 +137,12 @@ export async function renderSite(opts: RenderOptions): Promise<void> {
   }
   await writeFile(join(opts.out, 'styles.css'), fullCss);
   await writeFile(join(opts.out, 'obsidian-runtime.js'), `${CANVAS_RUNTIME_JS}\n${HTML_EMBED_RUNTIME_JS}`);
+}
+
+async function writeLighting(out: string, config: SiteConfig): Promise<void> {
+  const dir = join(out, 'lighting');
+  await mkdir(dir, { recursive: true });
+  await writeFile(join(dir, 'index.html'), await renderLighting(config), 'utf-8');
 }
 
 /** Remember only published prefixes, never unlisted slugs. A removed or moved
@@ -449,12 +464,7 @@ async function renderLocale(
   );
 
   // LUMIO · LIGHTING 互动光照参考专题(/lighting/index.html)
-  await mkdir(join(opts.out, 'lighting'), { recursive: true });
-  await writeFile(
-    join(opts.out, 'lighting', 'index.html'),
-    await renderLighting(opts.config),
-    'utf-8',
-  );
+  await writeLighting(opts.out, opts.config);
 
   // 静态产物 — RSS 仅包含博客文章(rss_includable=1);sitemap / llms 区分 blogSeoNotes 与 docSeoNotes。
   const rssNotes = blogNotes.filter((n) => (n.rss_includable ?? 1) === 1);

@@ -2,7 +2,7 @@ import { msg, prefix } from '../locale-render.js';
 import { publicSlug, encodedSlug, docsFolderOf, type NoteRow, type SiteConfig } from '@opennote/core';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { layout, esc } from './layout.js';
+import { layout, esc, engagementScript } from './layout.js';
 import { isoDate, tagsForSlug, truncateDescription } from '../partials/shared.js';
 import { hasSeparateWikiOrigin, isMarkdownNote } from '../geo-outputs.js';
 import {
@@ -410,7 +410,7 @@ export function renderDocPage(doc: DocNote, allDocs: DocNote[], config: SiteConf
       tags,
       author: config.author.name,
     },
-    extraHead: markdownAlternate,
+    extraHead: markdownAlternate + engagementScript('wiki', doc),
     ...canonicalOptions(config),
   });
 }

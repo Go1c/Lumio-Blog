@@ -41,6 +41,15 @@
   const $ = (id) => document.getElementById(id);
   const qsa = (sel) => Array.from(document.querySelectorAll(sel));
 
+  const trackable = document.querySelector('script[data-website-id][data-domains]')
+    ?.dataset.domains.split(',').includes(window.location.hostname);
+  function track(name, props, lang = state.lang) {
+    if (!trackable) return;
+    try {
+      window.umami?.track?.(name, { ...props, lang })?.catch?.(() => {});
+    } catch { /* Analytics must never interrupt the controls. */ }
+  }
+
   const els = {
     audioBtn: $('btn-toggle-audio'),
     videoStage: $('stage-video'),
@@ -207,18 +216,20 @@
     }
   }
 
-  function copyText(text, successMsg) {
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(text).then(
-        () => showToast(successMsg || t('copied')),
-        () => fallbackCopy(text, successMsg)
-      );
-    } else {
-      fallbackCopy(text, successMsg);
+  async function copyText(text, successMsg) {
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch {
+      if (!fallbackCopy(text)) {
+        showToast(t('copyFailed'));
+        return false;
+      }
     }
+    showToast(successMsg || t('copied'));
+    return true;
   }
 
-  function fallbackCopy(text, successMsg) {
+  function fallbackCopy(text) {
     const ta = document.createElement('textarea');
     ta.value = text;
     ta.style.position = 'fixed';
@@ -226,12 +237,12 @@
     document.body.appendChild(ta);
     ta.select();
     try {
-      document.execCommand('copy');
-      showToast(successMsg || t('copied'));
+      return document.execCommand('copy');
     } catch {
-      showToast(t('copyFailed'));
+      return false;
+    } finally {
+      ta.remove();
     }
-    ta.remove();
   }
 
   function downloadBlob(blob, filename) {
@@ -780,6 +791,9 @@
   function selectPreset(slug, opts) {
     opts = opts || {};
     if (!bySlug.has(slug)) return;
+    if (!opts.fromVideo && slug !== state.activeSlug) {
+      track('lighting_preset_switch', { preset: slug });
+    }
     if (audio && slug !== state.activeSlug) {
       audio.setMood(slug);
       if (!opts.fromVideo && audio.isEnabled()) audio.playSwitchCue(slug);
@@ -888,6 +902,14 @@
   }
 
   function wireEvents() {
+    // Only the named controls count. Blob exports also click a temporary anchor.
+    qsa('[data-download]').forEach((el) => {
+      el.addEventListener('click', () => track('lighting_download', { item: el.dataset.download }));
+    });
+    qsa('a[data-dest]').forEach((el) => {
+      el.addEventListener('click', () => track('lighting_studio_click', { dest: el.dataset.dest }));
+    });
+
     if (els.audioBtn && audio && (window.AudioContext || window.webkitAudioContext)) {
       els.audioBtn.disabled = false;
       els.audioBtn.addEventListener('click', () => audio.toggle());
@@ -1052,8 +1074,11 @@
       });
     });
     if (els.promptCopyBtn) {
-      els.promptCopyBtn.addEventListener('click', () => {
-        copyText(els.promptPre.textContent || '', t('promptCopied'));
+      els.promptCopyBtn.addEventListener('click', async () => {
+        const { activeSlug, promptType, lang } = state;
+        if (await copyText(els.promptPre.textContent || '', t('promptCopied'))) {
+          track('lighting_prompt_copy', { preset: activeSlug, prompt_type: promptType }, lang);
+        }
       });
     }
 

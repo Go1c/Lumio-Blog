@@ -45,10 +45,10 @@ function hostname(host: string): string {
   return trimmed.toLowerCase().replace(/:\d+$/, '').replace(/\.$/, '');
 }
 
-function requestHost(c: Context): string {
-  return c.req.header('x-forwarded-host')?.split(',')[0]?.trim()
+export function requestHostname(c: Context): string {
+  return hostname(c.req.header('x-forwarded-host')?.split(',')[0]?.trim()
     || c.req.header('host')
-    || new URL(c.req.url).host;
+    || new URL(c.req.url).host);
 }
 
 export function canonicalWikiOrigin(config: SiteConfig): string | undefined {
@@ -132,7 +132,7 @@ export function registerPublicStatic(app: Hono, out: string, config: SiteConfig)
   // 别名知识库域（docs.* / doc.*）统一 301 到唯一规范域（wiki.*），集中抓取预算与外链权重
   app.use('/*', async (c, next) => {
     if (c.req.method === 'GET' || c.req.method === 'HEAD') {
-      const host = requestHost(c);
+      const host = requestHostname(c);
       const canonical = canonicalWikiOrigin(config);
       if (canonical && isWikiAliasHost(host, config)) {
         const url = new URL(c.req.url);
@@ -146,7 +146,7 @@ export function registerPublicStatic(app: Hono, out: string, config: SiteConfig)
   app.use('/*', serveStatic({
     root: out,
     rewriteRequestPath: (path, c) => {
-      const host = requestHost(c);
+      const host = requestHostname(c);
       if (path === '/sitemap.xml' || path === '/robots.txt') {
         c.header('Vary', 'X-Forwarded-Host, Host', { append: true });
         if (hasSeparateWikiOrigin(config) && isWikiHost(host, config)) {
@@ -182,7 +182,7 @@ export function registerPublicStatic(app: Hono, out: string, config: SiteConfig)
   // 仅在 serveStatic 未命中默认语言产物时触发，若日后补齐英文版则自动优先返回 200 英文页。
   app.use('/*', async (c, next) => {
     if (c.req.method === 'GET' || c.req.method === 'HEAD') {
-      const host = requestHost(c);
+      const host = requestHostname(c);
       const zhPrefix = fallbackChinesePrefix(config);
       const reqPath = c.req.path;
       if (

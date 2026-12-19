@@ -5,7 +5,7 @@ import {
   type PublicLayoutOpts,
 } from '@opennote/ui/ssg';
 import { renderContext } from '../locale-render.js';
-import { localePath, type PromoGame, type SiteConfig } from '@opennote/core';
+import { localePath, publicSlug, type NoteRow, type PromoGame, type SiteConfig } from '@opennote/core';
 import { hubRuntime, renderHubFloat } from '../partials/hub.js';
 import { renderSearchModal } from '../partials/unified-search.js';
 import { renderSubscribeModal } from '../partials/subscribe.js';
@@ -58,6 +58,11 @@ export function setScriptsVersion(version: string): void {
 /** 站内脚本地址,带内容版本号:脚本一改,地址就变,缓存自动失效。 */
 export function scriptUrl(name: string): string {
   return scriptsVersion ? `/${name}?v=${scriptsVersion}` : `/${name}`;
+}
+
+export function engagementScript(section: 'blog' | 'wiki', note: NoteRow): string {
+  if (note.visibility !== 'public') return '';
+  return `<script defer src="${scriptUrl('engagement.js')}" data-section="${section}" data-slug="${esc(publicSlug(note))}"></script>`;
 }
 
 /** 由 render-site 在写出 styles.css 时调用,传入内容 hash 作为缓存版本号。 */

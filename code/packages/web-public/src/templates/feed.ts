@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { encodedSlug, localePath, type NoteRow, type SiteConfig } from '@opennote/core';
+import { canonicalBlogPosts, encodedSlug, localePath, type NoteRow, type SiteConfig } from '@opennote/core';
 import { translator } from '@opennote/ui/ssg';
 import { esc } from './layout.js';
 import { tagsForSlug } from '../partials/shared.js';
@@ -33,7 +33,7 @@ export function renderFeed(posts: NoteRow[], config: SiteConfig, byTag: Map<stri
     .map((key) => '<ui:' + key + '>' + esc(t(key)) + '</ui:' + key + '>').join('');
   const siteUrl = config.site.url.replace(/\/+$/, '') + localePath(config, '');
   // 按发布时间倒序(调用方给的是按 updated_at 排的列表,改个标签不应让旧文章排到最前)
-  const items = [...posts]
+  const items = canonicalBlogPosts(posts, config)
     .sort((a, b) => pubMs(b) - pubMs(a))
     .slice(0, 50)
     .map((p) => {

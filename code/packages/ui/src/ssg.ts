@@ -5,6 +5,7 @@
 
 export {
   publicLayout,
+  UMAMI_SCRIPT,
   escHtml,
   jsonLdScript,
   type PublicLayoutOpts,

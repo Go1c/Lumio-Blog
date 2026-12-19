@@ -1,12 +1,14 @@
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import type { Database } from 'better-sqlite3';
 import type { NoteRow, SiteConfig } from '@opennote/core';
 import { renderSite } from '@opennote/web-public';
 import { serveStatic } from '@hono/node-server/serve-static';
 import { Hono } from 'hono';
 import { describe, expect, it } from 'vitest';
+import { loadConfig } from './config.js';
 import { registerPublicRedirects } from './public-redirects.js';
 import { registerPublicStatic, rewritePublicRequestPath } from './public-static.js';
 
@@ -36,6 +38,40 @@ describe('rewritePublicRequestPath', () => {
 });
 
 describe('public static serving end-to-end', () => {
+  it.each(['cn', 'us'])('omits migrated guide URLs from the %s sitemap and both RSS aliases while serving the design post', async region => {
+    const out = await mkdtemp(join(tmpdir(), 'opennote-guide-'));
+    try {
+      const cfg = await loadConfig(fileURLToPath(new URL(`../../../config.${region}.yaml`, import.meta.url)));
+      cfg.paths.vault = out;
+      const locales = Object.values(cfg.i18n!.locales).filter(locale => !locale.external_origin);
+      const db = fakeDb(locales.flatMap(({ content_lang: lang }) =>
+        ['last-elevator', 'elevator-design'].map(url_slug => ({
+          ...note({ slug: lang + '--' + url_slug }), lang, url_slug,
+        }))));
+      await renderSite({ db, out, config: cfg });
+      const app = new Hono();
+      registerPublicRedirects(app, { db, config: cfg });
+      registerPublicStatic(app, out, cfg);
+      const sitemap = await (await app.request(cfg.site.url + '/sitemap.xml')).text();
+      expect(sitemap).not.toContain('/posts/last-elevator.html');
+      for (const { path_prefix } of locales) {
+        const base = cfg.site.url + path_prefix;
+        const design = base + '/posts/elevator-design.html';
+        expect(sitemap).toContain('<loc>' + design + '</loc>');
+        expect((await app.request(design)).status).toBe(200);
+        expect((await app.request(base + '/posts/last-elevator.html')).status).toBe(301);
+        expect((await app.request(base + '/posts/last-elevator.md')).status).toBe(200);
+        for (const feed of ['/feed.xml', '/rss.xml']) {
+          const rss = await (await app.request(base + feed)).text();
+          expect(rss).not.toContain('/posts/last-elevator.html');
+          expect(rss).toContain('<link>' + design + '</link>');
+        }
+      }
+    } finally {
+      await rm(out, { recursive: true, force: true });
+    }
+  });
+
   it('serves rendered Chinese, space, nested, and reserved-char tag and folder URLs with 200', async () => {
     const out = await mkdtemp(join(tmpdir(), 'opennote-public-static-'));
     try {

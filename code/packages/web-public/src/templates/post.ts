@@ -1,7 +1,7 @@
 import { scriptValue } from '@opennote/ui/ssg';
 import { jsMessage, msg, prefix } from '../locale-render.js';
 import { encodedSlug, type NoteRow, type SiteConfig } from '@opennote/core';
-import { layout, esc, getPlatformGames } from './layout.js';
+import { layout, esc, getPlatformGames, engagementScript } from './layout.js';
 import { renderHubRail, renderPostMedia } from '../partials/hub.js';
 import { isoDate, tagsForSlug, truncateDescription } from '../partials/shared.js';
 import { renderArticleComments } from '../partials/article-comments.js';
@@ -359,7 +359,7 @@ export function renderPost(data: PostData, config: SiteConfig): string {
       tags,
       author: author.name,
     },
-    extraHead: markdownAlternate,
+    extraHead: markdownAlternate + engagementScript('blog', note),
   });
 }
 

@@ -7,6 +7,10 @@ import { THEME_BOOT_SCRIPT } from '../theme-boot.js';
 // 填入 360 站长平台为 blog.lumio.games 下发的 content 值；留空时不输出验证标签。
 const QIHOO_SITE_VERIFICATION: string = '';
 
+// Shared by the public layout and standalone pages. Restrict automatic pageviews
+// and custom events to the canonical production hosts, even in local previews.
+export const UMAMI_SCRIPT = '<script defer src="https://data.lumio.games/script.js" data-website-id="2643aa10-6823-4702-8c18-26c3b4a8b4d3" data-domains="blog.lumiogames.cn,blog.lumio.games,wiki.lumiogames.cn,wiki.lumio.games"></script>';
+
 export function escHtml(s: string): string {
   return s
     .replace(/&/g, '&amp;')
@@ -233,7 +237,7 @@ export function publicLayout(o: PublicLayoutOpts): string {
   <script>${THEME_BOOT_SCRIPT}</script>
   ${jsonLd}
   ${o.extraHead ?? ''}
-  <script defer src="https://data.lumio.games/script.js" data-website-id="2643aa10-6823-4702-8c18-26c3b4a8b4d3"></script>
+  ${UMAMI_SCRIPT}
 </head>
 <body class="ui-public lumio-public">
   <a class="skip-link" href="#main-content">${msg('skip')}</a>

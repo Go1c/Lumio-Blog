@@ -3,7 +3,7 @@ import { markdownLinks } from './locale-render.js';
 import { wikiOrigin } from './docs-settings.js';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { localePath, encodedSlug, localeSourcePath, platformLinks, docsFolderOf, isDocSourcePath, type NoteRow, type SiteConfig } from '@opennote/core';
+import { canonicalBlogPosts, localePath, encodedSlug, localeSourcePath, platformLinks, docsFolderOf, isDocSourcePath, type NoteRow, type SiteConfig } from '@opennote/core';
 
 /**
  * 面向生成式引擎 / Agent 的静态产物:
@@ -402,7 +402,7 @@ export function sitemapItems(
 ): string {
   const docsFolder = docsFolderOf(config);
   const docSlugSet = new Set(docs.map((d) => d.slug));
-  const blogPosts = posts.filter(
+  const blogPosts = canonicalBlogPosts(posts, config).filter(
     (p) => !docSlugSet.has(p.slug) && !isDocSourcePath(p.source_path, docsFolder),
   );
   const siteLastmod = newestTimestamp(scope === 'blog' ? blogPosts : [...blogPosts, ...docs]);
